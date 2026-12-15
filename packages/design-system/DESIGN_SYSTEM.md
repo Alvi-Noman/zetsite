@@ -60,8 +60,10 @@ Fonts are bundled with the app; don't add Google Fonts links.
 ## Speed as a feature
 
 - **No transitions.** `--motion-duration` is 0, so `transition-*` classes do
-  nothing. The one animation is the speed band on the home page, which plays
-  once per visit and stays still for people who prefer reduced motion.
+  nothing. There are two animations, both still for people who prefer reduced
+  motion: the speed band on the home page, which plays once per visit, and the
+  lanes in `components/DnsProgress`, which sweep while we wait on DNS servers
+  outside our control. Each lane is a real server's latest answer.
 - **Show cached data first.** Use the hooks in `lib/queries.ts`; they keep
   lists between pages and refresh behind. Don't blank a page to reload it.
 - **Change the screen first, save after.** Follow `useSetOrderStatus`: update

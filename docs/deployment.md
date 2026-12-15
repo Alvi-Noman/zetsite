@@ -107,8 +107,11 @@ From **Settings > Domains > Connect existing domain**:
      (read live from `zetsite.com`'s own A record) and a `www` CNAME to
      `zetsite.com`.
    - Subdomain (`shop.brand.com`): one CNAME to `zetsite.com`.
-3. They click **I've updated my DNS records**. While anything is pending, the
-   page also rechecks every 30 seconds on its own.
+3. While anything is pending, the page rechecks every 15 seconds on its own
+   (or at once with **Check now**). It asks the domain's own nameservers and
+   four public resolvers, and shows each one's answer. One of them pointing
+   here is enough. A Cloudflare-proxied record can't be matched, so the page
+   asks the merchant to switch it to "DNS only".
 4. Once DNS points here, the domain is **verified**. Caddy issues a
    certificate on the first HTTPS request (usually within a minute or two);
    until then the row shows **SSL pending**.

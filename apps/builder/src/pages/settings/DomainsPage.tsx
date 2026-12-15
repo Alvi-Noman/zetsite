@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import { Button, Input, Card, Badge, IconButton, PageLoading } from '@/components/ui';
 import Modal from '@/components/Modal';
 import SubdomainField, { platformRootDomain, type SubdomainStatus } from '@/components/SubdomainField';
+import { CertificateProgress, DnsProgress, type DnsSource } from '@/components/DnsProgress';
 import { useAuth } from '@/context/AuthContext';
 
 interface DnsRecordDiff {
@@ -79,31 +80,28 @@ function RecordsTable({ title, rows }: { title: string; rows: DnsRecordDiff[] })
   );
 }
 
-function DomainSetupPanel({ domain, onConnected }: { domain: DomainRow; onConnected: () => void }) {
-  const [records, setRecords] = useState(domain.records);
-  const [checking, setChecking] = useState(false);
-  const [checkedOnce, setCheckedOnce] = useState(false);
-  const [notYetMessage, setNotYetMessage] = useState('');
+interface DnsCheck {
+  message: string;
+  sources: DnsSource[];
+  records: DnsRecordDiff[];
+}
 
+function DomainSetupPanel({
+  domain,
+  check,
+  checking,
+  nextCheckAt,
+  onCheck,
+}: {
+  domain: DomainRow;
+  check?: DnsCheck;
+  checking: boolean;
+  nextCheckAt: number | null;
+  onCheck: () => void;
+}) {
+  const records = check?.records ?? domain.records;
   const addRows = records.filter((r) => r.action === 'add');
   const updateRows = records.filter((r) => r.action === 'update');
-
-  async function verify() {
-    setChecking(true);
-    setNotYetMessage('');
-    try {
-      const res = await api.post(`/auth/domains/${domain.id}/verify`);
-      if (res.data.verified) {
-        onConnected();
-      } else {
-        setCheckedOnce(true);
-        setNotYetMessage(res.data.message ?? "DNS doesn't point here yet.");
-        if (res.data.records) setRecords(res.data.records);
-      }
-    } finally {
-      setChecking(false);
-    }
-  }
 
   return (
     <div className="mt-4 rounded-md border border-border bg-surface-secondary p-4">
@@ -112,22 +110,27 @@ function DomainSetupPanel({ domain, onConnected }: { domain: DomainRow; onConnec
       <RecordsTable title="Update these existing records" rows={updateRows} />
 
       {records.length === 0 ? (
-        <p className="text-sm text-ink-secondary">
-          These records already look correct — click below to finish connecting.
+        <p className="mb-3 text-sm text-ink-secondary">
+          These records look correct. We’re confirming them now.
         </p>
       ) : (
         <p className="mb-3 text-xs text-ink-tertiary">
           Log in to wherever <span className="font-mono">{domain.domain}</span> is registered, open its DNS
-          settings, and make the change above. DNS changes can take a few minutes to a few hours to propagate.
+          settings, and make the change above. It usually shows up within minutes, but can take a few hours. You can
+          leave this page and come back; your setup is saved.
         </p>
       )}
 
-      <div className="flex items-center gap-3">
-        <Button variant="primary" size="sm" onClick={verify} disabled={checking}>
-          <RefreshCw size={13} className={checking ? 'animate-spin' : ''} />
-          {checking ? 'Checking…' : checkedOnce ? 'Check again' : "I've updated my DNS records"}
+      <DnsProgress sources={check?.sources} checking={checking} nextCheckAt={nextCheckAt} />
+
+      <div className="mt-3 flex flex-wrap items-center gap-3 sm:flex-nowrap">
+        <Button variant="primary" size="sm" onClick={onCheck} disabled={checking} className="shrink-0">
+          <RefreshCw size={13} />
+          Check now
         </Button>
-        {notYetMessage ? <span className="text-xs font-medium text-warning">{notYetMessage}</span> : null}
+        <p aria-live="polite" className="text-xs text-ink-secondary">
+          {check?.message}
+        </p>
       </div>
     </div>
   );
@@ -300,6 +303,8 @@ function RowMenu({ items }: { items: { label: string; onClick: () => void; dange
   );
 }
 
+const CHECK_EVERY_MS = 15000;
+
 export default function DomainsPage() {
   const { refresh } = useAuth();
   const [data, setData] = useState<DomainsResponse | null>(null);
@@ -308,7 +313,12 @@ export default function DomainsPage() {
   const [connecting, setConnecting] = useState(false);
   const [changingSubdomain, setChangingSubdomain] = useState(false);
   const [notice, setNotice] = useState('');
-  const pollRef = useRef(0);
+  const [checks, setChecks] = useState<Record<string, DnsCheck>>({});
+  const [checking, setChecking] = useState(false);
+  const [nextCheckAt, setNextCheckAt] = useState<number | null>(null);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const checkingRef = useRef(false);
 
   const load = useCallback(async () => {
     const res = await api.get('/auth/domains');
@@ -320,27 +330,50 @@ export default function DomainsPage() {
     void load();
   }, [load]);
 
-  // Like Shopify, keep checking in the background: pending DNS is re-verified
-  // and SSL status refreshed every 30s while this page is open.
-  useEffect(() => {
-    const busy = data?.domains.some((d) => d.status === 'pending' || d.ssl !== 'active');
-    if (!busy) return;
-    const tick = window.setInterval(async () => {
-      pollRef.current += 1;
-      const pending = data!.domains.filter((d) => d.status === 'pending');
-      for (const d of pending) {
-        try {
-          const res = await api.post(`/auth/domains/${d.id}/verify`);
-          if (res.data.verified) setJustConnected(d.id);
-        } catch {
-          // ignore — the next tick retries
-        }
-      }
+  // Ask again about every domain that isn't live yet: DNS for pending ones,
+  // the certificate for verified ones (the list reports it).
+  const recheck = useCallback(async () => {
+    const before = dataRef.current;
+    if (!before || checkingRef.current) return;
+    checkingRef.current = true;
+    setChecking(true);
+    try {
+      await Promise.all(
+        before.domains
+          .filter((d) => d.status === 'pending')
+          .map(async (d) => {
+            try {
+              const res = await api.post(`/auth/domains/${d.id}/verify`);
+              if (res.data.verified) setJustConnected(d.id);
+              else setChecks((all) => ({ ...all, [d.id]: res.data }));
+            } catch {
+              // ignore: the next check retries
+            }
+          }),
+      );
       const fresh = await load();
-      if (fresh.primaryHost !== data!.primaryHost) void refresh();
-    }, 30000);
-    return () => window.clearInterval(tick);
-  }, [data, load, refresh]);
+      if (fresh.primaryHost !== before.primaryHost) void refresh();
+    } catch {
+      // ignore: the next check retries
+    } finally {
+      checkingRef.current = false;
+      setChecking(false);
+      setNextCheckAt(Date.now() + CHECK_EVERY_MS);
+    }
+  }, [load, refresh]);
+
+  // Check at once when a domain is added or moves on a step, then keep
+  // checking for as long as the page is open.
+  const waitingFor = (data?.domains ?? [])
+    .filter((d) => d.status === 'pending' || d.ssl !== 'active')
+    .map((d) => `${d.id}:${d.status}`)
+    .join();
+  useEffect(() => {
+    if (!waitingFor) return;
+    void recheck();
+    const timer = window.setInterval(() => void recheck(), CHECK_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [waitingFor, recheck]);
 
   async function makePrimary(id: string) {
     setNotice('');
@@ -444,10 +477,12 @@ export default function DomainsPage() {
                   ]}
                 />
               </div>
-              {d.status === 'verified' && d.ssl !== 'active' && justConnected !== d.id ? (
-                <p className="-mt-1 px-5 pb-3.5 text-xs text-ink-tertiary">Issuing a free SSL certificate — this usually takes under a minute. We’ll keep checking.</p>
-              ) : null}
-              {justConnected === d.id ? (
+              {d.status === 'verified' && d.ssl !== 'active' ? (
+                <div className="px-5 pb-5">
+                  <CertificateProgress checking={checking} nextCheckAt={nextCheckAt} />
+                  <p className="mt-2 text-xs text-ink-tertiary">We’re issuing a free SSL certificate. This usually takes a minute or two.</p>
+                </div>
+              ) : justConnected === d.id ? (
                 <div className="px-5 pb-5">
                   <ConnectedCelebration domain={d.domain} onDone={() => setJustConnected(null)} />
                 </div>
@@ -455,11 +490,10 @@ export default function DomainsPage() {
                 <div className="px-5 pb-5">
                   <DomainSetupPanel
                     domain={d}
-                    onConnected={async () => {
-                      setJustConnected(d.id);
-                      await load();
-                      await refresh();
-                    }}
+                    check={checks[d.id]}
+                    checking={checking}
+                    nextCheckAt={nextCheckAt}
+                    onCheck={() => void recheck()}
                   />
                 </div>
               ) : null}

@@ -74,3 +74,38 @@
     opacity: 1;
   }
 }
+
+/* Domain setup (components/DnsProgress): a lane of ticks with the speed
+   track's 11 degree lean. Lit ticks sweep along it while we wait for a DNS
+   server, and the whole lane lights up once that server points here. */
+.dns-lane {
+  position: relative;
+  display: block;
+  height: 14px;
+  overflow: hidden;
+  background: var(--surface-selected);
+  -webkit-mask-image: repeating-linear-gradient(101deg, #000 0 3px, transparent 3px 8px);
+  mask-image: repeating-linear-gradient(101deg, #000 0 3px, transparent 3px 8px);
+}
+.dns-lane-done {
+  background: var(--accent);
+}
+.dns-sweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 45%, rgb(var(--accent-rgb) / 0.75) 96%, transparent);
+  animation: dns-sweep 2.4s linear infinite;
+}
+@keyframes dns-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dns-sweep {
+    display: none;
+  }
+}

@@ -5,6 +5,7 @@ import { ObjectId } from 'mongodb';
 import { getDb } from '../utils/db.js';
 import type { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { defaultHost, displayRoot, primaryHost } from '../utils/storeHosts.js';
+import { inspectDns, platformIps, type DnsInspection } from '../utils/dnsCheck.js';
 
 const MAX_DOMAINS_PER_STORE = 5;
 
@@ -17,13 +18,8 @@ function normalizeDomain(input: string): string | null {
   return host;
 }
 
-function rootDomain(): string {
-  return (process.env.SITE_ROOT_DOMAIN || '').toLowerCase();
-}
-
 function isReserved(domain: string): boolean {
-  const root = rootDomain();
-  if (!root) return false;
+  const root = displayRoot();
   return domain === root || domain.endsWith(`.${root}`);
 }
 
@@ -39,33 +35,23 @@ interface DnsRecordDiff {
   action: 'add' | 'update';
 }
 
-async function currentCname(fqdn: string): Promise<string | null> {
+type Lookup = DnsInspection['resolver'];
+
+async function currentCname(resolver: Lookup, fqdn: string): Promise<string | null> {
   try {
-    const targets = await dns.resolveCname(fqdn);
-    return targets[0]?.replace(/\.$/, '') ?? null;
+    const targets = await resolver.resolveCname(fqdn);
+    return targets[0]?.toLowerCase().replace(/\.$/, '') ?? null;
   } catch {
     return null;
   }
 }
 
-async function currentA(fqdn: string): Promise<string | null> {
+async function currentA(resolver: Lookup, fqdn: string): Promise<string | null> {
   try {
-    const ips = await dns.resolve4(fqdn);
+    const ips = await resolver.resolve4(fqdn);
     return ips[0] ?? null;
   } catch {
     return null;
-  }
-}
-
-// The concrete IP(s) the root domain currently resolves to, for the A-record
-// instructions apex domains need — resolved live rather than hardcoded so it
-// never goes stale if the platform's IP changes.
-async function resolveRootIps(): Promise<string[]> {
-  const root = displayRoot();
-  try {
-    return await dns.resolve4(root);
-  } catch {
-    return [];
   }
 }
 
@@ -73,15 +59,15 @@ async function resolveRootIps(): Promise<string[]> {
 // needs, in the same "current value -> update to" shape registrars and other
 // platforms' domain-connection screens use — built from real lookups rather
 // than generic prose, so a merchant sees exactly what to change.
-async function computeDnsRecords(domain: string): Promise<DnsRecordDiff[]> {
+async function computeDnsRecords(domain: string, resolver: Lookup = new dns.Resolver({ timeout: 2000, tries: 1 })): Promise<DnsRecordDiff[]> {
   // displayRoot() falls back to the product domain when SITE_ROOT_DOMAIN is
   // unset (local dev), so the setup instructions are never silently empty.
   const root = displayRoot();
-  const rootIps = await resolveRootIps();
+  const rootIps = await platformIps(root);
   const primaryIp = rootIps[0] ?? '';
 
   if (isApexDomain(domain)) {
-    const [currentApexA, currentWwwCname] = await Promise.all([currentA(domain), currentCname(`www.${domain}`)]);
+    const [currentApexA, currentWwwCname] = await Promise.all([currentA(resolver, domain), currentCname(resolver, `www.${domain}`)]);
     const records: DnsRecordDiff[] = [];
     if (currentWwwCname !== root) {
       records.push({ type: 'CNAME', name: 'www', currentValue: currentWwwCname, targetValue: root, action: currentWwwCname ? 'update' : 'add' });
@@ -100,7 +86,7 @@ async function computeDnsRecords(domain: string): Promise<DnsRecordDiff[]> {
   // targets (.com/.net/.org/etc — not eTLDs like .co.uk).
   const parts = domain.split('.');
   const label = parts.slice(0, -2).join('.') || parts[0];
-  const currentTarget = await currentCname(domain);
+  const currentTarget = await currentCname(resolver, domain);
   if (currentTarget === root) return [];
   return [{ type: 'CNAME', name: label, currentValue: currentTarget, targetValue: root, action: currentTarget ? 'update' : 'add' }];
 }
@@ -122,9 +108,12 @@ function serializeDomain(doc: any) {
 const sslCache = new Map<string, { at: number; active: boolean }>();
 const SSL_CACHE_MS = 5 * 60 * 1000;
 
-function probeSsl(domain: string): Promise<boolean> {
+async function probeSsl(domain: string): Promise<boolean> {
+  // Ask our own server for this domain's certificate, not whatever address a
+  // cached lookup still gives (which may be the merchant's previous host).
+  const [ip] = await platformIps(displayRoot());
   return new Promise((resolve) => {
-    const socket = tls.connect({ host: domain, port: 443, servername: domain, timeout: 4000 }, () => {
+    const socket = tls.connect({ host: ip ?? domain, port: 443, servername: domain, timeout: 4000 }, () => {
       const ok = socket.authorized;
       socket.end();
       resolve(ok);
@@ -264,36 +253,22 @@ export async function addDomain(req: AuthenticatedRequest, res: Response) {
   res.status(201).json({ success: true, domain: { ...serializeDomain(doc), records } });
 }
 
-// Checks whether the domain's DNS actually points at this platform yet.
-// - Subdomain-style (shop.example.com): a CNAME record pointing anywhere
-//   under our root domain is sufficient — Caddy's routing decision is made
-//   from the request's Host header, not from where DNS resolves to, so any
-//   hostname on the platform works as a CNAME target.
-// - Apex/root-style (example.com): apex records can't be a CNAME per DNS
-//   spec, so instead this compares the domain's own A records against the
-//   platform root domain's A records — if they match, it's pointed at the
-//   same server, without needing a separately hardcoded platform IP.
-async function checkDnsConnected(domain: string): Promise<boolean> {
-  const root = rootDomain();
-  if (!root) return false;
-
-  try {
-    const cnames = await dns.resolveCname(domain);
-    if (cnames.some((c) => c.toLowerCase().replace(/\.$/, '') === root || c.toLowerCase().endsWith(`.${root}`))) {
-      return true;
-    }
-  } catch {
-    // no CNAME — fall through to the A-record apex check
-  }
-
-  try {
-    const [domainIps, rootIps] = await Promise.all([dns.resolve4(domain), dns.resolve4(root)]);
-    return domainIps.some((ip) => rootIps.includes(ip));
-  } catch {
-    return false;
+function dnsMessage(domain: string, problem: DnsInspection['problem']): string {
+  switch (problem) {
+    case 'proxied':
+      return `${domain} is behind Cloudflare’s proxy, so we can’t see where it points. In Cloudflare, switch the record from “Proxied” to “DNS only” (grey cloud).`;
+    case 'elsewhere':
+      return `${domain} still points somewhere else. Update the record shown above.`;
+    case 'missing':
+      return `No record for ${domain} yet. If you’ve just added it, your DNS provider may need a few minutes to publish it.`;
+    default:
+      return 'We couldn’t reach the DNS servers just now. We’ll try again.';
   }
 }
 
+// Checks whether the domain's DNS points at this platform: a CNAME to our root
+// domain (or anything under it), or, for root domains that can't have a CNAME,
+// an A record with the same IP as our root domain.
 export async function verifyDomain(req: AuthenticatedRequest, res: Response) {
   if (!ObjectId.isValid(req.params.id)) {
     res.status(400).json({ success: false, message: 'Invalid id' });
@@ -307,13 +282,14 @@ export async function verifyDomain(req: AuthenticatedRequest, res: Response) {
     return;
   }
 
-  const connected = await checkDnsConnected(doc.domain);
-  if (!connected) {
-    const records = await computeDnsRecords(doc.domain);
+  const check = await inspectDns(doc.domain, displayRoot());
+  if (!check.connected) {
+    const records = await computeDnsRecords(doc.domain, check.resolver);
     res.json({
       success: true,
       verified: false,
-      message: "DNS doesn't point here yet — this can take a few minutes to a few hours to propagate after you update it.",
+      message: dnsMessage(doc.domain, check.problem),
+      sources: check.sources,
       records,
     });
     return;
