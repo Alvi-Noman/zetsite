@@ -23,41 +23,58 @@ export interface MediaFile {
 interface MediaDropzoneProps {
   value: MediaFile[];
   onChange: (files: MediaFile[]) => void;
+  /** Lets the form hold its Save button until every file is in. */
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
-export default function MediaDropzone({ value, onChange }: MediaDropzoneProps) {
+// Named types rather than image/*: iPhones then hand over a JPEG, not a HEIC.
+const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime,.glb,.gltf';
+
+export default function MediaDropzone({ value, onChange, onUploadingChange }: MediaDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  // The latest list, including photos removed or reordered during an upload.
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
-  async function uploadFiles(files: FileList | File[]) {
-    setError(null);
-    setUploading(true);
-    try {
-      const uploaded: MediaFile[] = [];
-      for (const file of Array.from(files)) {
+  async function uploadFiles(files: File[]) {
+    if (files.length === 0 || progress) return;
+    setErrors([]);
+    onUploadingChange?.(true);
+    const failed: string[] = [];
+    for (const [i, file] of files.entries()) {
+      setProgress({ current: i + 1, total: files.length });
+      try {
         const formData = new FormData();
         formData.append('file', file);
         const res = await api.post('/uploads', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        uploaded.push(res.data.file);
+        // Add each file as it lands, so one failure doesn't lose the others.
+        // The same photo twice gets the same address, so keep only one.
+        const added: MediaFile = res.data.file;
+        if (!valueRef.current.some((f) => f.url === added.url)) {
+          valueRef.current = [...valueRef.current, added];
+          onChange(valueRef.current);
+        }
+      } catch (err: any) {
+        const reason = err?.response?.status === 413 ? 'Files can be up to 50 MB' : err?.response?.data?.message;
+        failed.push(`${file.name}: ${reason ?? 'Upload failed. Check your connection and try again'}`);
       }
-      onChange([...value, ...uploaded]);
-    } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Upload failed');
-    } finally {
-      setUploading(false);
     }
+    setErrors(failed);
+    setProgress(null);
+    onUploadingChange?.(false);
   }
 
   function handleDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setDragging(false);
     if (e.dataTransfer.files?.length) {
-      uploadFiles(e.dataTransfer.files);
+      void uploadFiles(Array.from(e.dataTransfer.files));
     }
   }
 
@@ -90,20 +107,28 @@ export default function MediaDropzone({ value, onChange }: MediaDropzoneProps) {
       >
         <UploadCloud size={22} className="mb-2 text-ink-tertiary" />
         <p className="text-sm font-medium text-ink">
-          {uploading ? 'Uploading...' : 'Drop media to upload'}
+          {progress ? `Uploading ${progress.current} of ${progress.total}` : 'Drop media to upload'}
         </p>
-        <p className="mt-1 text-xs text-ink-tertiary">Accepts images, videos, or 3D models</p>
+        <p className="mt-1 text-xs text-ink-tertiary">Images, videos or 3D models, up to 50 MB each</p>
         <input
           ref={inputRef}
           type="file"
           multiple
-          accept="image/*,video/*,model/*"
+          accept={ACCEPT}
           className="hidden"
-          onChange={(e) => e.target.files && uploadFiles(e.target.files)}
+          onChange={(e) => {
+            void uploadFiles(Array.from(e.target.files ?? []));
+            // So the same file can be picked again after a failure.
+            e.target.value = '';
+          }}
         />
       </div>
 
-      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+      {errors.map((message, i) => (
+        <p key={i} className="mt-2 text-sm text-danger">
+          {message}
+        </p>
+      ))}
 
       {value.length > 0 && (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>

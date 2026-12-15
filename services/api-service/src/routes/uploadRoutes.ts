@@ -17,6 +17,8 @@ const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'im
 const ALLOWED_VIDEO_MIME = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
 const ALLOWED_MODEL_EXT = new Set(['glb', 'gltf']);
 
+const MAX_UPLOAD_MB = 50;
+
 const IMAGE_WIDTHS = {
   thumbnail: 200,
   medium: 800,
@@ -25,14 +27,17 @@ const IMAGE_WIDTHS = {
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 },
+  limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024 },
 });
 
 const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 60,
+  // Per store, and enough to add a few dozen products with photos in one go.
+  limit: 300,
+  keyGenerator: (req) => (req as AuthenticatedRequest).user!.storeId,
   standardHeaders: true,
   legacyHeaders: false,
+  message: { success: false, message: 'That’s a lot of uploads at once. Wait a few minutes, then carry on.' },
 });
 
 function sha256(buffer: Buffer) {
@@ -111,7 +116,8 @@ async function processImage(buffer: Buffer): Promise<ImageVariants> {
 router.post('/', requireAuth, uploadLimiter, (req: AuthenticatedRequest, res) => {
   upload.single('file')(req, res, async (err) => {
     if (err) {
-      res.status(400).json({ success: false, message: err.message });
+      const tooBig = err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE';
+      res.status(tooBig ? 413 : 400).json({ success: false, message: tooBig ? `Files can be up to ${MAX_UPLOAD_MB} MB` : err.message });
       return;
     }
     if (!req.file) {
@@ -169,7 +175,12 @@ router.post('/', requireAuth, uploadLimiter, (req: AuthenticatedRequest, res) =>
         return;
       }
 
-      res.status(400).json({ success: false, message: 'Unsupported file type' });
+      if (mime === 'image/heic' || mime === 'image/heif') {
+        res.status(400).json({ success: false, message: 'iPhone HEIC photos aren’t supported. Save it as a JPEG and try again' });
+        return;
+      }
+
+      res.status(400).json({ success: false, message: 'Use a JPEG, PNG, WebP, AVIF or GIF image, or an MP4, WebM or MOV video' });
     } catch (error) {
       res.status(500).json({ success: false, message: (error as Error).message });
     }

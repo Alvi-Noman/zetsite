@@ -26,7 +26,7 @@ export default function ImageField({
       });
       onChange(res.data.file.url);
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Upload failed');
+      setError(err?.response?.status === 413 ? 'Files can be up to 50 MB' : (err?.response?.data?.message ?? 'Upload failed'));
     } finally {
       setUploading(false);
     }
@@ -59,9 +59,12 @@ export default function ImageField({
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
         className="hidden"
-        onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+        onChange={(e) => {
+          if (e.target.files?.[0]) void upload(e.target.files[0]);
+          e.target.value = '';
+        }}
       />
       {error && <p className="mt-1 text-xs text-danger">{error}</p>}
     </div>

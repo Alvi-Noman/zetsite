@@ -34,7 +34,8 @@ app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 app.use(compression());
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true, credentials: true }));
 app.use(cookieParser());
-app.use(express.json());
+// Long descriptions and pages with many sections outgrow the 100 KB default.
+app.use(express.json({ limit: '1mb' }));
 app.use(morgan('dev'));
 
 app.get('/api/v1/health', (_req, res) => {

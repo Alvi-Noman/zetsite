@@ -52,6 +52,7 @@ export default function ProductFormPage() {
   const [collections, setCollections] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(isEditing || Boolean(importDraftId));
 
   useEffect(() => {
@@ -117,6 +118,7 @@ export default function ProductFormPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (uploading) return;
 
     if (!title.trim()) {
       setError('Title is required');
@@ -211,7 +213,7 @@ export default function ProductFormPage() {
 
         <Card className="p-5">
           <label className="mb-2 block text-sm font-medium text-ink-secondary">Media</label>
-          <MediaDropzone value={media} onChange={setMedia} />
+          <MediaDropzone value={media} onChange={setMedia} onUploadingChange={setUploading} />
         </Card>
 
         <Card className="p-5">
@@ -304,8 +306,8 @@ export default function ProductFormPage() {
           <Button type="button" variant="secondary" onClick={() => navigate('/products')}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={submitting}>
-            {submitting ? 'Saving...' : isEditing ? 'Save changes' : 'Save product'}
+          <Button type="submit" variant="primary" disabled={submitting || uploading}>
+            {uploading ? 'Uploading photos' : submitting ? 'Saving...' : isEditing ? 'Save changes' : 'Save product'}
           </Button>
         </div>
       </form>
