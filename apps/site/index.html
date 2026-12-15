@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>zetsite: online stores that open at once</title>
+    <title>zetsite: unapologetically fast online stores, built for Bangladesh</title>
     <meta name="description" content="Build an online store made for speed. Nine themes, landing pages for your ads, and cash on delivery built in." />
     <meta name="theme-color" content="#0a0b0b" />
-    <meta property="og:title" content="zetsite: online stores that open at once" />
+    <meta property="og:title" content="zetsite: unapologetically fast online stores, built for Bangladesh" />
     <meta property="og:description" content="Build an online store made for speed. Nine themes, landing pages for your ads, and cash on delivery built in." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://zetsite.com/" />
@@ -20,7 +20,7 @@
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-accent focus:p-3 focus:text-accent-ink">Skip to content</a>
 
     <header class="sticky top-0 z-40 border-b border-border bg-canvas">
-      <div class="wrap flex h-[72px] items-center justify-between gap-6">
+      <div class="wrap flex h-[72px] items-center justify-between gap-3 sm:gap-6">
         <a href="#top" class="inline-flex items-center gap-2.5" aria-label="zetsite, top of page"><svg viewBox="0 0 30 30" class="h-[30px] w-[30px] shrink-0" aria-hidden="true"><rect width="30" height="30" rx="9" fill="var(--accent)"/><path d="M10.5 7.5H23l-1.2 4-8.2 6.7h6.7L19 22.5H6.5l1.2-4 8.2-6.7H9.3z" fill="var(--accent-ink)"/></svg><span class="font-speed text-xl font-extrabold italic leading-none tracking-[-0.035em] text-ink">zetsite</span></a>
         <nav aria-label="Page" class="hidden items-center gap-8 text-[15px] text-ink-secondary lg:flex">
           <a class="hover:text-ink" href="#speed">Speed</a>
@@ -30,7 +30,7 @@
           <a class="hover:text-ink" href="#questions">Questions</a>
         </nav>
         <div class="flex items-center gap-2 text-[15px] font-medium">
-          <a class="rounded-md px-3 py-2.5 text-ink hover:bg-surface-hover sm:px-4" href="%VITE_ADMIN_URL%/login">Log in</a>
+          <a class="whitespace-nowrap rounded-md px-2 py-2.5 text-ink hover:bg-surface-hover sm:px-4" href="%VITE_ADMIN_URL%/login">Log in</a>
           <a class="rounded-md bg-accent px-4 py-2.5 font-semibold text-accent-ink hover:bg-accent-hover" href="%VITE_ADMIN_URL%/signup">Start<span class="hidden sm:inline"> your store</span></a>
         </div>
       </div>
@@ -41,7 +41,7 @@
         <div id="hero" class="relative">
           <canvas id="track" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
           <div class="wrap relative pt-[clamp(36px,6vh,72px)]">
-            <h1 class="text-[clamp(84px,14.1vw,214px)] font-semibold leading-[0.84] tracking-[-0.07em] text-ink">Already open.</h1>
+            <h1 class="text-[clamp(34px,min(12.2vw,9.3vw+12px),142px)] lg:text-[min(138px,calc((100vw-96px)/9.65))] font-semibold leading-[0.94] tracking-[-0.06em] text-ink">Unapologetically fast. <span class="block">Built for Bangladesh.</span></h1>
             <div class="mt-[clamp(28px,4.5vh,48px)] flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
               <p class="lead max-w-[30em]">zetsite is an online store builder made for speed. Someone taps your ad, and your store is there before they can change their mind.</p>
               <form action="%VITE_ADMIN_URL%/signup" method="get" class="flex w-full max-w-[540px] flex-col gap-2.5 sm:flex-row">
@@ -61,7 +61,7 @@
 
       <section id="speed" class="wrap pt-[clamp(110px,15vw,220px)]">
         <h2 class="h2 max-w-[12em]">How long do your customers wait?</h2>
-        <p class="lead mt-7 max-w-[36em]">Pick a connection, then set how big your current store’s home page is. The race runs in real time, so a four-second wait takes four seconds.</p>
+        <p class="lead mt-7 max-w-[36em]">Pick a connection, then set how big the other website’s home page is. The race runs in real time, so a four-second wait takes four seconds.</p>
 
         <div class="mt-14 grid gap-10 lg:grid-cols-2 lg:gap-16">
           <fieldset>
@@ -73,7 +73,7 @@
             </div>
           </fieldset>
           <div>
-            <div class="flex items-baseline justify-between gap-4"><label for="size" class="text-[15px] font-medium text-ink">Your home page</label><span class="text-[22px] font-semibold tracking-[-0.03em] text-ink"><span id="size-out">2.3</span> MB</span></div>
+            <div class="flex items-baseline justify-between gap-4"><label for="size" class="text-[15px] font-medium text-ink">Other website’s home page</label><span class="text-[22px] font-semibold tracking-[-0.03em] text-ink"><span id="size-out">2.3</span> MB</span></div>
             <input id="size" type="range" min="500" max="8192" step="1" value="2362" class="slider mt-2" />
             <p class="text-sm text-ink-tertiary">It starts at 2.3 MB, the middle mobile home page on the web in July 2025.</p>
           </div>
@@ -85,7 +85,7 @@
             <div id="ours-bar" class="lane-bar" style="--fill: var(--accent)"></div>
           </div>
           <div>
-            <div class="flex items-end justify-between gap-4"><span class="text-[17px] font-medium text-ink">Your store today</span><span class="whitespace-nowrap font-speed text-[clamp(52px,8vw,124px)] font-extrabold italic leading-[0.8] tracking-[-0.05em] text-ink"><span id="theirs-time">3.87</span><span class="ml-[0.08em] text-[0.42em]">s</span></span></div>
+            <div class="flex items-end justify-between gap-4"><span class="text-[17px] font-medium text-ink">Other website</span><span class="whitespace-nowrap font-speed text-[clamp(52px,8vw,124px)] font-extrabold italic leading-[0.8] tracking-[-0.05em] text-ink"><span id="theirs-time">3.87</span><span class="ml-[0.08em] text-[0.42em]">s</span></span></div>
             <div id="theirs-bar" class="lane-bar" style="--fill: var(--chart-muted)"></div>
           </div>
         </div>
