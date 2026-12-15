@@ -11,7 +11,7 @@ const PasswordInput = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<HTML
     const checkCaps = (e: KeyboardEvent<HTMLInputElement>) => setCapsLock(e.getModifierState?.('CapsLock') ?? false);
 
     return (
-      <div>
+      <div className="w-full min-w-0">
         <div className="relative">
           <Input
             ref={ref}
