@@ -1,3 +1,5 @@
+import { defaultHomepageTemplate, DEFAULT_HOMEPAGE_PRESETS } from '@zetsite/theme-kit';
+
 export interface StarterTemplateBlock {
   type: string;
   settings: Record<string, unknown>;
@@ -36,6 +38,7 @@ function button(text: string, url = '/'): StarterTemplateBlock {
 }
 
 export const starterTemplates: StarterTemplate[] = [
+  defaultHomepageTemplate('bold-default', DEFAULT_HOMEPAGE_PRESETS.bold),
   {
     id: 'classic-store',
     name: 'Classic store',

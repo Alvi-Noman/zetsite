@@ -1,3 +1,4 @@
+import { isPrerendering, whenActivated } from './prerender.js';
 // Client half of Meta's dual Pixel + Conversions API tracking (server half:
 // services/api-service/src/utils/metaCapi.ts). Lives in theme-kit rather
 // than the storefront app because ProductOrderPanel — the one buy-form
@@ -12,6 +13,10 @@ declare global {
 }
 
 let initialized = false;
+// Every pixel id initialised on this page. A landing page can run its own
+// campaign pixel next to the store-wide one; both live on the one fbq
+// instance, so conversion events (fbq('track', …)) reach every pixel.
+const initializedIds = new Set<string>();
 // App.tsx's pixel-settings fetch and a page's own event calls (e.g.
 // OrderConfirmationPage's Purchase, ProductOrderPanel's ViewContent) race
 // independently — a call arriving before init completes queues here instead
@@ -20,8 +25,17 @@ let initialized = false;
 // queue is simply never flushed, which is correct (no pixel to send to).
 let pendingCalls: (() => void)[] = [];
 
-export function initMetaPixel(pixelId: string) {
-  if (initialized || !pixelId || typeof window === 'undefined') return;
+export function initMetaPixel(rawPixelId: string) {
+  const pixelId = String(rawPixelId ?? '').trim();
+  // Pixel ids are numeric; anything else is a typo and would break fbq.
+  if (!/^\d{5,20}$/.test(pixelId) || initializedIds.has(pixelId) || typeof window === 'undefined') return;
+  // A speculatively prerendered page may never be seen: no PageView until it is.
+  // Events tracked meanwhile wait in pendingCalls (initialized is still false).
+  if (isPrerendering()) {
+    whenActivated(() => initMetaPixel(pixelId));
+    return;
+  }
+  initializedIds.add(pixelId);
   initialized = true;
 
   /* eslint-disable */
@@ -44,7 +58,9 @@ export function initMetaPixel(pixelId: string) {
   /* eslint-enable */
 
   window.fbq!('init', pixelId);
-  window.fbq!('track', 'PageView');
+  // trackSingle: a second pixel joining later must not re-send PageView to
+  // the pixels that already counted this page.
+  window.fbq!('trackSingle', pixelId, 'PageView');
 
   const queued = pendingCalls;
   pendingCalls = [];
@@ -112,6 +128,16 @@ export function trackPixelInitiateCheckout(
   );
 }
 
-export function trackPixelPurchase(eventId: string, value: number, currency: string) {
-  callOrQueue(() => window.fbq!('track', 'Purchase', { value, currency }, { eventID: eventId }));
+// content_ids must be the catalogue item ids (our product ids) for catalogue
+// ads and Advantage+ to attribute the sale to the right product.
+export function trackPixelPurchase(eventId: string, value: number, currency: string, contentIds: string[] = [], numItems?: number) {
+  const ids = contentIds.filter(Boolean);
+  callOrQueue(() =>
+    window.fbq!(
+      'track',
+      'Purchase',
+      { value, currency, ...(ids.length ? { content_ids: ids, content_type: 'product' } : {}), ...(numItems ? { num_items: numItems } : {}) },
+      { eventID: eventId },
+    ),
+  );
 }

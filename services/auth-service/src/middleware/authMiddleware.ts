@@ -3,12 +3,13 @@ import jwt from 'jsonwebtoken';
 import { ObjectId } from 'mongodb';
 import { env } from '@zetsite/config/validateEnv';
 import { getDb } from '../utils/db.js';
+import { serializeStore } from '../utils/storeHosts.js';
 
 export interface AuthenticatedRequest extends Request {
   user?: {
     id: string;
     email: string;
-    store: { id: string; name: string; slug: string } | null;
+    store: ReturnType<typeof serializeStore> | null;
   };
 }
 
@@ -41,7 +42,7 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
     req.user = {
       id: user._id.toString(),
       email: user.email,
-      store: store ? { id: store._id.toString(), name: store.name, slug: store.slug } : null,
+      store: store ? serializeStore(store) : null,
     };
     next();
   } catch {

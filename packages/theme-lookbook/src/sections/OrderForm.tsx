@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
 import {
-  fetchStorefrontProduct,
-  fetchStorefrontCheckoutSettings,
-  fetchStorefrontShippingSettings,
+  fetchStorefrontProduct, peekStorefrontProduct,
+  fetchStorefrontCheckoutSettings, peekStorefrontCheckoutSettings,
+  fetchStorefrontShippingSettings, peekStorefrontShippingSettings,
   submitStorefrontOrder,
   sendStorefrontPixelEvent,
   trackPixelViewContent,
@@ -48,9 +48,9 @@ function money(currency: string, value: number): string {
 }
 
 export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponentProps<OrderFormSettings>) {
-  const [product, setProduct] = useState<StorefrontProduct | null>(null);
-  const [checkout, setCheckout] = useState<CheckoutSettings | null>(null);
-  const [shippingSettings, setShippingSettings] = useState<ShippingSettings | null>(null);
+  const [product, setProduct] = useState<StorefrontProduct | null>(() => peekStorefrontProduct(storeSlug, settings.productId) ?? null);
+  const [checkout, setCheckout] = useState<CheckoutSettings | null>(() => peekStorefrontCheckoutSettings(storeSlug));
+  const [shippingSettings, setShippingSettings] = useState<ShippingSettings | null>(() => peekStorefrontShippingSettings(storeSlug));
   const [quantity, setQuantity] = useState(1);
   const [variantIndex, setVariantIndex] = useState(0);
   const [shippingIndex, setShippingIndex] = useState(0);

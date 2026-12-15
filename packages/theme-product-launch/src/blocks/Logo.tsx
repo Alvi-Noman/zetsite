@@ -18,5 +18,5 @@ export const logoSchema: SectionSchema = {
 
 export function Logo({ settings }: SectionComponentProps<LogoSettings>) {
   if (!settings.imageUrl) return null;
-  return <ResponsiveImage src={settings.imageUrl} alt="Logo" style={{ width: settings.width || 120 }} className="object-contain" />;
+  return <ResponsiveImage sizes="160px" src={settings.imageUrl} alt="Logo" style={{ width: settings.width || 120 }} className="object-contain" />;
 }

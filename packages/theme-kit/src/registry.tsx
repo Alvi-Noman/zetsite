@@ -1,6 +1,9 @@
 import type { ReactElement } from 'react';
 import type { PageBlock, PageSection, SectionDefinition, SectionFamily, SectionSchema, SectionVisibility, Theme } from './types.js';
 import { ScrollReveal } from './ScrollReveal.js';
+import { googleFontsHrefs } from './themeDesign.js';
+import { initialNow } from './pageData.js';
+import { blockCssScopeClass, sectionBlocksCss, sectionMobileCss, sectionStyleCss, ZS_MOBILE_BASE_CSS } from './sectionStyle.js';
 
 export function createSectionRegistry(defs: SectionDefinition[]): Record<string, SectionDefinition> {
   const registry: Record<string, SectionDefinition> = {};
@@ -74,13 +77,22 @@ export function renderBlocksFor(
       const def = getBlock(theme, block.type);
       if (!def) return <></>;
       const settings = { ...def.schema.defaultSettings, ...block.settings };
-      return (
+      const element = (
         <def.Component
           key={block.id}
           settings={settings}
           storeSlug={storeSlug}
           onFieldChange={onBlockFieldChange ? (key, value) => onBlockFieldChange(block.id, key, value) : undefined}
         />
+      );
+      // Only styled blocks get a wrapper (the hook blockStyleCss targets), so
+      // unstyled pages keep exactly the markup they always had.
+      return block.style ? (
+        <div key={block.id} className={blockCssScopeClass(block)}>
+          {element}
+        </div>
+      ) : (
+        element
       );
     });
 }
@@ -107,7 +119,7 @@ export function getVisibilityClassName(visibility?: SectionVisibility): string {
   return classes.join(' ');
 }
 
-export function isWithinSchedule(section: PageSection, now: Date = new Date()): boolean {
+export function isWithinSchedule(section: PageSection, now: Date = new Date(initialNow())): boolean {
   if (section.scheduleStart && now < new Date(section.scheduleStart)) return false;
   if (section.scheduleEnd && now > new Date(section.scheduleEnd)) return false;
   return true;
@@ -139,10 +151,23 @@ export function sectionCssScopeClass(section: PageSection): string {
   return `zt-s-${section.id}`;
 }
 
+/** Emits this section's Style-panel overrides plus any raw custom CSS, both scoped to the instance. */
 export function SectionCustomCss({ section }: { section: PageSection }): ReactElement | null {
-  if (!section.customCss?.trim()) return null;
-  return <style>{`.${sectionCssScopeClass(section)} { ${section.customCss} }`}</style>;
+  const styleCss = [sectionStyleCss(section), sectionMobileCss(section), sectionBlocksCss(section)].filter(Boolean).join('\n');
+  const custom = section.customCss?.trim() ? `.${sectionCssScopeClass(section)} { ${section.customCss} }` : '';
+  if (!styleCss && !custom) return null;
+  const fontHrefs = googleFontsHrefs((section.blocks ?? []).map((b) => b.style?.fontFamily));
+  return (
+    <>
+      {fontHrefs.map((href) => (
+        <link key={href} rel="stylesheet" href={href} />
+      ))}
+      <style>{[styleCss, custom].filter(Boolean).join('\n')}</style>
+    </>
+  );
 }
+
+const BAR_TYPES = new Set(['announcementBar', 'header', 'lpTicker']);
 
 // Shared by apps/storefront (published sections) and apps/builder's preview
 // pane (draft sections) so both render from one implementation.
@@ -150,11 +175,13 @@ export function renderSections(
   sections: PageSection[],
   theme: Theme,
   storeSlug: string,
-  options?: { showFallback?: boolean; ignoreSchedule?: boolean },
+  options?: { showFallback?: boolean; ignoreSchedule?: boolean; demo?: boolean },
 ): ReactElement[] {
-  return sections
-    .filter((section) => options?.ignoreSchedule || isWithinSchedule(section))
-    .map((section, index) => {
+  const shown = sections.filter((section) => options?.ignoreSchedule || isWithinSchedule(section));
+  // The first real section holds the main image, which should load first. Thin
+  // bars above it (announcement, menu, ticker) don't count.
+  const leadIndex = shown.findIndex((section) => !BAR_TYPES.has(section.type));
+  const rendered = shown.map((section, index) => {
       const def = getSection(theme, section.type);
       const wrapperClassName = [
         getVisibilityClassName(section.visibility),
@@ -170,13 +197,17 @@ export function renderSections(
           <SectionCustomCss section={section} />
           <div className={wrapperClassName} style={wrapperStyle}>
             {def ? (
-              <def.Component
-                settings={{ ...def.schema.defaultSettings, ...section.settings }}
-                storeSlug={storeSlug}
-                blocks={section.blocks}
-                renderBlocks={(filter) => <>{renderBlocksFor(section.blocks, theme, storeSlug, filter)}</>}
-                priority={index === 0}
-              />
+              // .zs-root is the stable hook sectionStyleCss() targets (its child is the section's root element).
+              <div className="zs-root">
+                <def.Component
+                  settings={{ ...def.schema.defaultSettings, ...section.settings }}
+                  storeSlug={storeSlug}
+                  blocks={section.blocks}
+                  renderBlocks={(filter) => <>{renderBlocksFor(section.blocks, theme, storeSlug, filter)}</>}
+                  priority={index <= leadIndex}
+                  demo={options?.demo}
+                />
+              </div>
             ) : options?.showFallback === false ? null : (
               <FallbackSection type={section.type} />
             )}
@@ -184,4 +215,5 @@ export function renderSections(
         </ScrollReveal>
       );
     });
+  return rendered.length ? [<style key="zs-mobile-base">{ZS_MOBILE_BASE_CSS}</style>, ...rendered] : rendered;
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Plus, Trash2, X } from 'lucide-react';
 import type { AudienceVariant, LandingPagePixels, LandingPageSchedule, LandingPageSeo } from '@zetsite/shared';
 import { api } from '@/lib/api';
@@ -11,6 +11,65 @@ interface ChecklistItem {
 }
 
 type Tab = 'seo' | 'tracking' | 'lifecycle' | 'personalize';
+
+/**
+ * This page's own Conversions API token, for when it uses a different
+ * Facebook pixel than the store. Write-only: the server only says whether
+ * one is saved, never returns it.
+ */
+function CapiTokenField({ landingPageId, pixelId }: { landingPageId: string; pixelId: string }) {
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.get(`/landing-pages/${landingPageId}/capi`).then((res) => setConfigured(!!res.data.configured)).catch(() => setConfigured(false));
+  }, [landingPageId]);
+
+  async function save(token: string) {
+    setSaving(true);
+    setError('');
+    try {
+      const res = await api.put(`/landing-pages/${landingPageId}/capi`, { accessToken: token });
+      setConfigured(!!res.data.configured);
+      setDraft('');
+    } catch {
+      setError('Could not save the token');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!pixelId.trim()) return null;
+  return (
+    <div className="block">
+      <span className="mb-1 block text-xs font-medium text-ink-secondary">Conversions API token (this pixel)</span>
+      {configured ? (
+        <div className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
+          <span className="flex items-center gap-1.5 text-sm text-ink">
+            <Check size={14} className="text-success" />
+            Token saved
+          </span>
+          <Button size="sm" variant="ghost" disabled={saving} onClick={() => save('')}>
+            Remove
+          </Button>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <Input type="password" autoComplete="off" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste from Events Manager" />
+          <Button size="sm" disabled={saving || !draft.trim()} onClick={() => save(draft)}>
+            Save
+          </Button>
+        </div>
+      )}
+      <p className="mt-1 text-xs text-ink-tertiary">
+        Sends this page’s sales and funnel events to this pixel from the server too, so they still count when ad blockers hide the browser pixel. Events Manager › this pixel › Settings › Conversions API › Generate access token. Without it, the store’s token is tried.
+      </p>
+      {error ? <p className="mt-1 text-xs text-danger">{error}</p> : null}
+    </div>
+  );
+}
 
 export default function LandingPageSettingsPanel({
   landingPageId,
@@ -159,6 +218,7 @@ export default function LandingPageSettingsPanel({
               <span className="mb-1 block text-xs font-medium text-ink-secondary">Facebook Pixel ID</span>
               <Input value={pixels.facebookPixelId} onChange={(e) => onPixelsChange({ ...pixels, facebookPixelId: e.target.value })} />
             </label>
+            <CapiTokenField landingPageId={landingPageId} pixelId={pixels.facebookPixelId} />
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-ink-secondary">TikTok Pixel ID</span>
               <Input value={pixels.tiktokPixelId} onChange={(e) => onPixelsChange({ ...pixels, tiktokPixelId: e.target.value })} />

@@ -2,16 +2,15 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
 import {
-  ALIGN_FIELD,
   WIDTH_FIELD,
   HEIGHT_FIELD,
   HEIGHT_CLASS,
-  ALIGN_CLASS,
   widthClass,
   IMAGE_BEHAVIOR_FIELD,
   AMBIENT_ZOOM_KEYFRAMES,
   ambientZoomStyle,
-  backgroundImageSet,
+  CoverImage,
+  useSlidePhotos,
   type ContentAlign,
   type ContentWidth,
   type SectionHeight,
@@ -28,6 +27,10 @@ export interface HeroSlideshowSettings {
   autoplay: boolean;
   indicatorStyle: 'dots' | 'counter' | 'numbers';
   imageBehavior: 'none' | 'ambient';
+  contentPosition: 'bottom-left' | 'center-left' | 'center' | 'bottom-center';
+  headingSize: 'lg' | 'xl' | 'xxl';
+  overlay: number;
+  overlayStyle: 'gradient' | 'flat';
 }
 
 export const heroSlideshowSchema: SectionSchema = {
@@ -36,12 +39,51 @@ export const heroSlideshowSchema: SectionSchema = {
   allowedBlockTypes: ['slide'],
   defaultBlocks: [{ type: 'slide', settings: {} }],
   fields: [
-    { key: 'intervalSeconds', type: 'number', label: 'Slide interval (seconds)', default: 5, tab: 'style' },
+    {
+      key: 'contentPosition',
+      type: 'select',
+      label: 'Text position',
+      default: 'bottom-left',
+      tab: 'style',
+      options: [
+        { label: 'Bottom left', value: 'bottom-left' },
+        { label: 'Middle left', value: 'center-left' },
+        { label: 'Centre', value: 'center' },
+        { label: 'Bottom centre', value: 'bottom-center' },
+      ],
+    },
+    {
+      key: 'headingSize',
+      type: 'select',
+      label: 'Headline size',
+      default: 'xxl',
+      tab: 'style',
+      display: 'buttons',
+      options: [
+        { label: 'Large', value: 'lg' },
+        { label: 'Huge', value: 'xl' },
+        { label: 'Massive', value: 'xxl' },
+      ],
+    },
+    { key: 'overlay', type: 'number', label: 'Image darkening', default: 45, min: 0, max: 90, step: 5, unit: '%', tab: 'style' },
+    {
+      key: 'overlayStyle',
+      type: 'select',
+      label: 'Darkening style',
+      default: 'gradient',
+      tab: 'style',
+      display: 'buttons',
+      options: [
+        { label: 'Gradient', value: 'gradient' },
+        { label: 'Flat', value: 'flat' },
+      ],
+    },
+    { key: 'intervalSeconds', type: 'number', label: 'Slide interval (seconds)', default: 5, min: 2, max: 15, unit: 's', tab: 'style' },
     {
       key: 'transition',
       type: 'select',
       label: 'Transition style',
-      default: 'slide',
+      default: 'fade',
       tab: 'style',
       options: [
         { label: 'Slide', value: 'slide' },
@@ -55,13 +97,12 @@ export const heroSlideshowSchema: SectionSchema = {
       default: 'dots',
       tab: 'style',
       options: [
-        { label: 'Dots', value: 'dots' },
-        { label: 'Counter (1 / 5)', value: 'counter' },
-        { label: 'Number only', value: 'numbers' },
+        { label: 'Progress bars', value: 'dots' },
+        { label: 'Counter (01 / 05)', value: 'counter' },
+        { label: 'Numbers', value: 'numbers' },
       ],
     },
     IMAGE_BEHAVIOR_FIELD,
-    ALIGN_FIELD,
     WIDTH_FIELD,
     HEIGHT_FIELD,
     { key: 'showArrows', type: 'boolean', label: 'Show navigation arrows', default: true, tab: 'advanced' },
@@ -70,168 +111,217 @@ export const heroSlideshowSchema: SectionSchema = {
   ],
   defaultSettings: {
     intervalSeconds: 5,
-    align: 'center',
-    width: 'page',
-    height: 'large',
-    transition: 'slide',
+    align: 'left',
+    width: 'full',
+    height: 'full',
+    transition: 'fade',
     showArrows: true,
     pauseOnHover: true,
     autoplay: true,
     indicatorStyle: 'dots',
     imageBehavior: 'none',
+    contentPosition: 'bottom-left',
+    headingSize: 'xxl',
+    overlay: 45,
+    overlayStyle: 'gradient',
   },
 };
 
 interface SlideData {
   imageUrl?: string;
   mobileImageUrl?: string;
+  eyebrow?: string;
   heading?: string;
   subheading?: string;
   buttonText?: string;
   buttonUrl?: string;
+  secondaryButtonText?: string;
+  secondaryButtonUrl?: string;
 }
 
 const FALLBACK: SlideData = { heading: 'New arrivals', buttonText: 'Shop now', buttonUrl: '/' };
 
-function SlideMedia({ slide, imageBehavior }: { slide: SlideData; imageBehavior: string | undefined }) {
+const HEADING_SIZE: Record<HeroSlideshowSettings['headingSize'], string> = {
+  lg: 'clamp(40px, 6.5cqw, 88px)',
+  xl: 'clamp(48px, 8.5cqw, 128px)',
+  xxl: 'clamp(56px, 11cqw, 184px)',
+};
+
+const POSITION: Record<HeroSlideshowSettings['contentPosition'], { box: string; text: string }> = {
+  'bottom-left': { box: 'justify-end items-start', text: 'text-left' },
+  'center-left': { box: 'justify-center items-start', text: 'text-left' },
+  center: { box: 'justify-center items-center', text: 'text-center' },
+  'bottom-center': { box: 'justify-end items-center', text: 'text-center' },
+};
+
+const PROGRESS_CSS = `@keyframes zs-bold-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}`;
+
+function SlideMedia({ slide, settings, priority }: { slide: SlideData; priority?: boolean; settings: HeroSlideshowSettings }) {
   if (!slide.imageUrl) return null;
-  const overlay = 'linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55))';
-  const zoomStyle = ambientZoomStyle(imageBehavior);
-  return (
-    <>
-      <div
-        className={`absolute inset-0 ${slide.mobileImageUrl ? 'hidden md:block' : ''}`}
-        style={{ backgroundImage: `${overlay}, ${backgroundImageSet(slide.imageUrl)}`, backgroundSize: 'cover', backgroundPosition: 'center', ...zoomStyle }}
-      />
-      {slide.mobileImageUrl ? (
-        <div
-          className="absolute inset-0 md:hidden"
-          style={{ backgroundImage: `${overlay}, ${backgroundImageSet(slide.mobileImageUrl)}`, backgroundSize: 'cover', backgroundPosition: 'center', ...zoomStyle }}
-        />
-      ) : null}
-    </>
-  );
+  const a = Math.max(0, Math.min(90, settings.overlay ?? 45)) / 100;
+  const overlay =
+    settings.overlayStyle === 'flat'
+      ? `linear-gradient(rgba(0,0,0,${a}), rgba(0,0,0,${a}))`
+      : `linear-gradient(to top, rgba(0,0,0,${Math.min(0.95, a + 0.35)}) 0%, rgba(0,0,0,${a * 0.6}) 45%, rgba(0,0,0,${a * 0.25}) 100%)`;
+  const zoomStyle = ambientZoomStyle(settings.imageBehavior);
+  return <CoverImage src={slide.imageUrl} mobileSrc={slide.mobileImageUrl} overlay={overlay} priority={priority} eager style={zoomStyle} />;
 }
 
-function SlideContent({ slide, align, widthCls }: { slide: SlideData; align: string; widthCls: string }) {
+function SlideContent({ slide, settings, active }: { slide: SlideData; settings: HeroSlideshowSettings; active: boolean }) {
+  const pos = POSITION[settings.contentPosition] ?? POSITION['bottom-left'];
+  const centred = pos.text === 'text-center';
   return (
-    <div className={`relative flex h-full flex-col justify-center px-6 ${align}`}>
-      <div className={`mx-auto w-full ${widthCls}`}>
-        <h1 className="text-5xl font-black uppercase tracking-tight max-w-3xl leading-none">{slide.heading}</h1>
-        {slide.subheading ? <p className="mt-6 text-lg max-w-xl text-neutral-300">{slide.subheading}</p> : null}
-        {slide.buttonText ? (
-          <a
-            href={slide.buttonUrl || '/'}
-            className="mt-10 inline-block px-8 py-4 bg-white text-black text-sm font-bold uppercase tracking-widest hover:bg-neutral-200 transition-colors"
-          >
-            {slide.buttonText}
-          </a>
+    <div className={`relative flex h-full flex-col px-5 pb-20 pt-28 md:px-10 md:pb-24 ${pos.box}`}>
+      <div
+        className={`w-full ${widthClass(settings.width, 'max-w-7xl mx-auto')} ${pos.text} transition-all duration-700 ${active ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'}`}
+      >
+        {slide.eyebrow ? (
+          <p className={`mb-5 inline-block bg-[var(--zs-color-accent,#D4FF3F)] px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.2em] text-black`}>
+            {slide.eyebrow}
+          </p>
+        ) : null}
+        <h1 className={`uppercase text-white ${centred ? 'mx-auto' : ''}`} style={{ fontSize: HEADING_SIZE[settings.headingSize] ?? HEADING_SIZE.xxl, lineHeight: 0.86, letterSpacing: '-0.01em', maxWidth: '14ch' }}>
+          {slide.heading}
+        </h1>
+        {slide.subheading ? (
+          <p className={`mt-6 max-w-md text-base font-medium text-white/80 md:text-lg ${centred ? 'mx-auto' : ''}`}>{slide.subheading}</p>
+        ) : null}
+        {slide.buttonText || slide.secondaryButtonText ? (
+          <div className={`mt-9 flex flex-wrap gap-4 ${centred ? 'justify-center' : ''}`}>
+            {slide.buttonText ? (
+              <a
+                href={slide.buttonUrl || '/'}
+                className="zs-btn inline-flex items-center gap-3 bg-[var(--zs-color-accent,#D4FF3F)] px-8 py-4 text-sm font-extrabold uppercase tracking-[0.12em] text-black"
+                style={{ ['--zs-btn-shadow' as string]: '#ffffff' }}
+              >
+                {slide.buttonText}
+                <span aria-hidden>→</span>
+              </a>
+            ) : null}
+            {slide.secondaryButtonText ? (
+              <a
+                href={slide.secondaryButtonUrl || '/'}
+                className="inline-flex items-center border-2 border-white px-8 py-4 text-sm font-extrabold uppercase tracking-[0.12em] text-white transition-colors hover:bg-white hover:text-black"
+                style={{ boxShadow: 'none' }}
+              >
+                {slide.secondaryButtonText}
+              </a>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </div>
   );
 }
 
-export function HeroSlideshow({ settings, blocks }: SectionComponentProps<HeroSlideshowSettings>) {
+export function HeroSlideshow({ settings, blocks, priority }: SectionComponentProps<HeroSlideshowSettings>) {
   const slides = blocks?.length ? blocks.map((b) => b.settings as SlideData) : [FALLBACK];
   const [index, setIndex] = useState(0);
+  const showPhoto = useSlidePhotos(index);
   const [hovering, setHovering] = useState(false);
-  const align = ALIGN_CLASS[settings.align] ?? ALIGN_CLASS.center;
-  const widthCls = widthClass(settings.width, 'max-w-3xl mx-auto');
-  const heightCls = HEIGHT_CLASS[settings.height ?? 'large'];
+  const heightCls = HEIGHT_CLASS[settings.height ?? 'full'];
   const autoplay = settings.autoplay ?? true;
   const pauseOnHover = settings.pauseOnHover ?? true;
   const showArrows = (settings.showArrows ?? true) && slides.length > 1;
+  const interval = (settings.intervalSeconds || 5) * 1000;
+  const running = autoplay && slides.length > 1 && !(pauseOnHover && hovering);
 
   useEffect(() => {
-    if (!autoplay || slides.length < 2 || (pauseOnHover && hovering)) return;
-    const timer = setInterval(() => setIndex((i) => (i + 1) % slides.length), (settings.intervalSeconds || 5) * 1000);
+    if (!running) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % slides.length), interval);
     return () => clearInterval(timer);
-  }, [autoplay, pauseOnHover, hovering, slides.length, settings.intervalSeconds]);
+  }, [running, slides.length, interval, index]);
 
   function goTo(i: number) {
     setIndex((i + slides.length) % slides.length);
   }
+  const pad = (n: number) => String(n).padStart(2, '0');
 
   return (
     <section
       className={`relative overflow-hidden bg-black text-white ${heightCls}`}
+      style={settings.height === 'full' ? { minHeight: 'min(100vh, 920px)' } : undefined}
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
     >
-      {settings.imageBehavior === 'ambient' ? <style>{AMBIENT_ZOOM_KEYFRAMES}</style> : null}
-      {settings.transition === 'fade' ? (
-        slides.map((slide, i) => (
-          <div key={i} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-            <SlideMedia slide={slide} imageBehavior={settings.imageBehavior} />
-            <SlideContent slide={slide} align={align} widthCls={widthCls} />
-          </div>
-        ))
-      ) : (
-        <div className="flex h-full transition-transform duration-700 ease-out" style={{ transform: `translateX(-${index * 100}%)` }}>
+      <style>{AMBIENT_ZOOM_KEYFRAMES + PROGRESS_CSS}</style>
+      {settings.transition === 'slide' ? (
+        <div className="absolute inset-0 flex transition-transform duration-700 ease-out" style={{ transform: `translateX(-${index * 100}%)` }}>
           {slides.map((slide, i) => (
             <div key={i} className="relative h-full w-full shrink-0 overflow-hidden">
-              <SlideMedia slide={slide} imageBehavior={settings.imageBehavior} />
-              <SlideContent slide={slide} align={align} widthCls={widthCls} />
+              {showPhoto(i) ? <SlideMedia slide={slide} settings={settings} priority={priority && i === 0} /> : null}
+              <SlideContent slide={slide} settings={settings} active={i === index} />
             </div>
           ))}
         </div>
-      )}
-
-      {showArrows ? (
-        <>
-          <button
-            type="button"
-            onClick={() => goTo(index - 1)}
-            aria-label="Previous slide"
-            className="absolute left-4 top-1/2 z-10 -translate-y-1/2 border border-white/40 p-2 text-white hover:bg-white/10 transition-colors"
-          >
-            <ChevronLeft size={20} />
-          </button>
-          <button
-            type="button"
-            onClick={() => goTo(index + 1)}
-            aria-label="Next slide"
-            className="absolute right-4 top-1/2 z-10 -translate-y-1/2 border border-white/40 p-2 text-white hover:bg-white/10 transition-colors"
-          >
-            <ChevronRight size={20} />
-          </button>
-        </>
-      ) : null}
-
-      {slides.length > 1 && settings.indicatorStyle === 'counter' ? (
-        <div className="absolute bottom-6 right-6 z-10 border border-white/40 px-3 py-1 text-xs font-bold uppercase tracking-widest text-white">
-          {index + 1} / {slides.length}
-        </div>
-      ) : slides.length > 1 && settings.indicatorStyle === 'numbers' ? (
-        <div className="absolute inset-x-0 bottom-6 z-10 flex justify-center gap-2">
-          {slides.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => goTo(i)}
-              className={`flex h-7 w-7 items-center justify-center text-xs font-bold transition-colors ${i === index ? 'bg-white text-black' : 'border border-white/40 text-white'}`}
-              aria-label={`Go to slide ${i + 1}`}
-            >
-              {i + 1}
-            </button>
-          ))}
-        </div>
       ) : (
-        slides.length > 1 && (
-          <div className="absolute inset-x-0 bottom-6 z-10 flex justify-center gap-2">
-            {slides.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => goTo(i)}
-                className={`h-1 w-8 transition-colors ${i === index ? 'bg-white' : 'bg-white/30'}`}
-                aria-label={`Go to slide ${i + 1}`}
-              />
-            ))}
+        slides.map((slide, i) => (
+          <div key={i} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+            {showPhoto(i) ? <SlideMedia slide={slide} settings={settings} priority={priority && i === 0} /> : null}
+            <SlideContent slide={slide} settings={settings} active={i === index} />
           </div>
-        )
+        ))
       )}
+
+      {slides.length > 1 ? (
+        <div className="absolute bottom-6 right-5 z-10 flex items-center gap-4 md:bottom-8 md:right-10">
+          {settings.indicatorStyle === 'counter' ? (
+            <span className="text-sm font-extrabold tracking-[0.2em]">
+              {pad(index + 1)} <span className="opacity-50">/ {pad(slides.length)}</span>
+            </span>
+          ) : settings.indicatorStyle === 'numbers' ? (
+            <div className="flex gap-1.5">
+              {slides.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => goTo(i)}
+                  className={`flex h-8 w-8 items-center justify-center text-xs font-extrabold transition-colors ${i === index ? 'bg-white text-black' : 'border border-white/40 text-white hover:border-white'}`}
+                  aria-label={`Go to slide ${i + 1}`}
+                >
+                  {pad(i + 1)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              {slides.map((_, i) => (
+                <button key={i} type="button" onClick={() => goTo(i)} className="py-3" aria-label={`Go to slide ${i + 1}`}>
+                  <span className="relative block h-[3px] w-10 overflow-hidden bg-white/30 md:w-14">
+                    {i === index ? (
+                      <span
+                        key={`${index}-${running}`}
+                        className="absolute inset-0 origin-left bg-white"
+                        style={running ? { animation: `zs-bold-progress ${interval}ms linear forwards` } : undefined}
+                      />
+                    ) : null}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {showArrows ? (
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => goTo(index - 1)}
+                aria-label="Previous slide"
+                className="flex h-10 w-10 items-center justify-center border border-white/40 text-white transition-colors hover:bg-white hover:text-black"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => goTo(index + 1)}
+                aria-label="Next slide"
+                className="flex h-10 w-10 items-center justify-center border border-white/40 text-white transition-colors hover:bg-white hover:text-black"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

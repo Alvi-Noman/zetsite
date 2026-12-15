@@ -39,7 +39,7 @@ export function TrustBadges({ settings, blocks }: SectionComponentProps<TrustBad
         {badges.map((badge, i) => {
           const Icon = ICONS[badge.icon] ?? Shield;
           return (
-            <div key={i} className="flex items-center gap-2.5 rounded-2xl bg-white px-3.5 py-3.5 shadow-sm ring-1 ring-violet-100 transition-shadow hover:shadow-md">
+            <div key={i} className="flex items-center gap-2.5 rounded-2xl bg-white px-3.5 py-3.5 shadow-sm ring-1 ring-[color:color-mix(in_srgb,var(--zs-color-primary,#7c3aed)_14%,white)] transition-shadow hover:shadow-md">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff71cd] to-[#9b51e0] text-white">
                 <Icon size={16} strokeWidth={2.25} />
               </span>

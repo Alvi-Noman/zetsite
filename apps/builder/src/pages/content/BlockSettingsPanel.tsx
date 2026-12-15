@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import type { PageBlock } from '@zetsite/shared';
+import type { BlockStyle, PageBlock } from '@zetsite/shared';
 import type { SectionSchema } from '@zetsite/theme-kit';
 import FieldRow from './fields/FieldRow';
+import BlockStylePanel from './BlockStylePanel';
+import type { DeviceKind } from './Canvas';
 
 type Tab = 'content' | 'style';
 
@@ -10,10 +12,16 @@ export default function BlockSettingsPanel({
   block,
   schema,
   onChange,
+  onStyleChange,
+  device,
+  onDeviceChange,
 }: {
   block: PageBlock;
   schema: SectionSchema | undefined;
   onChange: (settings: Record<string, unknown>) => void;
+  onStyleChange: (style: BlockStyle | undefined) => void;
+  device: DeviceKind;
+  onDeviceChange: (device: DeviceKind) => void;
 }) {
   const [tab, setTab] = useState<Tab>('content');
 
@@ -57,7 +65,7 @@ export default function BlockSettingsPanel({
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {fields.length === 0 ? (
-          <p className="text-sm text-ink-tertiary">No {tab} settings for this block.</p>
+          tab === 'content' ? <p className="text-sm text-ink-tertiary">No content settings for this block.</p> : null
         ) : (
           fields.map((field) => (
             <FieldRow
@@ -68,6 +76,11 @@ export default function BlockSettingsPanel({
             />
           ))
         )}
+        {tab === 'style' ? (
+          <div className={fields.length ? 'border-t border-border pt-4' : undefined}>
+            <BlockStylePanel block={block} device={device} onDeviceChange={onDeviceChange} onStyleChange={onStyleChange} />
+          </div>
+        ) : null}
       </div>
     </div>
   );

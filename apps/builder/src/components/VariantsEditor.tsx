@@ -93,7 +93,7 @@ function VariantImageCell({
         className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-secondary hover:border-border-strong"
       >
         {image ? (
-          <img src={image} alt="" className="h-full w-full object-cover" />
+          <img src={image} alt="" className="h-full w-full bg-photo object-cover" />
         ) : (
           <ImageIcon size={14} className="text-ink-tertiary" />
         )}
@@ -122,7 +122,7 @@ function VariantImageCell({
                       image === thumb ? 'border-link' : 'border-border hover:border-border-strong',
                     )}
                   >
-                    <img src={thumb} alt="" className="h-full w-full object-cover" />
+                    <img src={thumb} alt="" className="h-full w-full bg-photo object-cover" />
                   </button>
                 );
               })}

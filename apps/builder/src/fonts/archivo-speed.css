@@ -1,0 +1,10 @@
+/* Archivo Expanded ExtraBold Italic, cut down to "zetsi0123456789." (~8 KB).
+   Only for the logo and the storefront speed number (see DESIGN_SYSTEM.md).
+   SIL Open Font License 1.1, https://github.com/Omnibus-Type/Archivo */
+@font-face {
+  font-family: 'Archivo Speed';
+  font-style: italic;
+  font-weight: 800;
+  font-display: swap;
+  src: url('./archivo-speed.ttf') format('truetype');
+}

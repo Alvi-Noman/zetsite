@@ -4,6 +4,36 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Storefront</title>
+    <!-- Theme fonts come from Google Fonts: open both connections now, not when the theme asks. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!--
+      Speculation Rules: when a shopper hovers a link (desktop) or starts to
+      tap it (phone), the browser renders that page in the background, so it
+      appears instantly on click. Cart, checkout and order pages are left out
+      because they depend on what the shopper does right before opening them.
+      Pixels and tracking wait until a prerendered page is really shown (see
+      boot/boot.js and packages/theme-kit/src/prerender.ts).
+    -->
+    <script type="speculationrules">
+      {
+        "prerender": [
+          {
+            "where": {
+              "and": [
+                { "href_matches": { "pathname": "/*" } },
+                { "not": { "href_matches": { "pathname": "/cart*" } } },
+                { "not": { "href_matches": { "pathname": "/checkout*" } } },
+                { "not": { "href_matches": { "pathname": "/order-confirmed*" } } },
+                { "not": { "href_matches": { "pathname": "/api/*" } } },
+                { "not": { "selector_matches": "[rel~=nofollow], [target=_blank], [download]" } }
+              ]
+            },
+            "eagerness": "moderate"
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="min-h-screen bg-white text-neutral-900">
     <div id="root"></div>

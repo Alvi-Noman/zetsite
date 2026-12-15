@@ -59,11 +59,11 @@ export default function LandingPageAnalyticsModal({ landingPageId, onClose }: { 
 
           <div>
             <p className="mb-1 text-xs font-medium text-ink-secondary">Views — last 14 days</p>
-            <Sparkline points={data.daily.map((d) => d.views)} color="#2563eb" />
+            <Sparkline points={data.daily.map((d) => d.views)} color="var(--chart-2)" />
           </div>
           <div>
             <p className="mb-1 text-xs font-medium text-ink-secondary">Conversions — last 14 days</p>
-            <Sparkline points={data.daily.map((d) => d.conversions)} color="#16a34a" />
+            <Sparkline points={data.daily.map((d) => d.conversions)} color="var(--chart-1)" />
           </div>
 
           {Object.keys(data.utm).length > 0 && (

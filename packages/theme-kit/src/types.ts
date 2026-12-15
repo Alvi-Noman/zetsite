@@ -16,6 +16,11 @@ export type FieldType =
 
 export type FieldTab = 'content' | 'style' | 'advanced';
 
+export interface FieldCondition {
+  key: string;
+  in: unknown[];
+}
+
 export interface SettingField {
   key: string;
   type: FieldType;
@@ -28,6 +33,30 @@ export interface SettingField {
   itemFields?: SettingField[];
   /** Shape of a freshly-added repeater item, required when type is 'repeater'. */
   itemDefault?: Record<string, unknown>;
+  /** Number fields: with min and max set, the builder shows a slider. */
+  min?: number;
+  max?: number;
+  step?: number;
+  /** Suffix shown next to a number value, e.g. 'px' or 's'. */
+  unit?: string;
+  /** One-line hint shown under the control. */
+  help?: string;
+  /** Fields sharing a group are shown together under this heading. */
+  group?: string;
+  /**
+   * Show the field only while another setting has one of these values. An
+   * array means "any of these conditions".
+   */
+  visibleWhen?: FieldCondition | FieldCondition[];
+  /** Select fields: render as segmented buttons or a visual shape picker instead of a dropdown. */
+  display?: 'buttons' | 'shapes';
+}
+
+/** Whether `field` should currently be shown, given the settings it lives in. */
+export function isFieldVisible(field: SettingField, values: Record<string, unknown>): boolean {
+  if (!field.visibleWhen) return true;
+  const conditions = Array.isArray(field.visibleWhen) ? field.visibleWhen : [field.visibleWhen];
+  return conditions.some((c) => c.in.includes(values[c.key]));
 }
 
 export interface SectionSchema {
@@ -51,6 +80,11 @@ export interface SectionComponentProps<TSettings = Record<string, unknown>> {
    * directly on the canvas. Absent (undefined) in the read-only storefront.
    */
   onFieldChange?: (key: string, value: string) => void;
+  /**
+   * Theme previews (Themes page): show example products/collections when the
+   * store has none, like the builder canvas does, but with nothing editable.
+   */
+  demo?: boolean;
   /** Raw block data, present when the section schema declares allowedBlockTypes. */
   blocks?: PageBlock[];
   /** Pre-rendered blocks (resolved against the theme's block registry). Optionally filter by block type. */

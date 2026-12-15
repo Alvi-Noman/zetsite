@@ -14,17 +14,43 @@ const THEME_LOADERS: Record<ThemeId, () => Promise<Theme>> = {
   'conversion-pro': () => import('@zetsite/theme-conversion-pro').then((m) => m.conversionProTheme),
   'product-launch': () => import('@zetsite/theme-product-launch').then((m) => m.productLaunchTheme),
   lookbook: () => import('@zetsite/theme-lookbook').then((m) => m.lookbookTheme),
+  classic: () => import('@zetsite/theme-classic').then((m) => m.classicTheme),
+  gym: () => import('@zetsite/theme-gym').then((m) => m.gymTheme),
 };
 
-/** Resolves and lazy-loads the theme package for `themeId`. Undefined while loading/unresolved. */
+const loaded: Partial<Record<ThemeId, Theme>> = {};
+
+/** Every theme, for the rendering server to load once at startup. */
+export const ALL_THEME_IDS = Object.keys(THEME_LOADERS) as ThemeId[];
+
+/** Starts downloading a theme's code without rendering anything (e.g. as soon as the page data names it). */
+export function preloadTheme(themeId: ThemeId): Promise<Theme> {
+  const loader = THEME_LOADERS[themeId] ?? THEME_LOADERS.minimal;
+  return loader().then((theme) => (loaded[themeId] = theme));
+}
+
+/**
+ * Resolves and lazy-loads the theme package for `themeId`. Undefined while
+ * loading. Pass undefined while the page data is still loading: nothing is
+ * downloaded until the real theme id is known (pass 'minimal' explicitly as
+ * the fallback), so a page never fetches a theme it won't use.
+ */
 export function useThemeById(themeId: ThemeId | undefined): Theme | undefined {
-  const [theme, setTheme] = useState<Theme | undefined>(undefined);
+  const [theme, setTheme] = useState<Theme | undefined>(() => (themeId ? loaded[themeId] : undefined));
 
   useEffect(() => {
+    if (!themeId) {
+      setTheme(undefined);
+      return;
+    }
+    if (loaded[themeId]) {
+      setTheme(loaded[themeId]);
+      return;
+    }
     let cancelled = false;
     setTheme(undefined);
-    THEME_LOADERS[themeId ?? 'minimal']().then((loaded) => {
-      if (!cancelled) setTheme(loaded);
+    preloadTheme(themeId).then((t) => {
+      if (!cancelled) setTheme(t);
     });
     return () => {
       cancelled = true;

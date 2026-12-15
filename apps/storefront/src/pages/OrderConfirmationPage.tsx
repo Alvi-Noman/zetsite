@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   fetchStorefrontOrder,
+  peekStorefrontOrder,
+  formatMoney,
+  storeHref,
   trackPixelPurchase,
   type StorefrontOrderConfirmation,
   type CheckoutSettings,
 } from '@zetsite/theme-kit';
 
 function money(currency: string, value: number): string {
-  return `${currency || '৳'}${value.toFixed(2)}`;
+  return formatMoney(value, currency || '৳');
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  return new Date(iso).toLocaleDateString('en-US', { timeZone: 'Asia/Dhaka', year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 // Estimated delivery is presentational only — no ETA is stored per order —
@@ -24,7 +27,7 @@ function estimatedDeliveryRange(createdAt: string): string {
   from.setDate(from.getDate() + 3);
   const to = new Date(start);
   to.setDate(to.getDate() + 7);
-  const fmt = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const fmt = (d: Date) => d.toLocaleDateString('en-US', { timeZone: 'Asia/Dhaka', month: 'short', day: 'numeric' });
   return `${fmt(from)} – ${fmt(to)}`;
 }
 
@@ -40,7 +43,10 @@ export function OrderConfirmationPage({ storeSlug }: { storeSlug: string }) {
   const { orderId } = useParams<{ orderId: string }>();
   const [state, setState] = useState<
     { status: 'loading' } | { status: 'error' } | { status: 'ready'; order: StorefrontOrderConfirmation; checkout: CheckoutSettings }
-  >({ status: 'loading' });
+  >(() => {
+    const embedded = orderId ? peekStorefrontOrder(storeSlug, orderId) : undefined;
+    return embedded ? { status: 'ready', ...embedded } : { status: 'loading' };
+  });
 
   useEffect(() => {
     if (!orderId) return;
@@ -63,7 +69,14 @@ export function OrderConfirmationPage({ storeSlug }: { storeSlug: string }) {
   useEffect(() => {
     if (state.status !== 'ready' || purchaseTracked.current) return;
     purchaseTracked.current = true;
-    trackPixelPurchase(state.order.id, state.order.total, 'BDT');
+    const lines = state.order.items ?? [];
+    trackPixelPurchase(
+      state.order.id,
+      state.order.total,
+      'BDT',
+      [...new Set(lines.map((l) => l.productId ?? '').filter(Boolean))],
+      lines.reduce((n, l) => n + (l.quantity || 0), 0) || undefined,
+    );
   }, [state]);
 
   if (state.status === 'loading') {
@@ -77,9 +90,9 @@ export function OrderConfirmationPage({ storeSlug }: { storeSlug: string }) {
         <p className="mt-2 text-sm text-neutral-500">
           The link may be incorrect, or the order may belong to a different store.
         </p>
-        <Link to="/" className="mt-6 inline-block rounded-md bg-neutral-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800">
+        <a href={storeHref("/")} className="mt-6 inline-block rounded-md bg-neutral-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800">
           Continue shopping
-        </Link>
+        </a>
       </div>
     );
   }
@@ -118,21 +131,36 @@ export function OrderConfirmationPage({ storeSlug }: { storeSlug: string }) {
         <div className="border-b border-neutral-200 px-5 py-4">
           <h2 className="text-sm font-bold text-neutral-900">Order summary</h2>
         </div>
-        <div className="flex items-center gap-4 px-5 py-4">
-          {order.product.image ? (
-            <img src={order.product.image} alt={order.product.title} className="h-16 w-16 shrink-0 rounded-md object-cover" />
-          ) : (
-            <div className="h-16 w-16 shrink-0 rounded-md bg-neutral-100" />
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-neutral-900">
-              {order.product.title}
-              {order.variantLabel ? <span className="font-normal text-neutral-500"> · {order.variantLabel}</span> : null}
-            </p>
-            <p className="text-xs text-neutral-500">Qty {order.quantity}</p>
-          </div>
-          <p className="text-sm font-semibold text-neutral-900">{money(currency, order.subtotal)}</p>
-        </div>
+        <ul className="divide-y divide-neutral-100">
+          {(order.items?.length
+            ? order.items
+            : [{ title: order.product.title, image: order.product.image, variantLabel: order.variantLabel, quantity: order.quantity, unitPrice: order.subtotal, lineTotal: order.subtotal }]
+          ).map((item, i) => (
+            <li key={i} className="flex items-center gap-4 px-5 py-4">
+              <div className="relative shrink-0">
+                {item.image ? (
+                  <img src={item.image} alt={item.title} className="h-16 w-16 rounded-md object-cover" />
+                ) : (
+                  <div className="h-16 w-16 rounded-md bg-neutral-100" />
+                )}
+                <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-700 px-1 text-[11px] font-semibold text-white">
+                  {item.quantity}
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-neutral-900">{item.title}</p>
+                {item.variantLabel ? <p className="text-xs text-neutral-500">{item.variantLabel}</p> : null}
+              </div>
+              <p className="text-sm font-semibold text-neutral-900">{money(currency, item.lineTotal)}</p>
+            </li>
+          ))}
+        </ul>
+        {order.note ? (
+          <p className="border-t border-neutral-200 px-5 py-3 text-sm text-neutral-600">
+            <span className="font-medium text-neutral-900">Your note: </span>
+            {order.note}
+          </p>
+        ) : null}
         <dl className="space-y-2 border-t border-neutral-200 px-5 py-4 text-sm">
           <div className="flex justify-between">
             <dt className="text-neutral-500">Subtotal</dt>
@@ -170,12 +198,12 @@ export function OrderConfirmationPage({ storeSlug }: { storeSlug: string }) {
       </div>
 
       <div className="mt-8 text-center">
-        <Link
-          to="/"
+        <a
+          href={storeHref('/')}
           className="inline-block rounded-md bg-neutral-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-neutral-800"
         >
           Continue shopping
-        </Link>
+        </a>
       </div>
     </div>
   );

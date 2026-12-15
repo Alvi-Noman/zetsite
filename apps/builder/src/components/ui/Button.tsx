@@ -10,15 +10,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  primary: 'bg-accent text-white hover:bg-accent-hover',
-  secondary: 'border border-border bg-surface text-ink hover:bg-surface-hover',
-  ghost: 'text-ink-secondary hover:bg-surface-hover hover:text-ink',
-  danger: 'border border-border bg-surface text-danger hover:border-danger hover:bg-danger-subtle',
+  primary: 'bg-accent font-semibold text-accent-ink hover:bg-accent-hover',
+  secondary: 'border border-border bg-surface-secondary font-medium text-ink hover:bg-surface-selected',
+  ghost: 'font-medium text-ink-secondary hover:bg-surface-hover hover:text-ink',
+  danger: 'border border-border bg-surface-secondary font-medium text-danger hover:border-danger hover:bg-danger-subtle',
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
-  sm: 'px-2.5 py-1.5 text-sm',
-  md: 'px-3.5 py-2 text-sm',
+  sm: 'min-h-[32px] px-2.5 py-1 text-sm',
+  md: 'min-h-[40px] px-4 py-2 text-sm',
 };
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -26,7 +26,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     <button
       ref={ref}
       className={clsx(
-        'inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         className,

@@ -1,5 +1,5 @@
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
-import { backgroundImageSet } from '@zetsite/theme-kit';
+import { CoverImage } from '@zetsite/theme-kit';
 
 export interface RichTextImageBgSettings {
   eyebrow: string;
@@ -23,15 +23,12 @@ export const richTextImageBgSchema: SectionSchema = {
   defaultSettings: { eyebrow: '', imageUrl: '', overlayOpacity: 0.5 },
 };
 
-export function RichTextImageBg({ settings, renderBlocks }: SectionComponentProps<RichTextImageBgSettings>) {
+export function RichTextImageBg({ settings, renderBlocks, priority }: SectionComponentProps<RichTextImageBgSettings>) {
   const overlay = `linear-gradient(rgba(28,25,23,${settings.overlayOpacity}), rgba(28,25,23,${settings.overlayOpacity}))`;
   return (
     <section className="relative flex min-h-[360px] items-center justify-center overflow-hidden px-6 py-16 text-center">
       {settings.imageUrl ? (
-        <div
-          className="absolute inset-0"
-          style={{ backgroundImage: `${overlay}, ${backgroundImageSet(settings.imageUrl)}`, backgroundSize: 'cover', backgroundPosition: 'center' }}
-        />
+        <CoverImage src={settings.imageUrl} overlay={overlay} priority={priority} />
       ) : (
         <div className="absolute inset-0 bg-stone-700" />
       )}

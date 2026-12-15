@@ -1,51 +1,77 @@
 /**
- * zetsite design tokens — semantic aliases mapped onto the real Shopify
- * Polaris design system (@shopify/polaris-tokens). Polaris's own --p-*
- * variables are the actual source of truth; this file only renames them
- * into the semantic names our Tailwind preset and components use
- * (bg-surface, text-ink, bg-accent, ...). Never hardcode a hex value here
- * — if a color is missing, pull it from Polaris's token set, don't invent one.
+ * zetsite admin design tokens: near-black panels, one electric-lime accent.
+ * This file is the only place a raw colour may appear; everything else uses
+ * the semantic names our Tailwind preset exposes (bg-surface, text-ink, ...).
+ * Type sizes and weights still come from @shopify/polaris-tokens.
  *
- * See DESIGN_SYSTEM.md for the full rationale.
+ * See DESIGN_SYSTEM.md for what each token is for.
  */
 @import '@shopify/polaris-tokens/css/styles.css';
 
 :root {
-  /* Surfaces */
-  --surface: var(--p-color-bg-surface);
-  --surface-secondary: var(--p-color-bg-surface-secondary);
-  --surface-hover: var(--p-color-bg-surface-hover);
-  --surface-selected: var(--p-color-bg-surface-selected);
+  color-scheme: dark;
+
+  /* Surfaces, darkest to lightest */
+  --canvas: #0a0b0b;
+  /* Behind product photos, whose transparent parts expect a light page. */
+  --photo: #ffffff;
+  --surface: #131415;
+  --surface-secondary: #1b1d1e;
+  --surface-hover: #1f2223;
+  --surface-selected: #282c2d;
 
   /* Borders */
-  --border: var(--p-color-border);
-  --border-strong: var(--p-color-border-hover);
+  --border: #26292a;
+  --border-strong: #43494b;
 
   /* Text */
-  --ink: var(--p-color-text);
-  --ink-secondary: var(--p-color-text-secondary);
-  --ink-tertiary: var(--p-color-text-disabled);
+  --ink: #f4f5f3;
+  --ink-secondary: #b3b8b5;
+  --ink-tertiary: #8d9391;
 
-  /*
-   * Polaris deliberately splits two different "colored" roles — don't
-   * collapse them back into one:
-   *  - accent ("brand"): near-black, used for primary buttons/actions.
-   *    This is what Shopify's own admin "Save" button actually looks like.
-   *  - link ("interactive"): blue, used for text links, focus rings, and
-   *    selected/active states. Never used for button fills.
-   */
-  --accent: var(--p-color-bg-fill-brand);
-  --accent-hover: var(--p-color-bg-fill-brand-hover);
+  /* Accent: lime fill with near-black text on it. */
+  --accent: #c8ff2e;
+  --accent-hover: #dcff7c;
+  --accent-ink: #11150a;
+  /* Bare channels, for glows at different strengths. */
+  --accent-rgb: 200 255 46;
+  --warning-rgb: 245 162 93;
+  --spark-rgb: 250 255 235;
 
-  --link: var(--p-color-text-link);
-  --link-hover: var(--p-color-text-link-hover);
-  --link-subtle: var(--p-color-bg-surface-emphasis);
+  /* Interactive: links, focus and selection share the accent hue. */
+  --link: #c8ff2e;
+  --link-hover: #dcff7c;
+  --link-subtle: rgb(200 255 46 / 0.13);
 
   /* Semantic */
-  --danger: var(--p-color-bg-fill-critical);
-  --danger-subtle: var(--p-color-bg-surface-critical);
-  --success: var(--p-color-bg-fill-success);
-  --success-subtle: var(--p-color-bg-surface-success);
-  --warning: var(--p-color-bg-fill-warning);
-  --warning-subtle: var(--p-color-bg-surface-warning);
+  --danger: #ff7b72;
+  --danger-subtle: rgb(255 123 114 / 0.13);
+  --success: #52d1a4;
+  --success-subtle: rgb(82 209 164 / 0.13);
+  --warning: #f5a25d;
+  --warning-subtle: rgb(245 162 93 / 0.13);
+  --info: #a99cff;
+  --info-subtle: rgb(169 156 255 / 0.14);
+
+  /* Charts: fixed order, checked for colour-blind separation on --surface. */
+  --chart-1: #86a012;
+  --chart-2: #8b7cf0;
+  --chart-3: #d9772f;
+  --chart-4: #1fa294;
+  --chart-muted: #4b5052;
+
+  /* Shape, depth, motion, type */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 10px 30px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 20px 60px rgb(0 0 0 / 0.75);
+  /* No fades: the interface answers on the same frame. */
+  --motion-duration: 0ms;
+  --font-ui: 'Geist Variable', 'Noto Sans Bengali', system-ui, sans-serif;
+  --font-speed: 'Archivo Speed', 'Geist Variable', sans-serif;
+  --title-size: 1.625rem;
+  --title-line: 2rem;
 }

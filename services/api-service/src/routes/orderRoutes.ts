@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { getDb } from '../utils/db.js';
 import { dispatchIntegrationWebhook } from '../utils/integrationWebhooks.js';
+import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 
 const router: RouterType = Router();
 
@@ -40,6 +41,20 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res) => {
       productImage: o.productId ? (productById.get(o.productId.toString())?.media?.[0]?.url ?? null) : null,
       variantLabel: o.variantLabel ?? null,
       quantity: o.quantity,
+      // All lines of a cart order (absent on legacy single-product orders).
+      items: Array.isArray(o.items)
+        ? o.items.map((i: any) => ({
+            productId: i.productId?.toString?.() ?? null,
+            title: i.title,
+            image: i.image ?? null,
+            variantLabel: i.variantLabel ?? null,
+            quantity: i.quantity,
+            unitPrice: i.unitPrice,
+            lineTotal: i.lineTotal,
+          }))
+        : null,
+      itemCount: typeof o.itemCount === 'number' ? o.itemCount : o.quantity,
+      note: o.note ?? null,
       customer: o.customer,
       shippingLabel: o.shippingLabel,
       shippingCost: o.shippingCost,
@@ -64,14 +79,16 @@ router.put('/:id/status', requireAuth, async (req: AuthenticatedRequest, res) =>
 
   const db = getDb();
   const storeId = new ObjectId(req.user!.storeId);
-  const result = await db
+  const order = await db
     .collection('orders')
-    .updateOne({ _id: new ObjectId(req.params.id), storeId }, { $set: { status } });
+    .findOneAndUpdate({ _id: new ObjectId(req.params.id), storeId }, { $set: { status } }, { returnDocument: 'after' });
 
-  if (result.matchedCount === 0) {
+  if (!order) {
     res.status(404).json({ success: false, message: 'Order not found' });
     return;
   }
+  // A cancelled order stops counting toward the customer's amount spent.
+  syncCustomerQuietly(db, storeId, order.customerKey ?? customerKeyFor(order.customer));
 
   dispatchIntegrationWebhook(storeId, 'orders/updated', { id: req.params.id, status });
   res.json({ success: true });

@@ -1,3 +1,5 @@
+import { defaultHomepageTemplate, DEFAULT_HOMEPAGE_PRESETS } from '@zetsite/theme-kit';
+
 export interface StarterTemplateBlock {
   type: string;
   settings: Record<string, unknown>;
@@ -32,6 +34,7 @@ function button(text: string, url = '#order'): StarterTemplateBlock {
 }
 
 export const starterTemplates: StarterTemplate[] = [
+  defaultHomepageTemplate('funnel-default', DEFAULT_HOMEPAGE_PRESETS.funnel),
   {
     id: 'funnel-classic',
     name: 'Order funnel',

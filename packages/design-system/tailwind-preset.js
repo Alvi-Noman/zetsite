@@ -3,6 +3,8 @@ export default {
   theme: {
     extend: {
       colors: {
+        photo: 'var(--photo)',
+        canvas: 'var(--canvas)',
         surface: {
           DEFAULT: 'var(--surface)',
           secondary: 'var(--surface-secondary)',
@@ -18,12 +20,13 @@ export default {
           secondary: 'var(--ink-secondary)',
           tertiary: 'var(--ink-tertiary)',
         },
-        // Brand: near-black, primary buttons/actions (Polaris "brand").
+        // Lime fill; always pair with text-accent-ink.
         accent: {
           DEFAULT: 'var(--accent)',
           hover: 'var(--accent-hover)',
+          ink: 'var(--accent-ink)',
         },
-        // Interactive: blue, links/focus/selection (Polaris "link"/"emphasis").
+        // Interactive: links, focus rings, selection.
         link: {
           DEFAULT: 'var(--link)',
           hover: 'var(--link-hover)',
@@ -41,9 +44,21 @@ export default {
           DEFAULT: 'var(--warning)',
           subtle: 'var(--warning-subtle)',
         },
+        info: {
+          DEFAULT: 'var(--info)',
+          subtle: 'var(--info-subtle)',
+        },
+        chart: {
+          1: 'var(--chart-1)',
+          2: 'var(--chart-2)',
+          3: 'var(--chart-3)',
+          4: 'var(--chart-4)',
+          muted: 'var(--chart-muted)',
+        },
       },
       fontFamily: {
-        sans: ['var(--p-font-family-sans)'],
+        sans: ['var(--font-ui)'],
+        speed: ['var(--font-speed)'],
       },
       fontSize: {
         xs: ['var(--p-font-size-300)', { lineHeight: 'var(--p-font-line-height-400)' }],
@@ -51,7 +66,7 @@ export default {
         base: ['var(--p-font-size-350)', { lineHeight: 'var(--p-font-line-height-500)' }],
         lg: ['var(--p-font-size-450)', { lineHeight: 'var(--p-font-line-height-600)' }],
         xl: ['var(--p-font-size-600)', { lineHeight: 'var(--p-font-line-height-800)' }],
-        '2xl': ['var(--p-font-size-750)', { lineHeight: 'var(--p-font-line-height-1000)' }],
+        '2xl': ['var(--title-size)', { lineHeight: 'var(--title-line)' }],
       },
       fontWeight: {
         normal: 'var(--p-font-weight-regular)',
@@ -60,23 +75,23 @@ export default {
         bold: 'var(--p-font-weight-bold)',
       },
       borderRadius: {
-        sm: 'var(--p-border-radius-100)',
-        md: 'var(--p-border-radius-200)',
-        lg: 'var(--p-border-radius-300)',
-        xl: 'var(--p-border-radius-400)',
+        sm: 'var(--radius-sm)',
+        md: 'var(--radius-md)',
+        lg: 'var(--radius-lg)',
+        xl: 'var(--radius-xl)',
       },
       boxShadow: {
-        xs: 'var(--p-shadow-100)',
-        sm: 'var(--p-shadow-200)',
-        md: 'var(--p-shadow-300)',
-        lg: 'var(--p-shadow-500)',
+        xs: 'var(--shadow-sm)',
+        sm: 'var(--shadow-sm)',
+        md: 'var(--shadow-md)',
+        lg: 'var(--shadow-lg)',
         focus: '0 0 0 3px var(--link-subtle)',
       },
       transitionTimingFunction: {
         DEFAULT: 'var(--p-motion-ease)',
       },
       transitionDuration: {
-        DEFAULT: 'var(--p-motion-duration-150)',
+        DEFAULT: 'var(--motion-duration)',
       },
     },
   },

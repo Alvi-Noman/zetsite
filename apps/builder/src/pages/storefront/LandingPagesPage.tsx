@@ -5,9 +5,10 @@ import type { LandingPageSummary } from '@zetsite/shared';
 import { api } from '@/lib/api';
 import { buildStorefrontUrl } from '@/lib/storefrontLink';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Card, Badge, Input, Select } from '@/components/ui';
+import { Button, Card, Badge, Input, Select, PageLoading } from '@/components/ui';
 import LandingPageProductPicker from './LandingPageProductPicker';
 import GenerateFromDescriptionModal from './GenerateFromDescriptionModal';
+import LandingTemplateGallery from './LandingTemplateGallery';
 
 function relativeTime(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -34,6 +35,7 @@ export default function LandingPagesPage() {
   const { user } = useAuth();
   const [landingPages, setLandingPages] = useState<LandingPageSummary[] | null>(null);
   const [showPicker, setShowPicker] = useState(false);
+  const [view, setView] = useState<'templates' | 'pages'>('templates');
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -106,29 +108,53 @@ export default function LandingPagesPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold text-ink">Landing pages</h2>
-          <p className="mt-1 text-sm text-ink-secondary">Generate a complete, editable landing page from any product in one click.</p>
+          <h2 className="text-2xl font-semibold tracking-tight text-ink">Landing pages</h2>
+          <p className="mt-1 text-sm text-ink-secondary">Start from a Problem Solver or Lookbook template, or generate a page from any product.</p>
         </div>
-        {landingPages && landingPages.length > 0 && (
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={() => setShowGenerateModal(true)}>
-              <Sparkles size={16} />
-              Generate with AI
-            </Button>
-            <Button variant="primary" onClick={() => setShowPicker(true)}>
-              <Plus size={16} />
-              Create landing page
-            </Button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => setShowGenerateModal(true)}>
+            <Sparkles size={16} />
+            Generate with AI
+          </Button>
+          <Button variant="secondary" onClick={() => setShowPicker(true)}>
+            <Plus size={16} />
+            Quick generate
+          </Button>
+        </div>
       </div>
 
-      {landingPages === null && <p className="text-sm text-ink-secondary">Loading…</p>}
+      <div className="mb-6 flex gap-1 border-b border-border" role="tablist">
+        {(
+          [
+            ['templates', 'Templates'],
+            ['pages', `Your pages${landingPages ? ` (${landingPages.length})` : ''}`],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={view === id}
+            onClick={() => setView(id)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors duration-[120ms] ${
+              view === id ? 'border-accent text-ink' : 'border-transparent text-ink-tertiary hover:text-ink'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'templates' && <LandingTemplateGallery storeSlug={user?.store?.slug ?? ''} storeName={user?.store?.name?.trim() ?? ''} />}
+
+      {view === 'pages' && (
+        <>
+      {landingPages === null && <PageLoading />}
 
       {landingPages?.length === 0 && !search && statusFilter === 'active' && (
-        <div className="flex min-h-[320px] flex-col items-center justify-center rounded-md border border-dashed border-border bg-surface text-center">
+        <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface text-center">
           <Sparkles size={28} className="mb-3 text-ink-tertiary" />
           <p className="text-sm font-medium text-ink">No landing pages yet</p>
           <p className="mb-4 max-w-sm text-sm text-ink-secondary">
@@ -287,6 +313,9 @@ export default function LandingPagesPage() {
               ))}
             </div>
           )}
+        </>
+      )}
+
         </>
       )}
 

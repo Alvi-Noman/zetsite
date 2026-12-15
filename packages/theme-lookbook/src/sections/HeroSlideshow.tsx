@@ -11,7 +11,8 @@ import {
   IMAGE_BEHAVIOR_FIELD,
   AMBIENT_ZOOM_KEYFRAMES,
   ambientZoomStyle,
-  backgroundImageSet,
+  CoverImage,
+  useSlidePhotos,
   type ContentAlign,
   type ContentWidth,
   type SectionHeight,
@@ -93,24 +94,11 @@ interface SlideData {
 
 const FALLBACK: SlideData = { heading: 'New arrivals', buttonText: 'Shop now', buttonUrl: '/' };
 
-function SlideMedia({ slide, imageBehavior }: { slide: SlideData; imageBehavior: string | undefined }) {
+function SlideMedia({ slide, imageBehavior, priority }: { slide: SlideData; priority?: boolean; imageBehavior: string | undefined }) {
   if (!slide.imageUrl) return null;
   const overlay = 'linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35))';
   const zoomStyle = ambientZoomStyle(imageBehavior);
-  return (
-    <>
-      <div
-        className={`absolute inset-0 ${slide.mobileImageUrl ? 'hidden md:block' : ''}`}
-        style={{ backgroundImage: `${overlay}, ${backgroundImageSet(slide.imageUrl)}`, backgroundSize: 'cover', backgroundPosition: 'center', ...zoomStyle }}
-      />
-      {slide.mobileImageUrl ? (
-        <div
-          className="absolute inset-0 md:hidden"
-          style={{ backgroundImage: `${overlay}, ${backgroundImageSet(slide.mobileImageUrl)}`, backgroundSize: 'cover', backgroundPosition: 'center', ...zoomStyle }}
-        />
-      ) : null}
-    </>
-  );
+  return <CoverImage src={slide.imageUrl} mobileSrc={slide.mobileImageUrl} overlay={overlay} priority={priority} eager style={zoomStyle} />;
 }
 
 function SlideContent({ slide, align, widthCls }: { slide: SlideData; align: string; widthCls: string }) {
@@ -132,9 +120,10 @@ function SlideContent({ slide, align, widthCls }: { slide: SlideData; align: str
   );
 }
 
-export function HeroSlideshow({ settings, blocks }: SectionComponentProps<HeroSlideshowSettings>) {
+export function HeroSlideshow({ settings, blocks, priority }: SectionComponentProps<HeroSlideshowSettings>) {
   const slides = blocks?.length ? blocks.map((b) => b.settings as SlideData) : [FALLBACK];
   const [index, setIndex] = useState(0);
+  const showPhoto = useSlidePhotos(index);
   const [hovering, setHovering] = useState(false);
   const align = ALIGN_CLASS[settings.align] ?? ALIGN_CLASS.center;
   const widthCls = widthClass(settings.width, 'max-w-2xl mx-auto');
@@ -163,7 +152,7 @@ export function HeroSlideshow({ settings, blocks }: SectionComponentProps<HeroSl
       {settings.transition === 'fade' ? (
         slides.map((slide, i) => (
           <div key={i} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-            <SlideMedia slide={slide} imageBehavior={settings.imageBehavior} />
+            {showPhoto(i) ? <SlideMedia slide={slide} imageBehavior={settings.imageBehavior} priority={priority && i === 0} /> : null}
             <SlideContent slide={slide} align={align} widthCls={widthCls} />
           </div>
         ))
@@ -171,7 +160,7 @@ export function HeroSlideshow({ settings, blocks }: SectionComponentProps<HeroSl
         <div className="flex h-full transition-transform duration-700 ease-out" style={{ transform: `translateX(-${index * 100}%)` }}>
           {slides.map((slide, i) => (
             <div key={i} className="relative h-full w-full shrink-0 overflow-hidden">
-              <SlideMedia slide={slide} imageBehavior={settings.imageBehavior} />
+              {showPhoto(i) ? <SlideMedia slide={slide} imageBehavior={settings.imageBehavior} priority={priority && i === 0} /> : null}
               <SlideContent slide={slide} align={align} widthCls={widthCls} />
             </div>
           ))}

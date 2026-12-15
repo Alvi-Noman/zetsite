@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
-import { fetchStoreSlugByHost, fetchStorefrontPixelSettings, initMetaPixel, trackPixelPageView } from '@zetsite/theme-kit';
+import { fetchStoreSlugByHost, fetchStorefrontPixelSettings, initMetaPixel, registerSelfHostedFont, releasePageData, trackPixelPageView } from '@zetsite/theme-kit';
 import { resolveStoreSlug } from './lib/resolveSlug';
+import { redirectToPrimaryHost } from './lib/primaryRedirect';
 import { HomePage } from './pages/HomePage';
 import { ProductPage } from './pages/ProductPage';
 import { CollectionPage } from './pages/CollectionPage';
 import { LandingPage } from './pages/LandingPage';
 import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
 import { PopupRenderer } from './components/PopupRenderer';
+import { StoreLayout, StoreShellProvider } from './components/StoreLayout';
+import { CartPage } from './pages/CartPage';
+import { CheckoutPage } from './pages/CheckoutPage';
+
+// Inter is bundled (see main.tsx), so themes that pick Inter never fetch it
+// again from Google. Here rather than in main.tsx so the server does the same.
+registerSelfHostedFont('Inter', 'Inter Variable');
 
 // Store-wide Meta Pixel — Home/Product/Collection/order-confirmation pages
 // only. Landing pages inject their own pixel override directly (see
@@ -55,9 +63,9 @@ type Resolution = { status: 'ready'; slug: string } | { status: 'resolving' } | 
 // connected custom domain (e.g. shop.example.com) doesn't contain the slug
 // anywhere, so that case falls back to asking the API which store owns this
 // hostname — see storefrontRoutes.ts's /resolve-domain.
-function useResolvedStoreSlug(): Resolution {
+function useResolvedStoreSlug(initialSlug?: string): Resolution {
   const [state, setState] = useState<Resolution>(() => {
-    const sync = resolveStoreSlug();
+    const sync = initialSlug ?? resolveStoreSlug();
     return sync ? { status: 'ready', slug: sync } : { status: 'resolving' };
   });
 
@@ -76,9 +84,24 @@ function useResolvedStoreSlug(): Resolution {
   return state;
 }
 
-export default function App() {
-  const resolution = useResolvedStoreSlug();
+/**
+ * `initialSlug` is set when the server already worked out which store this is
+ * (see entry-server.tsx); `onLive` runs once the app responds to input.
+ */
+export default function App({ initialSlug, onLive }: { initialSlug?: string; onLive?: () => void }) {
+  const resolution = useResolvedStoreSlug(initialSlug);
+  const resolvedSlug = resolution.status === 'ready' ? resolution.slug : '';
+  useEffect(() => {
+    if (resolvedSlug) void redirectToPrimaryHost(resolvedSlug);
+  }, [resolvedSlug]);
   useStorePixel(resolution.status === 'ready' ? resolution.slug : '');
+  // Runs after every page component's first effects: they've picked up the
+  // data embedded by the server, and anything later should ask the API.
+  useEffect(() => {
+    releasePageData();
+    onLive?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (resolution.status === 'resolving') {
     return <div className="min-h-screen flex items-center justify-center text-neutral-400">Loading…</div>;
@@ -99,15 +122,38 @@ export default function App() {
   const storeSlug = resolution.slug;
 
   return (
-    <>
+    <StoreShellProvider storeSlug={storeSlug}>
       <Routes>
         <Route path="/" element={<HomePage storeSlug={storeSlug} />} />
-        <Route path="/products/:handle" element={<ProductPage storeSlug={storeSlug} />} />
-        <Route path="/collections/:handle" element={<CollectionPage storeSlug={storeSlug} />} />
+        <Route
+          path="/products/:handle"
+          element={
+            <StoreLayout storeSlug={storeSlug}>
+              <ProductPage storeSlug={storeSlug} />
+            </StoreLayout>
+          }
+        />
+        <Route
+          path="/collections/:handle"
+          element={
+            <StoreLayout storeSlug={storeSlug}>
+              <CollectionPage storeSlug={storeSlug} />
+            </StoreLayout>
+          }
+        />
+        <Route
+          path="/cart"
+          element={
+            <StoreLayout storeSlug={storeSlug}>
+              <CartPage storeSlug={storeSlug} />
+            </StoreLayout>
+          }
+        />
+        <Route path="/checkout" element={<CheckoutPage storeSlug={storeSlug} />} />
         <Route path="/pages/:handle" element={<LandingPage storeSlug={storeSlug} />} />
         <Route path="/order-confirmed/:orderId" element={<OrderConfirmationPage storeSlug={storeSlug} />} />
       </Routes>
       <PopupRenderer storeSlug={storeSlug} />
-    </>
+    </StoreShellProvider>
   );
 }

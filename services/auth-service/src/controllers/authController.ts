@@ -1,36 +1,19 @@
 import type { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
+import { ObjectId } from 'mongodb';
 import jwt from 'jsonwebtoken';
 import { env } from '@zetsite/config/validateEnv';
 import { getDb } from '../utils/db.js';
 import type { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { isDomainConnected } from './domainController.js';
+import { findStoreBySubdomain, isSubdomainTaken, serializeStore, slugify, subdomainProblem, uniqueSubdomain } from '../utils/storeHosts.js';
 
-function signToken(id: string, email: string, storeId: string) {
-  return jwt.sign({ id, email, storeId }, env.JWT_SECRET, { expiresIn: '7d' });
-}
-
-function slugify(name: string) {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-async function createUniqueStoreSlug(db: ReturnType<typeof getDb>, name: string) {
-  const base = slugify(name) || 'store';
-  let slug = base;
-  let suffix = 1;
-  while (await db.collection('stores').findOne({ slug })) {
-    suffix += 1;
-    slug = `${base}-${suffix}`;
-  }
-  return slug;
+function signToken(id: string, email: string, storeId: string, expiresIn: '7d' | '60d' = '7d') {
+  return jwt.sign({ id, email, storeId }, env.JWT_SECRET, { expiresIn });
 }
 
 async function findStoreBySlug(db: ReturnType<typeof getDb>, slug: string) {
-  return db.collection('stores').findOne({ slug });
+  return findStoreBySubdomain(db, slug);
 }
 
 function extractSubdomain(host: string, rootDomain: string | undefined) {
@@ -81,6 +64,23 @@ export async function allowSubdomain(req: Request, res: Response) {
 
 // Internal, unauthenticated lookup used by api-service to resolve a store by
 // its subdomain slug for public storefront routes. Not exposed publicly.
+// Public store info (the same shape as by-slug) for services that only hold
+// a storeId — e.g. api-service building absolute product links for the
+// Meta catalogue feed.
+export async function getStoreById(req: Request, res: Response) {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) {
+    res.status(404).json({ success: false, message: 'Store not found' });
+    return;
+  }
+  const store = await getDb().collection('stores').findOne({ _id: new ObjectId(id) });
+  if (!store) {
+    res.status(404).json({ success: false, message: 'Store not found' });
+    return;
+  }
+  res.json({ success: true, store: serializeStore(store) });
+}
+
 export async function getStoreBySlug(req: Request, res: Response) {
   const { slug } = req.params;
   const db = getDb();
@@ -91,10 +91,55 @@ export async function getStoreBySlug(req: Request, res: Response) {
     return;
   }
 
-  res.json({
-    success: true,
-    store: { id: store._id.toString(), name: store.name, slug: store.slug },
-  });
+  // `slug` is the store's *current* subdomain (a request for an old one still
+  // resolves); primaryHost is where the storefront should redirect visitors.
+  res.json({ success: true, store: serializeStore(store) });
+}
+
+// Public: live availability for the signup / change-subdomain fields.
+export async function checkSubdomain(req: Request, res: Response) {
+  const raw = typeof req.query.subdomain === 'string' ? req.query.subdomain.trim().toLowerCase() : '';
+  const problem = subdomainProblem(raw);
+  if (problem) {
+    res.json({ success: true, available: false, reason: problem });
+    return;
+  }
+  const db = getDb();
+  const taken = await isSubdomainTaken(db, raw);
+  res.json({ success: true, available: !taken, reason: taken ? 'That address is already taken' : null, ...(taken ? { suggestion: await uniqueSubdomain(db, raw) } : {}) });
+}
+
+// Changes a store's default subdomain. The old one is remembered so links
+// and bookmarks keep resolving (and redirect to the new address).
+export async function changeSubdomain(req: AuthenticatedRequest, res: Response) {
+  const store = req.user?.store;
+  if (!store) {
+    res.status(400).json({ success: false, message: 'No store on this account' });
+    return;
+  }
+  const next = typeof req.body?.subdomain === 'string' ? req.body.subdomain.trim().toLowerCase() : '';
+  const problem = subdomainProblem(next);
+  if (problem) {
+    res.status(400).json({ success: false, message: problem });
+    return;
+  }
+  if (next === store.slug) {
+    res.json({ success: true, store });
+    return;
+  }
+  const db = getDb();
+  const storeId = new ObjectId(store.id);
+  if (await isSubdomainTaken(db, next, storeId)) {
+    res.status(409).json({ success: false, message: 'That address is already taken' });
+    return;
+  }
+  const existing = await db.collection('stores').findOne({ _id: storeId });
+  const previous = new Set<string>((existing?.previousSlugs as string[] | undefined) ?? []);
+  previous.add(store.slug);
+  previous.delete(next);
+  await db.collection('stores').updateOne({ _id: storeId }, { $set: { slug: next, previousSlugs: [...previous], updatedAt: new Date() } });
+  const updated = await db.collection('stores').findOne({ _id: storeId });
+  res.json({ success: true, store: serializeStore(updated) });
 }
 
 function setAuthCookie(res: Response, token: string) {
@@ -115,7 +160,7 @@ function clearAuthCookie(res: Response) {
 
 export async function signup(req: Request, res: Response) {
   try {
-    const { email, password, storeName } = req.body;
+    const { email, password, storeName, subdomain } = req.body;
 
     if (!email || !password || !storeName) {
       res
@@ -140,10 +185,28 @@ export async function signup(req: Request, res: Response) {
       return;
     }
 
-    const slug = await createUniqueStoreSlug(db, storeName);
+    // A merchant-chosen subdomain must be valid and free; otherwise one is
+    // derived from the store name, like Shopify's <store>.myshopify.com.
+    let slug: string;
+    if (typeof subdomain === 'string' && subdomain.trim()) {
+      slug = subdomain.trim().toLowerCase();
+      const problem = subdomainProblem(slug);
+      if (problem) {
+        res.status(400).json({ success: false, message: problem });
+        return;
+      }
+      if (await isSubdomainTaken(db, slug)) {
+        res.status(409).json({ success: false, message: 'That store address is already taken' });
+        return;
+      }
+    } else {
+      slug = await uniqueSubdomain(db, slugify(storeName));
+    }
     const storeResult = await db.collection('stores').insertOne({
       name: storeName.trim(),
       slug,
+      primaryDomain: null,
+      previousSlugs: [],
       createdAt: new Date(),
     });
 
@@ -171,7 +234,7 @@ export async function signup(req: Request, res: Response) {
       user: {
         id: result.insertedId.toString(),
         email: normalizedEmail,
-        store: { id: storeResult.insertedId.toString(), name: storeName.trim(), slug },
+        store: serializeStore({ _id: storeResult.insertedId, name: storeName.trim(), slug, primaryDomain: null }),
       },
     });
   } catch (error) {
@@ -181,7 +244,7 @@ export async function signup(req: Request, res: Response) {
 
 export async function login(req: Request, res: Response) {
   try {
-    const { email, password } = req.body;
+    const { email, password, longLived } = req.body;
 
     if (!email || !password) {
       res.status(400).json({ success: false, message: 'Email and password are required' });
@@ -199,15 +262,20 @@ export async function login(req: Request, res: Response) {
 
     const store = await db.collection('stores').findOne({ _id: user.storeId });
 
-    const token = signToken(user._id.toString(), user.email, user.storeId?.toString() ?? '');
+    // longLived is used by the ZetSite Product Importer browser extension's own login (not the
+    // web app's cookie session) so a merchant doesn't have to re-authenticate the extension every
+    // week — the extension stores this token itself and sends it as a Bearer header, it doesn't
+    // rely on the cookie at all.
+    const token = signToken(user._id.toString(), user.email, user.storeId?.toString() ?? '', longLived === true ? '60d' : '7d');
     setAuthCookie(res, token);
 
     res.json({
       success: true,
+      token,
       user: {
         id: user._id.toString(),
         email: user.email,
-        store: store ? { id: store._id.toString(), name: store.name, slug: store.slug } : null,
+        store: store ? serializeStore(store) : null,
       },
     });
   } catch (error) {

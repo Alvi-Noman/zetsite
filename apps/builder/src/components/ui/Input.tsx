@@ -6,7 +6,7 @@ const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>
     <input
       ref={ref}
       className={clsx(
-        'w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-tertiary transition-colors',
+        'w-full rounded-md border border-border bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-tertiary transition-colors hover:border-border-strong',
         'focus:border-link focus:outline-none focus:shadow-focus',
         'disabled:cursor-not-allowed disabled:bg-surface-secondary disabled:text-ink-tertiary',
         className,

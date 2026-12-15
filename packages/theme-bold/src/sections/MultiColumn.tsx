@@ -9,6 +9,9 @@ export interface MultiColumnSettings {
   imageShape: 'circle' | 'square';
   buttonText: string;
   buttonUrl: string;
+  variant: 'boxes' | 'strip';
+  backgroundColor: string;
+  textColor: string;
 }
 
 export const multiColumnSchema: SectionSchema = {
@@ -36,11 +39,36 @@ export const multiColumnSchema: SectionSchema = {
         { label: 'Square', value: 'square' },
       ],
     },
+    {
+      key: 'variant',
+      type: 'select',
+      label: 'Card style',
+      default: 'boxes',
+      tab: 'style',
+      display: 'buttons',
+      options: [
+        { label: 'Framed boxes', value: 'boxes' },
+        { label: 'Divided strip', value: 'strip' },
+      ],
+    },
+    { key: 'backgroundColor', type: 'color', label: 'Background', default: '#ffffff', tab: 'style' },
+    { key: 'textColor', type: 'color', label: 'Text color', default: '#000000', tab: 'style' },
     ALIGN_FIELD,
     WIDTH_FIELD,
-    gapField(1),
+    gapField(16),
   ],
-  defaultSettings: { columns: 3, align: 'center', width: 'page', gap: 1, imageShape: 'square', buttonText: '', buttonUrl: '' },
+  defaultSettings: {
+    columns: 3,
+    align: 'left',
+    width: 'page',
+    gap: 16,
+    imageShape: 'square',
+    buttonText: '',
+    buttonUrl: '',
+    variant: 'boxes',
+    backgroundColor: '#ffffff',
+    textColor: '#000000',
+  },
 };
 
 interface ColumnData {
@@ -54,53 +82,59 @@ interface ColumnData {
 
 export function MultiColumn({ settings, blocks, renderBlocks }: SectionComponentProps<MultiColumnSettings>) {
   const columns = (blocks ?? []).filter((b) => b.type === 'column').map((b) => b.settings as ColumnData);
-  const align = ALIGN_CLASS[settings.align] ?? ALIGN_CLASS.center;
+  const alignKey = settings.align ?? 'left';
+  const align = ALIGN_CLASS[alignKey] ?? ALIGN_CLASS.left;
+  const strip = settings.variant === 'strip';
+  const count = Math.max(1, settings.columns || 3);
+  const centred = alignKey === 'center';
 
   return (
-    <section className={`px-6 py-20 mx-auto bg-white ${widthClass(settings.width, 'max-w-5xl')}`}>
-      <div className={`flex flex-col mb-12 ${align}`}>{renderBlocks?.((b) => b.type === 'heading')}</div>
-      <div
-        className="grid bg-black border border-black"
-        style={{ gridTemplateColumns: `repeat(${Math.max(1, settings.columns || 3)}, minmax(0, 1fr))`, gap: settings.gap ?? 1 }}
-      >
-        {columns.map((col, i) => {
-          const Icon = col.iconName ? ICON_MAP[col.iconName] : undefined;
-          const content = (
-            <div className="text-center bg-white p-6 h-full">
-              {col.mediaType === 'image' && col.imageUrl ? (
-                <ResponsiveImage
-                  src={col.imageUrl}
-                  alt=""
-                  className={`mx-auto mb-4 h-16 w-16 object-cover ${settings.imageShape === 'circle' ? 'rounded-full' : ''}`}
-                />
-              ) : col.mediaType !== 'image' && Icon ? (
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center bg-black text-white">
-                  <Icon size={22} />
-                </div>
-              ) : null}
-              <h3 className="text-sm font-bold uppercase tracking-wide text-neutral-900">{col.heading}</h3>
-              {col.text ? <p className="mt-2 text-sm text-neutral-600">{col.text}</p> : null}
-            </div>
-          );
-          return col.linkUrl ? (
-            <a key={i} href={col.linkUrl} className="hover:opacity-80 transition-opacity">
-              {content}
-            </a>
-          ) : (
-            <div key={i}>{content}</div>
-          );
-        })}
-      </div>
-      {settings.buttonText ? (
-        <div className={`mt-10 flex ${settings.align === 'left' ? 'justify-start' : settings.align === 'right' ? 'justify-end' : 'justify-center'}`}>
-          <a
-            href={settings.buttonUrl || '/'}
-            className="inline-block bg-black px-6 py-3 text-sm font-bold uppercase tracking-widest text-white hover:bg-neutral-800 transition-colors"
-          >
-            {settings.buttonText}
-          </a>
+    <section className="px-5 py-14 md:px-10 md:py-20" style={{ backgroundColor: settings.backgroundColor || '#ffffff', color: settings.textColor || '#000000' }}>
+      <div className={`mx-auto ${widthClass(settings.width, 'max-w-7xl')}`}>
+        {(blocks ?? []).some((b) => b.type === 'heading') ? <div className={`mb-10 flex flex-col ${align}`}>{renderBlocks?.((b) => b.type === 'heading')}</div> : null}
+        <div
+          className="grid"
+          // Strip: each cell's 1px outline overlaps its neighbour's into a 2px rule at
+          // any column count, and still frames each cell when phones add a gap.
+          style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`, gap: strip ? 0 : settings.gap ?? 16, ...(strip ? { margin: 1 } : {}) }}
+        >
+          {columns.map((col, i) => {
+            const Icon = col.iconName ? ICON_MAP[col.iconName] : undefined;
+            const content = (
+              <div
+                className={`group flex h-full flex-col gap-3 transition-colors duration-150 ${align} ${
+                  strip ? 'px-5 py-6' : 'border-2 border-current p-6 hover:bg-[var(--zs-color-accent,#D4FF3F)] hover:text-black'
+                }`}
+                style={strip ? { outline: '1px solid currentColor' } : undefined}
+              >
+                {col.mediaType === 'image' && col.imageUrl ? (
+                  <ResponsiveImage src={col.imageUrl} alt="" className={`h-16 w-16 object-cover ${settings.imageShape === 'circle' ? 'rounded-full' : ''} ${centred ? 'mx-auto' : ''}`} />
+                ) : col.mediaType !== 'image' && Icon ? (
+                  <div className={`flex h-11 w-11 items-center justify-center bg-[var(--zs-color-accent,#D4FF3F)] text-black ${centred ? 'mx-auto' : ''}`}>
+                    <Icon size={20} strokeWidth={2.25} />
+                  </div>
+                ) : null}
+                <h3 className="text-lg font-extrabold uppercase leading-tight tracking-wide md:text-xl">{col.heading}</h3>
+                {col.text ? <p className="text-sm leading-relaxed opacity-70">{col.text}</p> : null}
+              </div>
+            );
+            return col.linkUrl ? (
+              <a key={i} href={col.linkUrl}>
+                {content}
+              </a>
+            ) : (
+              <div key={i}>{content}</div>
+            );
+          })}
         </div>
-      ) : null}
+        {settings.buttonText ? (
+          <div className={`mt-10 flex ${alignKey === 'right' ? 'justify-end' : centred ? 'justify-center' : 'justify-start'}`}>
+            <a href={settings.buttonUrl || '/'} className="inline-block bg-black px-7 py-4 text-sm font-extrabold uppercase tracking-widest text-white">
+              {settings.buttonText}
+            </a>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }

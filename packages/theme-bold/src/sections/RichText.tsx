@@ -15,6 +15,7 @@ import {
 } from '@zetsite/theme-kit';
 
 export interface RichTextSettings {
+  textColor?: string;
   imagePosition: 'left' | 'right' | 'none';
   backgroundColor: string;
   align: ContentAlign;
@@ -55,6 +56,7 @@ export const richTextSchema: SectionSchema = {
       ],
     },
     { key: 'backgroundColor', type: 'color', label: 'Background color', default: '#ffffff', tab: 'style' },
+    { key: 'textColor', type: 'color', label: 'Text color', default: '#000000', tab: 'style' },
     { ...VERTICAL_ALIGN_FIELD, label: 'Content position (vertical)' },
     IMAGE_BEHAVIOR_FIELD,
     ALIGN_FIELD,
@@ -65,6 +67,7 @@ export const richTextSchema: SectionSchema = {
   defaultSettings: {
     imagePosition: 'right',
     backgroundColor: '#ffffff',
+    textColor: '#000000',
     align: 'left',
     width: 'page',
     gap: 48,
@@ -88,7 +91,7 @@ export function RichText({ settings, blocks, renderBlocks }: SectionComponentPro
   const textBlock = (
     <div className={`flex-1 space-y-5 flex flex-col ${align} ${hasImage ? `${mobileTextOrder} md:order-none` : ''}`}>
       {settings.eyebrow ? (
-        <span className="text-xs font-bold uppercase tracking-widest text-neutral-500">{settings.eyebrow}</span>
+        <span className="inline-block bg-[var(--zs-color-accent,#D4FF3F)] px-2.5 py-1 text-xs font-extrabold uppercase tracking-[0.2em] text-black">{settings.eyebrow}</span>
       ) : null}
       {renderBlocks?.((b) => b.type !== 'image')}
     </div>
@@ -101,9 +104,9 @@ export function RichText({ settings, blocks, renderBlocks }: SectionComponentPro
   ) : null;
 
   return (
-    <section className={`px-6 py-20 mx-auto bg-white ${widthClass(settings.width, 'max-w-5xl')}`}>
+    <section className="px-5 py-16 md:px-10 md:py-24" style={{ backgroundColor: settings.backgroundColor || '#ffffff', color: settings.textColor || '#000000' }}>
       {zoomStyle ? <style>{AMBIENT_ZOOM_KEYFRAMES}</style> : null}
-      <div className={`flex flex-col md:flex-row ${rowAlign}`} style={{ gap: settings.gap ?? 48 }}>
+      <div className={`mx-auto flex flex-col md:flex-row ${widthClass(settings.width, 'max-w-7xl')} ${rowAlign}`} style={{ gap: settings.gap ?? 48 }}>
         {hasImage && imageFirst ? imageBlock : null}
         {textBlock}
         {hasImage && !imageFirst ? imageBlock : null}

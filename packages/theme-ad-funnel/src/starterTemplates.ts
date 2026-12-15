@@ -1,3 +1,5 @@
+import { defaultHomepageTemplate, DEFAULT_HOMEPAGE_PRESETS } from '@zetsite/theme-kit';
+
 export interface StarterTemplateBlock {
   type: string;
   settings: Record<string, unknown>;
@@ -28,6 +30,7 @@ function button(text: string, url = '#order'): StarterTemplateBlock {
 // else (no announcement bar, countdown, trust badges, FAQ, or testimonials;
 // the reference page doesn't have them either).
 export const starterTemplates: StarterTemplate[] = [
+  defaultHomepageTemplate('ad-funnel-default', DEFAULT_HOMEPAGE_PRESETS.adFunnel),
   {
     id: 'ad-funnel-classic',
     name: 'Ad funnel (exact)',

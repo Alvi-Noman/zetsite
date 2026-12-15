@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { ExampleProductGrid } from '@zetsite/theme-kit';
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
 import {
   fetchStorefrontCollection,
-  fetchStorefrontProducts,
+  fetchStorefrontProducts, peekProductGrid,
   type StorefrontProduct,
   ALIGN_FIELD,
   WIDTH_FIELD,
@@ -11,7 +12,10 @@ import {
   widthClass,
   IMAGE_ASPECT_FIELD,
   ASPECT_CLASS,
+  PRODUCT_CARD_SIZES,
   ResponsiveImage,
+  formatMoney,
+  storeHref,
   type ContentAlign,
   type ContentWidth,
   type ImageAspect,
@@ -88,10 +92,10 @@ export const featuredCollectionSchema: SectionSchema = {
     columns: '4',
     columnsMobile: '2',
     backgroundColor: '#ffffff',
-    align: 'center',
+    align: 'left',
     width: 'page',
-    gap: 1,
-    imageAspect: 'square',
+    gap: 16,
+    imageAspect: 'portrait',
     showSecondaryImage: true,
     showSoldOutBadge: true,
     enableCarousel: false,
@@ -115,47 +119,65 @@ function isSoldOut(product: StorefrontProduct): boolean {
   return product.variants.length > 0 && product.variants.every((v) => v.available <= 0);
 }
 
-function ProductCard({
-  product,
-  aspectClass,
-  showSecondaryImage,
-  showSoldOutBadge,
-  priority,
-}: {
-  product: StorefrontProduct;
-  aspectClass: string;
-  showSecondaryImage: boolean;
-  showSoldOutBadge: boolean;
-  priority?: boolean;
-}) {
-  const image = product.media?.[0]?.url;
-  const secondaryImage = showSecondaryImage ? product.media?.[1]?.url : undefined;
-  const soldOut = showSoldOutBadge && isSoldOut(product);
+interface CardData {
+  href: string;
+  title: string;
+  image?: string;
+  secondaryImage?: string;
+  price: string | null;
+  compareAt?: string | null;
+  soldOut: boolean;
+}
+
+function toCard(product: StorefrontProduct, showSoldOutBadge: boolean, showSecondaryImage: boolean): CardData {
+  const onSale = product.compareAtPrice != null && product.price != null && Number(product.compareAtPrice) > Number(product.price);
+  return {
+    href: storeHref(`/products/${product.handle}`),
+    title: product.title,
+    image: product.media?.[0]?.url,
+    secondaryImage: showSecondaryImage ? product.media?.[1]?.url : undefined,
+    price: product.price != null ? formatMoney(product.price) : null,
+    compareAt: onSale ? formatMoney(product.compareAtPrice!) : null,
+    soldOut: showSoldOutBadge && isSoldOut(product),
+  };
+}
+
+/** Bold's product card: hard black frame, sale/sold-out tags, image swap and a quick-shop bar. */
+function ProductCard({ card, aspectClass, priority }: { card: CardData; aspectClass: string; priority?: boolean }) {
   return (
-    <a href={`/products/${product.handle}`} className={`group block border border-black ${soldOut ? 'opacity-60' : ''}`}>
-      <div className={`relative bg-neutral-100 overflow-hidden ${aspectClass || 'aspect-square'}`}>
-        {image ? (
+    <a href={card.href} className="group flex h-full flex-col border-2 border-black bg-white transition-transform duration-150 hover:-translate-y-1">
+      <div className={`relative overflow-hidden border-b-2 border-black bg-neutral-100 ${aspectClass || 'aspect-square'}`}>
+        {card.image ? (
           <ResponsiveImage
-            src={image}
-            alt={product.title}
+            src={card.image}
+            sizes={PRODUCT_CARD_SIZES}
             priority={priority}
-            className={`w-full h-full object-cover grayscale transition-all duration-200 ${secondaryImage ? 'group-hover:opacity-0' : 'group-hover:grayscale-0'}`}
+            alt={card.title}
+            className={`absolute inset-0 h-full w-full object-cover transition-all duration-500 group-hover:scale-105 ${card.secondaryImage ? 'group-hover:opacity-0' : ''} ${card.soldOut ? 'grayscale' : ''}`}
           />
         ) : null}
-        {secondaryImage ? (
-          <ResponsiveImage
-            src={secondaryImage}
-            alt=""
-            className="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-          />
+        {card.secondaryImage ? (
+          <ResponsiveImage src={card.secondaryImage} alt="" sizes={PRODUCT_CARD_SIZES} className="hidden [@media(hover:hover)]:block absolute inset-0 h-full w-full scale-105 object-cover opacity-0 transition-all duration-500 group-hover:scale-100 group-hover:opacity-100" />
         ) : null}
-        {soldOut ? (
-          <span className="absolute left-2 top-2 bg-black px-2 py-1 text-xs font-bold uppercase tracking-wide text-white">Sold out</span>
+        {card.soldOut ? (
+          <span className="absolute left-0 top-3 bg-black px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white">Sold out</span>
+        ) : card.compareAt ? (
+          <span className="absolute left-0 top-3 bg-[var(--zs-color-accent,#D4FF3F)] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-black">Sale</span>
+        ) : null}
+        {!card.soldOut ? (
+          <span className="absolute inset-x-0 bottom-0 translate-y-full bg-black py-3 text-center text-xs font-extrabold uppercase tracking-[0.2em] text-white transition-transform duration-200 group-hover:translate-y-0">
+            Shop now →
+          </span>
         ) : null}
       </div>
-      <div className="p-3">
-        <p className="text-sm font-bold uppercase tracking-wide text-neutral-900">{product.title}</p>
-        {product.price != null ? <p className="text-sm text-neutral-500">৳{Number(product.price).toFixed(2)}</p> : null}
+      <div className="flex flex-1 items-start justify-between gap-3 p-3.5">
+        <p className="text-sm font-extrabold uppercase leading-snug tracking-wide text-black">{card.title}</p>
+        {card.price ? (
+          <p className="shrink-0 text-right text-sm font-bold text-black">
+            {card.price}
+            {card.compareAt ? <s className="block text-xs font-medium text-neutral-400">{card.compareAt}</s> : null}
+          </p>
+        ) : null}
       </div>
     </a>
   );
@@ -164,23 +186,25 @@ function ProductCard({
 export function FeaturedCollection({
   settings,
   storeSlug,
+  onFieldChange,
   blocks,
   renderBlocks,
   priority,
+  demo,
 }: SectionComponentProps<FeaturedCollectionSettings>) {
-  const [products, setProducts] = useState<StorefrontProduct[]>([]);
-  const [collectionName, setCollectionName] = useState<string | null>(null);
+  const [products, setProducts] = useState<StorefrontProduct[]>(() => peekProductGrid(storeSlug, settings.collectionHandle, settings.limit).products);
+  const [collectionName, setCollectionName] = useState<string | null>(() => peekProductGrid(storeSlug, settings.collectionHandle, settings.limit).collectionName);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       if (settings.collectionHandle) {
-        const result = await fetchStorefrontCollection(storeSlug, settings.collectionHandle);
+        const result = await fetchStorefrontCollection(storeSlug, settings.collectionHandle, settings.limit || 8);
         if (cancelled) return;
         setProducts((result?.products ?? []).slice(0, settings.limit || 8));
         setCollectionName(result?.collection.name ?? null);
       } else {
-        const result = await fetchStorefrontProducts(storeSlug);
+        const result = await fetchStorefrontProducts(storeSlug, settings.limit || 8);
         if (cancelled) return;
         setProducts(result.slice(0, settings.limit || 8));
         setCollectionName(null);
@@ -194,61 +218,58 @@ export function FeaturedCollection({
 
   const titleBlock = (blocks ?? []).find((b) => b.type === 'collectionTitle');
   const titleText = collectionName ?? (titleBlock?.settings.fallbackText as string | undefined) ?? 'Featured products';
-  const align = ALIGN_CLASS[settings.align] ?? ALIGN_CLASS.center;
-  const aspectClass = ASPECT_CLASS[settings.imageAspect] ?? ASPECT_CLASS.square;
+  const leftAligned = (settings.align ?? 'left') === 'left';
+  const align = ALIGN_CLASS[settings.align] ?? ALIGN_CLASS.left;
+  const aspectClass = ASPECT_CLASS[settings.imageAspect] ?? ASPECT_CLASS.portrait;
   const enableCarousel = settings.enableCarousel ?? false;
   const mobileCols = MOBILE_COLUMN_CLASS[settings.columnsMobile] ?? MOBILE_COLUMN_CLASS['2'];
   const desktopCols = DESKTOP_COLUMN_CLASS[settings.columns] ?? DESKTOP_COLUMN_CLASS['4'];
+  const gap = settings.gap && settings.gap > 1 ? settings.gap : 16;
+  const columns = Number(settings.columns) || 4;
+  const widthCls = widthClass(settings.width, 'max-w-7xl');
+  const cards = products.map((p) => toCard(p, settings.showSoldOutBadge ?? true, settings.showSecondaryImage ?? true));
+  const showExamples = cards.length === 0 && !!(onFieldChange || demo);
+
+  const renderCard = (card: CardData, i: number) =>
+    enableCarousel ? (
+      <div key={card.title + i} className="w-[72%] shrink-0 snap-start md:w-auto" style={{ flexBasis: `calc((100% - ${columns - 1} * ${gap}px) / ${columns})` }}>
+        <ProductCard card={card} aspectClass={aspectClass} priority={priority && i === 0} />
+      </div>
+    ) : (
+      <ProductCard key={card.title + i} card={card} aspectClass={aspectClass} priority={priority && i === 0} />
+    );
+
+  const listClass = enableCarousel ? `flex snap-x snap-mandatory overflow-x-auto pb-3 mx-auto ${widthCls}` : `grid ${mobileCols} ${desktopCols} mx-auto ${widthCls}`;
 
   return (
-    <section className="px-6 py-20" style={{ backgroundColor: settings.backgroundColor }}>
-      <div className={`flex flex-col mb-12 space-y-4 ${align}`}>
-        {titleBlock ? (
-          <h2 className="text-3xl font-black uppercase tracking-tight">{titleText}</h2>
-        ) : null}
-        {settings.showDescription && settings.description ? (
-          <p className="max-w-2xl text-sm text-neutral-600">{settings.description}</p>
-        ) : null}
-        {renderBlocks?.((b) => b.type === 'button')}
-      </div>
-      {products.length === 0 ? (
-        <p className="text-center text-neutral-400 text-sm">No products to show yet</p>
-      ) : enableCarousel ? (
-        <div
-          className={`flex overflow-x-auto snap-x snap-mandatory mx-auto ${widthClass(settings.width, 'max-w-5xl')}`}
-          style={{ gap: settings.gap && settings.gap > 1 ? settings.gap : 16 }}
-        >
-          {products.map((p, i) => (
-            <div
-              key={p.id}
-              className="w-1/2 shrink-0 snap-start md:w-auto"
-              style={{ flexBasis: `calc((100% - ${((Number(settings.columns) || 4) - 1)} * ${settings.gap && settings.gap > 1 ? settings.gap : 16}px) / ${settings.columns || 4})` }}
-            >
-              <ProductCard
-                product={p}
-                aspectClass={aspectClass}
-                showSecondaryImage={settings.showSecondaryImage ?? true}
-                showSoldOutBadge={settings.showSoldOutBadge ?? true}
-                priority={priority && i === 0}
-              />
-            </div>
-          ))}
+    <section className="px-5 py-16 md:px-10 md:py-24" style={{ backgroundColor: settings.backgroundColor }}>
+      <div className={`mx-auto mb-10 flex ${widthCls} ${leftAligned ? 'flex-col gap-5 md:flex-row md:items-end md:justify-between' : `flex-col gap-4 ${align}`}`}>
+        <div className={leftAligned ? '' : `flex flex-col gap-4 ${align}`}>
+          {titleBlock ? (
+            <h2 className="uppercase text-black" style={{ fontSize: 'clamp(36px, 5.5cqw, 76px)', lineHeight: 0.9 }}>
+              {titleText}
+            </h2>
+          ) : null}
+          {settings.showDescription && settings.description ? <p className="mt-3 max-w-xl text-sm font-medium text-neutral-600 md:text-base">{settings.description}</p> : null}
         </div>
+        <div className="shrink-0">{renderBlocks?.((b) => b.type === 'button')}</div>
+      </div>
+      {showExamples ? (
+        <ExampleProductGrid
+          showNotice={!demo}
+          count={Math.min(settings.limit || 8, enableCarousel ? 8 : columns)}
+          gridClassName={listClass}
+          aspectClass={aspectClass}
+          gap={gap}
+          renderCard={(p, i) =>
+            renderCard({ href: '#', title: p.title, image: p.image, secondaryImage: settings.showSecondaryImage === false ? undefined : p.secondaryImage, price: p.price, compareAt: p.compareAt, soldOut: false }, i)
+          }
+        />
+      ) : cards.length === 0 ? (
+        <p className="text-center text-sm text-neutral-400">No products to show yet</p>
       ) : (
-        <div
-          className={`grid ${mobileCols} ${desktopCols} bg-black mx-auto ${widthClass(settings.width, 'max-w-5xl')}`}
-          style={{ gap: settings.gap ?? 1 }}
-        >
-          {products.map((p, i) => (
-            <ProductCard
-              key={p.id}
-              product={p}
-              aspectClass={aspectClass}
-              showSecondaryImage={settings.showSecondaryImage ?? true}
-              showSoldOutBadge={settings.showSoldOutBadge ?? true}
-              priority={priority && i === 0}
-            />
-          ))}
+        <div className={listClass} style={{ gap }}>
+          {cards.map((c, i) => renderCard(c, i))}
         </div>
       )}
     </section>

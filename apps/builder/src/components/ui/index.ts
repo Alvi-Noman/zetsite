@@ -6,3 +6,6 @@ export { default as Card } from './Card';
 export { default as Badge } from './Badge';
 export { default as IconButton } from './IconButton';
 export { default as ResponsiveImage, type ImageVariants } from './ResponsiveImage';
+export { default as Tabs } from './Tabs';
+export { default as StatTiles } from './StatTiles';
+export { default as PageLoading } from './PageLoading';

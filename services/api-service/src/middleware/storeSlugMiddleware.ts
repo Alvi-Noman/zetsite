@@ -6,7 +6,8 @@ export interface StoreScopedRequest extends Request {
 }
 
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL ?? 'http://auth-service:4002';
-const CACHE_TTL_MS = 5 * 60 * 1000;
+// Short, so a changed subdomain or primary domain takes effect within a minute.
+const CACHE_TTL_MS = 60 * 1000;
 
 const cache = new Map<string, { store: StoreSummary | null; expiresAt: number }>();
 

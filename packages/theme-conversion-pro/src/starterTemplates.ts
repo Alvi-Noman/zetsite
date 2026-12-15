@@ -1,3 +1,5 @@
+import { defaultHomepageTemplate, DEFAULT_HOMEPAGE_PRESETS } from '@zetsite/theme-kit';
+
 export interface StarterTemplateBlock {
   type: string;
   settings: Record<string, unknown>;
@@ -37,6 +39,7 @@ function button(text: string, url = '#order'): StarterTemplateBlock {
 // the ask, benefits before specs, and a risk-reversal guarantee right
 // before the order form to neutralize last-minute hesitation.
 export const starterTemplates: StarterTemplate[] = [
+  defaultHomepageTemplate('conversion-pro-default', DEFAULT_HOMEPAGE_PRESETS.wellness),
   {
     id: 'conversion-pro-classic',
     name: 'High-converting funnel',

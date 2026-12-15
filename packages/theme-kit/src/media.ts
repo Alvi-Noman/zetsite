@@ -32,12 +32,32 @@ export function deriveImageVariants(url: string | undefined): ImageVariants | un
   };
 }
 
-// For CSS background-image (Hero/HeroSlideshow), which can't use <picture>.
-// image-set() lets the browser pick AVIF when supported and falls back to
-// the plain url() for anything that doesn't understand image-set() at all.
-export function backgroundImageSet(url: string | undefined): string {
-  if (!url) return '';
-  const variants = deriveImageVariants(url);
-  if (!variants?.avif?.large) return `url(${url})`;
-  return `image-set(url(${variants.avif.large}) type("image/avif"), url(${variants.large ?? url}) type("image/webp"))`;
+/** Widths offered for resizable external images (phone 1x/2x, tablet, desktop). */
+export const EXTERNAL_IMAGE_WIDTHS = [480, 828, 1200, 1600];
+
+/**
+ * srcset for external images hosted on a CDN that resizes on the fly
+ * (Unsplash/imgix-style `w=` + `auto=format`), so a phone gets an ~828px
+ * AVIF/WebP instead of the 1200px+ original. Undefined for any other host.
+ * apps/storefront/index.html's boot script mirrors this exactly to preload
+ * the hero image; keep the two in step.
+ */
+export function externalImageSrcSet(url: string | undefined): string | undefined {
+  if (!url || !/^https:\/\/images\.unsplash\.com\//.test(url)) return undefined;
+  try {
+    const original = new URL(url).searchParams;
+    const ratio = Number(original.get('h')) / Number(original.get('w'));
+    return EXTERNAL_IMAGE_WIDTHS.map((w) => {
+      const u = new URL(url);
+      // Keep a cropped photo's shape at every width.
+      if (ratio) u.searchParams.set('h', String(Math.round(w * ratio)));
+      u.searchParams.set('w', String(w));
+      u.searchParams.set('q', '75');
+      u.searchParams.set('auto', 'format');
+      if (!ratio) u.searchParams.set('fit', 'max');
+      return `${u.toString()} ${w}w`;
+    }).join(', ');
+  } catch {
+    return undefined;
+  }
 }

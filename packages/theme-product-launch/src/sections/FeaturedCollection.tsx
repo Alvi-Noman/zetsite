@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { ExampleProductGrid } from '@zetsite/theme-kit';
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
 import {
   fetchStorefrontCollection,
-  fetchStorefrontProducts,
+  fetchStorefrontProducts, peekProductGrid,
   type StorefrontProduct,
   ALIGN_FIELD,
   WIDTH_FIELD,
@@ -11,6 +12,7 @@ import {
   widthClass,
   IMAGE_ASPECT_FIELD,
   ASPECT_CLASS,
+  PRODUCT_CARD_SIZES,
   ResponsiveImage,
   type ContentAlign,
   type ContentWidth,
@@ -136,6 +138,7 @@ function ProductCard({
       <div className={`relative bg-neutral-100 overflow-hidden rounded-md ${aspectClass || 'aspect-square'}`}>
         {image ? (
           <ResponsiveImage
+            sizes={PRODUCT_CARD_SIZES}
             src={image}
             alt={product.title}
             priority={priority}
@@ -144,9 +147,10 @@ function ProductCard({
         ) : null}
         {secondaryImage ? (
           <ResponsiveImage
+            sizes={PRODUCT_CARD_SIZES}
             src={secondaryImage}
             alt=""
-            className="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+            className="hidden [@media(hover:hover)]:block absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-200 group-hover:opacity-100"
           />
         ) : null}
         {soldOut ? (
@@ -164,23 +168,25 @@ function ProductCard({
 export function FeaturedCollection({
   settings,
   storeSlug,
+  onFieldChange,
   blocks,
   renderBlocks,
   priority,
+  demo,
 }: SectionComponentProps<FeaturedCollectionSettings>) {
-  const [products, setProducts] = useState<StorefrontProduct[]>([]);
-  const [collectionName, setCollectionName] = useState<string | null>(null);
+  const [products, setProducts] = useState<StorefrontProduct[]>(() => peekProductGrid(storeSlug, settings.collectionHandle, settings.limit).products);
+  const [collectionName, setCollectionName] = useState<string | null>(() => peekProductGrid(storeSlug, settings.collectionHandle, settings.limit).collectionName);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       if (settings.collectionHandle) {
-        const result = await fetchStorefrontCollection(storeSlug, settings.collectionHandle);
+        const result = await fetchStorefrontCollection(storeSlug, settings.collectionHandle, settings.limit || 8);
         if (cancelled) return;
         setProducts((result?.products ?? []).slice(0, settings.limit || 8));
         setCollectionName(result?.collection.name ?? null);
       } else {
-        const result = await fetchStorefrontProducts(storeSlug);
+        const result = await fetchStorefrontProducts(storeSlug, settings.limit || 8);
         if (cancelled) return;
         setProducts(result.slice(0, settings.limit || 8));
         setCollectionName(null);
@@ -212,7 +218,17 @@ export function FeaturedCollection({
         {renderBlocks?.((b) => b.type === 'button')}
       </div>
       {products.length === 0 ? (
-        <p className="text-center text-neutral-400 text-sm">No products to show yet</p>
+        onFieldChange || demo ? (
+          <ExampleProductGrid
+            showNotice={!demo}
+            count={Math.min(settings.limit || 8, Number(settings.columns) || 4)}
+            gridClassName={`grid ${mobileCols} ${desktopCols} mx-auto ${widthClass(settings.width, 'max-w-5xl')}`}
+            aspectClass={aspectClass}
+            gap={settings.gap ?? 24}
+          />
+        ) : (
+          <p className="text-center text-neutral-400 text-sm">No products to show yet</p>
+        )
       ) : enableCarousel ? (
         <div
           className={`flex overflow-x-auto snap-x snap-mandatory mx-auto ${widthClass(settings.width, 'max-w-5xl')}`}

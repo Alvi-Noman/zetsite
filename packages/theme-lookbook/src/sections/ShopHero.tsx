@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
-import { fetchStorefrontProduct, ALIGN_FIELD, ALIGN_CLASS, ResponsiveImage, type StorefrontProduct, type ContentAlign } from '@zetsite/theme-kit';
+import { fetchStorefrontProduct, peekStorefrontProduct, ALIGN_FIELD, ALIGN_CLASS, ResponsiveImage, type StorefrontProduct, type ContentAlign } from '@zetsite/theme-kit';
 
 export interface ShopHeroSettings {
   imageUrl: string;
@@ -54,7 +54,7 @@ function money(currency: string, value: number): string {
 // goods it does the persuading, not the copy. Used both as the opening hero
 // and, with different content, as the closing "final CTA" shot.
 export function ShopHero({ settings, storeSlug, renderBlocks, priority }: SectionComponentProps<ShopHeroSettings>) {
-  const [product, setProduct] = useState<StorefrontProduct | null>(null);
+  const [product, setProduct] = useState<StorefrontProduct | null>(() => peekStorefrontProduct(storeSlug, settings.productId) ?? null);
 
   useEffect(() => {
     let cancelled = false;

@@ -4,6 +4,7 @@ import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddle
 import { getDb } from '../utils/db.js';
 import type { ThemeId, ThemeGlobalSettings, LandingPageThemeId } from '@zetsite/shared';
 import { LANDING_PAGE_THEME_IDS } from '@zetsite/shared/landingThemes';
+import { customisedGlobalSettings, sanitizeGlobalSettings } from '../utils/themeSettings.js';
 
 const router: RouterType = Router();
 
@@ -17,13 +18,15 @@ const AVAILABLE_THEMES: { id: ThemeId; name: string }[] = [
   { id: 'editorial', name: 'Editorial' },
   { id: 'ad-funnel', name: 'Ad Funnel' },
   { id: 'conversion-pro', name: 'Conversion Pro' },
+  { id: 'classic', name: 'Classic' },
+  { id: 'gym', name: 'Gym' },
 ];
 const AVAILABLE_THEME_IDS = new Set(AVAILABLE_THEMES.map((t) => t.id));
 
-const DEFAULT_GLOBAL_SETTINGS: ThemeGlobalSettings = {
-  colors: { primary: '#111111', background: '#ffffff', text: '#111111', accent: '#2563eb' },
-  fonts: { heading: 'Inter', body: 'Inter' },
-};
+// No generic design settings are seeded: until the merchant customises a
+// theme, `null` is returned and each theme's own designed defaults apply
+// (fonts, colors, button style) — that's what keeps themes distinct.
+const ALL_THEME_IDS = AVAILABLE_THEMES.map((t) => t.id);
 
 async function getOrCreateStoreTheme(storeId: ObjectId) {
   const db = getDb();
@@ -34,16 +37,15 @@ async function getOrCreateStoreTheme(storeId: ObjectId) {
   const doc = {
     storeId,
     activeThemeId: 'minimal' as ThemeId,
-    globalSettings: {
-      minimal: DEFAULT_GLOBAL_SETTINGS,
-      bold: DEFAULT_GLOBAL_SETTINGS,
-      advertorial: DEFAULT_GLOBAL_SETTINGS,
-    },
+    globalSettings: {} as Partial<Record<ThemeId, ThemeGlobalSettings>>,
     createdAt: now,
     updatedAt: now,
   };
-  const result = await db.collection('store_themes').insertOne(doc);
-  return { ...doc, _id: result.insertedId };
+  // Upsert, not insert: a new store's first page load fires several requests
+  // at once, and a plain insert lost that race with a duplicate-key error
+  // that crashed the whole service.
+  await db.collection('store_themes').updateOne({ storeId }, { $setOnInsert: doc }, { upsert: true });
+  return (await db.collection('store_themes').findOne({ storeId }))!;
 }
 
 router.get('/', requireAuth, async (_req: AuthenticatedRequest, res) => {
@@ -56,19 +58,15 @@ router.get('/active', requireAuth, async (req: AuthenticatedRequest, res) => {
   res.json({
     success: true,
     activeThemeId: doc.activeThemeId,
-    globalSettings: doc.globalSettings?.[doc.activeThemeId as ThemeId] ?? DEFAULT_GLOBAL_SETTINGS,
+    globalSettings: customisedGlobalSettings(doc.globalSettings?.[doc.activeThemeId as ThemeId]),
     // Full per-theme map, so callers editing a document with its own theme
     // choice (e.g. a landing page) can look up settings for a theme other
     // than the store's current active one.
-    allGlobalSettings: {
-      minimal: doc.globalSettings?.minimal ?? DEFAULT_GLOBAL_SETTINGS,
-      bold: doc.globalSettings?.bold ?? DEFAULT_GLOBAL_SETTINGS,
-      advertorial: doc.globalSettings?.advertorial ?? DEFAULT_GLOBAL_SETTINGS,
-    },
+    allGlobalSettings: Object.fromEntries(ALL_THEME_IDS.map((id) => [id, customisedGlobalSettings(doc.globalSettings?.[id])])),
     // Landing pages have their own separate theme id-space and their own
     // settings storage — never mixed with the storefront map above.
     landingGlobalSettings: Object.fromEntries(
-      LANDING_PAGE_THEME_IDS.map((id) => [id, doc.landingGlobalSettings?.[id] ?? DEFAULT_GLOBAL_SETTINGS]),
+      LANDING_PAGE_THEME_IDS.map((id) => [id, customisedGlobalSettings(doc.landingGlobalSettings?.[id])]),
     ),
   });
 });
@@ -97,8 +95,8 @@ router.put('/:themeId/settings', requireAuth, async (req: AuthenticatedRequest, 
     return;
   }
 
-  const { globalSettings } = req.body;
-  if (!globalSettings || typeof globalSettings !== 'object') {
+  const globalSettings = sanitizeGlobalSettings(req.body?.globalSettings);
+  if (!globalSettings) {
     res.status(400).json({ success: false, message: 'globalSettings is required' });
     return;
   }
@@ -124,8 +122,8 @@ router.put('/landing/:landingThemeId/settings', requireAuth, async (req: Authent
     return;
   }
 
-  const { globalSettings } = req.body;
-  if (!globalSettings || typeof globalSettings !== 'object') {
+  const globalSettings = sanitizeGlobalSettings(req.body?.globalSettings);
+  if (!globalSettings) {
     res.status(400).json({ success: false, message: 'globalSettings is required' });
     return;
   }

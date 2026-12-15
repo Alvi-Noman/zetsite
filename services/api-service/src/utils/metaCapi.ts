@@ -7,7 +7,10 @@
 // of fields.
 import { createHash } from 'node:crypto';
 import type { Request } from 'express';
-import type { PixelSettings } from '../routes/pixelSettingsRoutes.js';
+import { ObjectId } from 'mongodb';
+import { getPixelSettings, type PixelSettings } from '../routes/pixelSettingsRoutes.js';
+import { getDb } from './db.js';
+import { normalizePhone } from './customers.js';
 
 const GRAPH_API_VERSION = 'v21.0';
 
@@ -22,8 +25,18 @@ function hashEmail(email: string): string | null {
   return normalized ? sha256(normalized) : null;
 }
 
+// Meta matches phones as digits *with* the country code and no leading
+// zero/plus ("8801712345678"). Shoppers here type local numbers
+// ("01712345678"), and hashing those as-is never matches a Facebook
+// account, so local Bangladeshi numbers get the 880 prefix first.
+export function metaPhoneDigits(phone: string): string {
+  const normalized = normalizePhone(phone);
+  if (/^01\d{9}$/.test(normalized)) return `880${normalized.slice(1)}`;
+  return normalized.replace(/\D/g, '');
+}
+
 function hashPhone(phone: string): string | null {
-  const digits = phone.replace(/[^0-9]/g, '');
+  const digits = metaPhoneDigits(phone);
   return digits ? sha256(digits) : null;
 }
 
@@ -47,6 +60,37 @@ export interface CapiEventInput {
   numItems: number;
   customerPhone?: string;
   customerEmail?: string;
+  /** Stable shopper id (our customer key); sent hashed as external_id. */
+  externalId?: string;
+  /** Shopper's first name, sent hashed as fn. */
+  firstName?: string;
+}
+
+/**
+ * Every pixel an event should reach server-side: the store-wide pixel, plus
+ * the landing page's own campaign pixel when the event came from a landing
+ * page that has one. A landing pixel uses its own Conversions API token
+ * (Meta issues tokens per pixel); without one it tries the store's token,
+ * which works when that token's system user also has access to the pixel.
+ */
+export async function capiTargets(storeId: ObjectId, landingPageId?: ObjectId | null): Promise<PixelSettings[]> {
+  const store = await getPixelSettings(storeId);
+  const targets: PixelSettings[] = store.enabled ? [store] : [];
+  if (!landingPageId) return targets;
+
+  const page = await getDb()
+    .collection('landing_pages')
+    .findOne({ _id: landingPageId, storeId }, { projection: { 'pixels.facebookPixelId': 1, facebookCapi: 1 } });
+  const pixelId = String(page?.pixels?.facebookPixelId ?? '').trim();
+  if (!/^\d{5,20}$/.test(pixelId) || targets.some((t) => t.pixelId === pixelId)) return targets;
+  const token = String(page?.facebookCapi?.accessToken ?? '').trim() || store.capiAccessToken;
+  if (token) targets.push({ enabled: true, pixelId, capiAccessToken: token, testEventCode: store.testEventCode });
+  return targets;
+}
+
+/** Sends one event to every target pixel (same event_id, so each dedupes with its browser event). */
+export async function sendCapiEventToAll(targets: PixelSettings[], req: Request, input: CapiEventInput): Promise<void> {
+  await Promise.all(targets.map((t) => sendCapiEvent(t, req, input)));
 }
 
 // Fire-and-forget: tracking should never fail or slow down the request it's
@@ -71,6 +115,11 @@ export async function sendCapiEvent(settings: PixelSettings, req: Request, input
     const hashed = hashPhone(input.customerPhone);
     if (hashed) userData.ph = [hashed];
   }
+  if (input.externalId) userData.external_id = [sha256(input.externalId)];
+  const firstName = input.firstName?.trim().split(/\s+/)[0]?.toLowerCase();
+  if (firstName) userData.fn = [sha256(firstName)];
+  // Every store sells in Bangladesh; the country improves match quality.
+  if (input.customerPhone || input.customerEmail) userData.country = [sha256('bd')];
 
   const body = {
     data: [
@@ -103,7 +152,7 @@ export async function sendCapiEvent(settings: PixelSettings, req: Request, input
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      console.error(`[metaCapi] ${input.eventName} event rejected (${res.status}): ${text}`);
+      console.error(`[metaCapi] ${input.eventName} event for pixel ${settings.pixelId} rejected (${res.status}): ${text}`);
     }
   } catch (err) {
     console.error(`[metaCapi] ${input.eventName} event request failed:`, err);

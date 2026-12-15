@@ -1,5 +1,5 @@
 import type { Theme } from '@zetsite/theme-kit';
-import { createSectionRegistry } from '@zetsite/theme-kit';
+import { createSectionRegistry, Marquee, marqueeSchema } from '@zetsite/theme-kit';
 import { Header, headerSchema } from './sections/Header.js';
 import { Hero, heroSchema } from './sections/Hero.js';
 import { FeaturedCollection, featuredCollectionSchema } from './sections/FeaturedCollection.js';
@@ -64,6 +64,7 @@ export const adFunnelTheme: Theme = {
   id: 'ad-funnel',
   name: 'Ad Funnel',
   sections: createSectionRegistry([
+    { schema: marqueeSchema, Component: Marquee },
     { schema: headerSchema, Component: Header },
     { schema: heroSchema, Component: Hero },
     { schema: productHeroSchema, Component: ProductHero },
@@ -130,8 +131,12 @@ export const adFunnelTheme: Theme = {
     { key: 'colors.accent', type: 'color', label: 'Accent', default: '#EC4899' },
   ],
   defaultGlobalSettings: {
-    colors: { primary: '#8B5CF6', background: '#ffffff', text: '#111111', accent: '#EC4899' },
-    fonts: { heading: 'Inter', body: 'Inter' },
+    // Warm & playful: soft-serif display, rounded sans, pill buttons with offset shadow.
+    colors: { primary: '#3B2416', background: '#FFFBF5', text: '#2A1A10', accent: '#F59E0B' },
+    fonts: { heading: 'Fraunces', body: 'Figtree' },
+    typography: { headingWeight: 700, headingTracking: -0.02, headingCase: 'none' },
+    buttons: { radius: 999, case: 'none', weight: 700, shadow: 'hard' },
+    media: { radius: 24 },
   },
   templates: {
     Product: ProductTemplate,

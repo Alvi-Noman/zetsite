@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Tag, Search, Image as ImageIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import Modal from '@/components/Modal';
-import { Button, Input, Select, IconButton } from '@/components/ui';
+import { Button, Input, Select, IconButton, PageLoading } from '@/components/ui';
 
 interface Collection {
   id: string;
@@ -162,7 +162,9 @@ export default function CollectionsPage() {
       {error && <div className="px-4 py-3 text-sm text-danger">{error}</div>}
 
       {collections === null && !error && (
-        <p className="px-4 py-6 text-sm text-ink-secondary">Loading...</p>
+        <div className="p-4">
+          <PageLoading />
+        </div>
       )}
 
       {collections !== null && filtered.length === 0 && (

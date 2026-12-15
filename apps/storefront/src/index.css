@@ -10,3 +10,10 @@
 body {
   font-family: 'Inter Variable', 'Noto Sans Bengali', sans-serif;
 }
+
+/* Section Style panel: per-device values are container queries against
+   "zs-page" (see theme-kit sectionStyle.ts). The builder's device frame is
+   the same container, so its tablet/mobile preview matches the live site. */
+#root {
+  container: zs-page / inline-size;
+}

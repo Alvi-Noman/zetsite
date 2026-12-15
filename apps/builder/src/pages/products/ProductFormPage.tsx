@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@/lib/api';
 import RichTextEditor from '@/components/RichTextEditor';
 import MediaDropzone, { type MediaFile } from '@/components/MediaDropzone';
 import CollectionsPicker from '@/components/CollectionsPicker';
 import VariantsEditor, { type VariantOption, type VariantRow } from '@/components/VariantsEditor';
-import { Button, Input, Card } from '@/components/ui';
+import { Button, Input, Card, PageLoading } from '@/components/ui';
 
 interface InitialVariant {
   label: string;
@@ -16,10 +16,27 @@ interface InitialVariant {
   image?: string | null;
 }
 
+interface ImportDraft {
+  title: string;
+  description: string;
+  images: string[];
+  price: number | null;
+  rawPriceText: string | null;
+  supplierName: string | null;
+  sourceUrl: string | null;
+  confidence: 'high' | 'medium' | 'low';
+  warnings: string[];
+  options: { name: string; values: string[] }[];
+  variants: { optionValues: string[]; image: string | null }[];
+}
+
 export default function ProductFormPage() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const importDraftId = searchParams.get('importDraftId');
   const isEditing = Boolean(id);
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -35,7 +52,7 @@ export default function ProductFormPage() {
   const [collections, setCollections] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [loading, setLoading] = useState(isEditing);
+  const [loading, setLoading] = useState(isEditing || Boolean(importDraftId));
 
   useEffect(() => {
     if (!id) return;
@@ -57,6 +74,45 @@ export default function ProductFormPage() {
       .catch((err) => setError(err?.response?.data?.message ?? 'Failed to load product'))
       .finally(() => setLoading(false));
   }, [id]);
+
+  // Pre-fills the form from a draft the ZetSite Product Importer browser extension scraped off a
+  // live Alibaba product-detail page — single-use, so this only ever fires once per link (opening
+  // the same importDraftId URL twice 404s the second time). Only meaningful on the create form;
+  // the route has no :id param here, so this never races the edit-mode fetch above.
+  useEffect(() => {
+    if (!importDraftId) return;
+    api
+      .get(`/products/imports/draft/${importDraftId}`)
+      .then((res) => {
+        const d: ImportDraft = res.data.draft;
+        setTitle(d.title);
+        setDescription(d.description);
+        setMedia(d.images.map((url, i) => ({ url, type: 'image', name: `alibaba-${i + 1}` })));
+        if (d.options.length === 0) {
+          setPrice(d.price != null ? String(d.price) : '');
+        } else {
+          setInitialOptions(d.options);
+          setInitialVariants(
+            d.variants.map((v) => ({
+              label: v.optionValues.join(' / '),
+              values: v.optionValues,
+              price: d.price,
+              available: 0,
+              image: v.image,
+            })),
+          );
+        }
+        setImportWarnings(d.warnings);
+      })
+      .catch((err) => setError(err?.response?.data?.message ?? 'This import link has expired or was already used.'))
+      .finally(() => {
+        setLoading(false);
+        const next = new URLSearchParams(searchParams);
+        next.delete('importDraftId');
+        setSearchParams(next, { replace: true });
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importDraftId]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -103,18 +159,38 @@ export default function ProductFormPage() {
   }
 
   if (loading) {
-    return <p className="text-sm text-ink-secondary">Loading...</p>;
+    return <PageLoading />;
   }
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h2 className="mb-6 text-2xl font-semibold text-ink">
+      <h2 className="mb-6 text-2xl font-semibold tracking-tight text-ink">
         {isEditing ? 'Edit product' : 'Add product'}
       </h2>
 
       {error && (
         <div className="mb-4 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger">
           {error}
+        </div>
+      )}
+
+      {importWarnings.length > 0 && (
+        <div className="mb-4 rounded-md border border-border bg-surface-secondary px-3 py-2.5 text-sm text-ink-secondary">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="font-medium text-ink">Imported from Alibaba — review before publishing</span>
+            <button
+              type="button"
+              onClick={() => setImportWarnings([])}
+              className="text-xs text-ink-tertiary hover:text-ink"
+            >
+              Dismiss
+            </button>
+          </div>
+          <ul className="list-disc space-y-0.5 pl-4">
+            {importWarnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
         </div>
       )}
 

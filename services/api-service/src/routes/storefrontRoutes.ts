@@ -9,14 +9,19 @@ import { LANDING_PAGE_THEME_IDS, DEFAULT_LANDING_PAGE_THEME_ID } from '@zetsite/
 import { getCheckoutSettings } from './checkoutSettingsRoutes.js';
 import { getShippingSettings, type ShippingOption } from './shippingSettingsRoutes.js';
 import { getPixelSettings } from './pixelSettingsRoutes.js';
-import { sendCapiEvent } from '../utils/metaCapi.js';
+import { capiTargets, sendCapiEventToAll } from '../utils/metaCapi.js';
+import { customisedGlobalSettings } from '../utils/themeSettings.js';
 import { dispatchIntegrationWebhook } from '../utils/integrationWebhooks.js';
+import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
+import { recordHomepageSpeed } from '../utils/storefrontSpeed.js';
 
 const router: RouterType = Router({ mergeParams: true });
 
+// Per visitor IP. Generous because mobile carriers put many shoppers behind
+// one shared address, and one page view makes several of these requests.
 const storefrontLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 300,
+  limit: 6000,
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -49,6 +54,15 @@ const abandonedCheckoutLimiter = rateLimit({
 const pixelEventLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// One report per homepage visit; the low cap keeps one visitor from skewing a
+// store's number.
+const speedLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -114,6 +128,14 @@ router.get('/resolve-domain', domainResolveLimiter, async (req, res) => {
 
 router.use('/:slug', storefrontLimiter, resolveStoreBySlug);
 
+// The store's addresses, for the storefront to redirect any secondary address
+// (old subdomain, default subdomain once a custom domain is primary, www/apex
+// twin) to the primary one — Shopify's "redirect all traffic to primary".
+router.get('/:slug/store', (req: StoreScopedRequest, res) => {
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json({ success: true, store: req.store });
+});
+
 // Published content only changes on publish, so a short cache absorbs
 // repeat/rapid page loads (re-navigation, bot crawls) without ever serving
 // anything more than 30s stale — no invalidation logic needed on publish.
@@ -131,11 +153,24 @@ const PRODUCT_SUMMARY_PROJECTION = {
   media: 1,
   price: 1,
   compareAtPrice: 1,
+  options: 1,
   variants: 1,
   collections: 1,
 } as const;
 
 const PRODUCT_LIST_LIMIT = 200;
+
+/** `?limit=N`, so a section showing 4 products doesn't download 200. */
+function productListLimit(req: StoreScopedRequest): number {
+  const limit = Math.floor(Number(req.query.limit));
+  return limit >= 1 ? Math.min(limit, PRODUCT_LIST_LIMIT) : PRODUCT_LIST_LIMIT;
+}
+
+// Sent with sendBeacon as the shopper leaves the homepage, hence POST and no body back.
+router.post('/:slug/speed', speedLimiter, async (req: StoreScopedRequest, res) => {
+  const ok = await recordHomepageSpeed(getDb(), new ObjectId(req.store!.id), req.body?.ms);
+  res.status(ok ? 204 : 400).end();
+});
 
 function serializeProductSummary(product: any) {
   return {
@@ -146,6 +181,7 @@ function serializeProductSummary(product: any) {
     media: product.media ?? [],
     price: product.price,
     compareAtPrice: product.compareAtPrice,
+    options: Array.isArray(product.options) ? product.options.map((o: any) => ({ name: o.name, values: o.values ?? [] })) : [],
     variants: product.variants ?? [],
     collections: product.collections ?? [],
   };
@@ -174,7 +210,7 @@ router.get('/:slug/page/:page', async (req: StoreScopedRequest, res) => {
     meta: doc.meta ?? null,
     publishedAt: doc.published.publishedAt,
     themeId: activeThemeId,
-    globalSettings: themeDoc?.globalSettings?.[activeThemeId] ?? null,
+    globalSettings: customisedGlobalSettings(themeDoc?.globalSettings?.[activeThemeId]),
     store: req.store,
   });
 });
@@ -202,7 +238,7 @@ router.get('/:slug/preview/:page', async (req: StoreScopedRequest, res) => {
     sections: doc?.draft?.sections ?? [],
     meta: doc?.meta ?? null,
     themeId: activeThemeId,
-    globalSettings: themeDoc?.globalSettings?.[activeThemeId] ?? null,
+    globalSettings: customisedGlobalSettings(themeDoc?.globalSettings?.[activeThemeId]),
     store: req.store,
   });
 });
@@ -245,17 +281,60 @@ function matchShippingOption(options: ShippingOption[], label: unknown): Shippin
   return options.find((o) => o.label.toLowerCase() === needle) ?? null;
 }
 
+const MAX_LINE_ITEMS = 50;
+
+interface LineInput {
+  productId: string;
+  variantIndex: unknown;
+  quantity: number;
+}
+
+interface ResolvedLine {
+  product: any;
+  variantIndex: number | null;
+  variant: any;
+  quantity: number;
+  unitPrice: number;
+}
+
+/**
+ * Normalises the request into line items. Cart checkouts send `items`;
+ * the single-product order panel / landing-page order form send the legacy
+ * top-level productId/variantIndex/quantity, which becomes a one-line order.
+ */
+function parseLineInputs(body: any): LineInput[] | string {
+  const raw = Array.isArray(body?.items) ? body.items : [{ productId: body?.productId, variantIndex: body?.variantIndex, quantity: body?.quantity }];
+  if (raw.length === 0) return 'Your cart is empty';
+  if (raw.length > MAX_LINE_ITEMS) return 'Too many items in one order';
+  const lines: LineInput[] = [];
+  for (const item of raw) {
+    if (!item || typeof item.productId !== 'string' || !ObjectId.isValid(item.productId)) return 'Invalid productId';
+    const qty = Number(item.quantity);
+    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QUANTITY) return 'Invalid quantity';
+    lines.push({ productId: item.productId, variantIndex: item.variantIndex, quantity: qty });
+  }
+  return lines;
+}
+
+/** Gives back stock reserved for earlier lines when a later line (or the insert) fails. */
+async function releaseStock(db: ReturnType<typeof getDb>, storeId: ObjectId, reserved: ResolvedLine[]) {
+  for (const line of reserved) {
+    if (line.variantIndex === null) continue;
+    await db
+      .collection('products')
+      .updateOne({ _id: line.product._id, storeId }, { $inc: { [`variants.${line.variantIndex}.available`]: line.quantity } });
+  }
+}
+
 router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) => {
   const {
-    productId,
-    variantIndex,
     landingPageId,
-    quantity,
     name,
     phone,
     address,
     email,
     shippingLabel,
+    note,
     idempotencyKey,
     // Honeypot: a hidden field real shoppers never see or fill in. Any bot
     // that blindly fills every input on the page trips it; the request is
@@ -263,13 +342,9 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     website,
   } = req.body ?? {};
 
-  if (typeof productId !== 'string' || !ObjectId.isValid(productId)) {
-    res.status(400).json({ success: false, message: 'Invalid productId' });
-    return;
-  }
-  const qty = Number(quantity);
-  if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QUANTITY) {
-    res.status(400).json({ success: false, message: 'Invalid quantity' });
+  const parsed = parseLineInputs(req.body);
+  if (typeof parsed === 'string') {
+    res.status(400).json({ success: false, message: parsed });
     return;
   }
   const cleanName = typeof name === 'string' ? name.trim().slice(0, MAX_TEXT_LEN) : '';
@@ -277,6 +352,7 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
   const cleanAddress = typeof address === 'string' ? address.trim().slice(0, 2000) : '';
   // Email is optional — unlike name/phone/address it's never required to place an order.
   const cleanEmail = typeof email === 'string' ? email.trim().slice(0, MAX_TEXT_LEN) : '';
+  const cleanNote = typeof note === 'string' ? note.trim().slice(0, 1000) : '';
   if (!cleanName || !cleanPhone || !cleanAddress) {
     res.status(400).json({ success: false, message: 'name, phone and address are required' });
     return;
@@ -304,27 +380,31 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     }
   }
 
-  const product = await db.collection('products').findOne({ _id: new ObjectId(productId), storeId });
-  if (!product) {
-    res.status(404).json({ success: false, message: 'Product not found' });
-    return;
-  }
+  const productIds = [...new Set(parsed.map((l) => l.productId))].map((id) => new ObjectId(id));
+  const products = await db.collection('products').find({ _id: { $in: productIds }, storeId }).toArray();
+  const productById = new Map(products.map((p) => [p._id.toString(), p]));
 
-  const variants = Array.isArray(product.variants) ? product.variants : [];
-  let resolvedVariantIndex: number | null = null;
-  let variant: any = null;
-  if (variants.length > 0) {
-    const idx = Number(variantIndex);
-    if (!Number.isInteger(idx) || idx < 0 || idx >= variants.length) {
-      res.status(400).json({ success: false, message: 'Invalid variant' });
+  const lines: ResolvedLine[] = [];
+  for (const input of parsed) {
+    const product = productById.get(input.productId);
+    if (!product) {
+      res.status(404).json({ success: false, message: 'A product in your order is no longer available' });
       return;
     }
-    resolvedVariantIndex = idx;
-    variant = variants[idx];
-    if (typeof variant.available === 'number' && variant.available < qty) {
-      res.status(409).json({ success: false, message: 'Not enough stock available' });
-      return;
+    const variants = Array.isArray(product.variants) ? product.variants : [];
+    let resolvedVariantIndex: number | null = null;
+    let variant: any = null;
+    if (variants.length > 0) {
+      const idx = Number(input.variantIndex);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= variants.length) {
+        res.status(400).json({ success: false, message: `Please choose an option for ${product.title}` });
+        return;
+      }
+      resolvedVariantIndex = idx;
+      variant = variants[idx];
     }
+    const unitPrice = typeof variant?.price === 'number' ? variant.price : typeof product.price === 'number' ? product.price : 0;
+    lines.push({ product, variantIndex: resolvedVariantIndex, variant, quantity: input.quantity, unitPrice });
   }
 
   const shippingSettings = await getShippingSettings(storeId);
@@ -334,25 +414,30 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     return;
   }
 
-  const unitPrice = typeof variant?.price === 'number' ? variant.price : typeof product.price === 'number' ? product.price : 0;
-  const subtotal = unitPrice * qty;
+  const subtotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
   const total = subtotal + shippingOption.cost;
+  const itemCount = lines.reduce((sum, l) => sum + l.quantity, 0);
 
-  // Atomically reserve stock: the filter re-checks available >= qty at write
-  // time so two concurrent orders can't both succeed off a stale read.
-  if (resolvedVariantIndex !== null) {
+  // Atomically reserve stock line by line: each filter re-checks
+  // available >= qty at write time so concurrent orders can't oversell off a
+  // stale read. If any line is short, release what earlier lines reserved.
+  const reserved: ResolvedLine[] = [];
+  for (const line of lines) {
+    if (line.variantIndex === null) {
+      reserved.push(line);
+      continue;
+    }
     const decremented = await db.collection('products').findOneAndUpdate(
-      {
-        _id: product._id,
-        storeId,
-        [`variants.${resolvedVariantIndex}.available`]: { $gte: qty },
-      },
-      { $inc: { [`variants.${resolvedVariantIndex}.available`]: -qty } },
+      { _id: line.product._id, storeId, [`variants.${line.variantIndex}.available`]: { $gte: line.quantity } },
+      { $inc: { [`variants.${line.variantIndex}.available`]: -line.quantity } },
     );
     if (!decremented) {
-      res.status(409).json({ success: false, message: 'Not enough stock available' });
+      await releaseStock(db, storeId, reserved);
+      const label = line.variant?.label ? `${line.product.title} (${line.variant.label})` : line.product.title;
+      res.status(409).json({ success: false, message: `Not enough stock available for ${label}` });
       return;
     }
+    reserved.push(line);
   }
 
   let resolvedLandingPageId: ObjectId | null = null;
@@ -360,16 +445,37 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     resolvedLandingPageId = new ObjectId(landingPageId);
   }
 
+  const items = lines.map((l) => ({
+    productId: l.product._id,
+    title: l.product.title ?? '',
+    image: l.product.media?.[0]?.url ?? null,
+    variantIndex: l.variantIndex,
+    variantLabel: l.variant?.label ?? null,
+    quantity: l.quantity,
+    unitPrice: l.unitPrice,
+    lineTotal: l.unitPrice * l.quantity,
+  }));
+  const first = lines[0];
+
   try {
     const orderCreatedAt = new Date();
+    const customerKey = customerKeyFor({ phone: cleanPhone, email: cleanEmail, name: cleanName });
     const result = await db.collection('orders').insertOne({
       storeId,
       landingPageId: resolvedLandingPageId,
-      productId: product._id,
-      variantIndex: resolvedVariantIndex,
-      variantLabel: variant?.label ?? null,
-      quantity: qty,
+      items,
+      itemCount,
+      // Legacy single-product fields, mirrored from the first line so
+      // existing readers (admin list, abandoned checkouts, zetsales) keep
+      // working unchanged for one-item orders.
+      productId: first.product._id,
+      variantIndex: first.variantIndex,
+      variantLabel: first.variant?.label ?? null,
+      quantity: first.quantity,
       customer: { name: cleanName, phone: cleanPhone, address: cleanAddress, email: cleanEmail || null },
+      // Links the order to its row in Customers (see utils/customers.ts).
+      customerKey,
+      note: cleanNote || null,
       shippingLabel: shippingOption.label,
       shippingCost: shippingOption.cost,
       subtotal,
@@ -384,15 +490,17 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     if (cleanIdempotencyKey) {
       await db.collection('abandoned_checkouts').deleteOne({ storeId, key: cleanIdempotencyKey });
     }
+    syncCustomerQuietly(db, storeId, customerKey);
     // Server-side leg of Meta's dual Pixel + CAPI tracking. `event_id` is the
     // same order id the storefront's OrderConfirmationPage uses for its
     // client-side fbq('track','Purchase', ..., {eventID}) call, so Meta
     // deduplicates the two into a single conversion. Fired without awaiting
     // (and errors are swallowed inside sendPurchaseCapiEvent) so a Meta API
     // hiccup never delays or fails order placement.
-    getPixelSettings(storeId)
-      .then((pixelSettings) =>
-        sendCapiEvent(pixelSettings, req, {
+    // Store pixel plus, for a landing-page order, that page's own pixel.
+    capiTargets(storeId, resolvedLandingPageId)
+      .then((targets) =>
+        sendCapiEventToAll(targets, req, {
           eventName: 'Purchase',
           eventId: result.insertedId.toString(),
           // The storefront serves one currency (Taka) across every store —
@@ -401,19 +509,27 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
           eventSourceUrl: req.headers.referer ?? `https://${req.hostname}`,
           value: total,
           currency: 'BDT',
-          contentIds: [product._id.toString()],
-          numItems: qty,
+          contentIds: [...new Set(lines.map((l) => l.product._id.toString()))],
+          numItems: itemCount,
           customerPhone: cleanPhone,
+          customerEmail: cleanEmail || undefined,
+          externalId: customerKey || undefined,
+          firstName: cleanName,
         }),
       )
       .catch((err) => console.error('[metaCapi] failed to dispatch Purchase event:', err));
     dispatchIntegrationWebhook(storeId, 'orders/create', {
       id: result.insertedId.toString(),
-      productId: product._id.toString(),
-      variantIndex: resolvedVariantIndex,
-      variantLabel: variant?.label ?? null,
-      quantity: qty,
+      // Legacy single-product fields (first line) — unchanged contract.
+      productId: first.product._id.toString(),
+      variantIndex: first.variantIndex,
+      variantLabel: first.variant?.label ?? null,
+      quantity: first.quantity,
+      // Additive: every line of a multi-item (cart) order.
+      items: items.map((i) => ({ ...i, productId: i.productId.toString() })),
+      itemCount,
       customer: { name: cleanName, phone: cleanPhone, address: cleanAddress, email: cleanEmail || null },
+      note: cleanNote || null,
       shippingLabel: shippingOption.label,
       shippingCost: shippingOption.cost,
       subtotal,
@@ -424,16 +540,10 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     res.status(201).json({ success: true, orderId: result.insertedId.toString() });
   } catch (err: any) {
     // Duplicate idempotencyKey raced in between the pre-check above and this
-    // insert (two near-simultaneous retries) — the stock reservation above
-    // already restored correctly since only the loser's insert failed here,
-    // but the reserved units for the loser are now stuck decremented, so give
-    // them back before replaying the winner's order.
+    // insert (two near-simultaneous retries): give back the stock this losing
+    // request reserved, then replay the winner's order.
     if (err?.code === 11000 && cleanIdempotencyKey) {
-      if (resolvedVariantIndex !== null) {
-        await db
-          .collection('products')
-          .updateOne({ _id: product._id, storeId }, { $inc: { [`variants.${resolvedVariantIndex}.available`]: qty } });
-      }
+      await releaseStock(db, storeId, reserved);
       const existing = await db.collection('orders').findOne({ storeId, idempotencyKey: cleanIdempotencyKey });
       if (existing) {
         await db.collection('abandoned_checkouts').deleteOne({ storeId, key: cleanIdempotencyKey });
@@ -553,6 +663,29 @@ router.get('/:slug/orders/:id', async (req: StoreScopedRequest, res) => {
         : { title: 'Item', handle: '', image: null },
       variantLabel: order.variantLabel ?? null,
       quantity: order.quantity,
+      // Every line for cart orders; legacy single-product orders get one synthesised line.
+      items: Array.isArray(order.items)
+        ? order.items.map((i: any) => ({
+            productId: i.productId?.toString?.() ?? null,
+            title: i.title,
+            image: i.image ?? null,
+            variantLabel: i.variantLabel ?? null,
+            quantity: i.quantity,
+            unitPrice: i.unitPrice,
+            lineTotal: i.lineTotal,
+          }))
+        : [
+            {
+              productId: order.productId?.toString?.() ?? null,
+              title: product?.title ?? 'Item',
+              image: product?.media?.[0]?.url ?? null,
+              variantLabel: order.variantLabel ?? null,
+              quantity: order.quantity,
+              unitPrice: order.quantity ? order.subtotal / order.quantity : order.subtotal,
+              lineTotal: order.subtotal,
+            },
+          ],
+      note: order.note ?? null,
       customer: order.customer,
       shippingLabel: order.shippingLabel,
       shippingCost: order.shippingCost,
@@ -591,7 +724,7 @@ function serializeLandingPage(doc: any, themeDoc: any) {
     sections: doc.published?.sections ?? [],
     publishedAt: doc.published?.publishedAt ?? null,
     themeId,
-    globalSettings: themeDoc?.landingGlobalSettings?.[themeId] ?? null,
+    globalSettings: doc.design ?? customisedGlobalSettings(themeDoc?.landingGlobalSettings?.[themeId]),
     seo: doc.seo ?? { metaTitle: '', metaDescription: '', ogImage: '', canonicalUrl: '', noindex: false },
     pixels: doc.pixels ?? { googleAnalyticsId: '', facebookPixelId: '', tiktokPixelId: '' },
     headCode: doc.headCode ?? '',
@@ -708,7 +841,7 @@ router.get('/:slug/landing-preview/:handle', async (req: StoreScopedRequest, res
     title: doc.title,
     sections: doc.draft?.sections ?? [],
     themeId,
-    globalSettings: themeDoc.landingGlobalSettings?.[themeId] ?? null,
+    globalSettings: doc.design ?? customisedGlobalSettings(themeDoc.landingGlobalSettings?.[themeId]),
     seo: doc.seo ?? { metaTitle: '', metaDescription: '', ogImage: '', canonicalUrl: '', noindex: false },
     pixels: doc.pixels ?? { googleAnalyticsId: '', facebookPixelId: '', tiktokPixelId: '' },
     headCode: doc.headCode ?? '',
@@ -728,7 +861,7 @@ router.get('/:slug/theme', async (req: StoreScopedRequest, res) => {
   res.json({
     success: true,
     themeId: activeThemeId,
-    globalSettings: themeDoc?.globalSettings?.[activeThemeId] ?? null,
+    globalSettings: customisedGlobalSettings(themeDoc?.globalSettings?.[activeThemeId]),
   });
 });
 
@@ -768,7 +901,7 @@ const MAX_PIXEL_EVENT_TEXT_LEN = 200;
 // after an order actually persists, so a client can't forge a fake sale
 // event by hitting this endpoint directly.
 router.post('/:slug/pixel-events', pixelEventLimiter, async (req: StoreScopedRequest, res) => {
-  const { eventName, eventId, contentIds, value, numItems, customerPhone } = req.body ?? {};
+  const { eventName, eventId, contentIds, value, numItems, customerPhone, landingPageId } = req.body ?? {};
 
   if (typeof eventName !== 'string' || !PIXEL_EVENT_NAMES.has(eventName)) {
     res.status(400).json({ success: false, message: 'Invalid eventName' });
@@ -794,8 +927,8 @@ router.post('/:slug/pixel-events', pixelEventLimiter, async (req: StoreScopedReq
   }
 
   const storeId = new ObjectId(req.store!.id);
-  const pixelSettings = await getPixelSettings(storeId);
-  sendCapiEvent(pixelSettings, req, {
+  const targets = await capiTargets(storeId, typeof landingPageId === 'string' && ObjectId.isValid(landingPageId) ? new ObjectId(landingPageId) : null);
+  sendCapiEventToAll(targets, req, {
     eventName: eventName as 'AddToCart' | 'ViewContent' | 'InitiateCheckout',
     eventId: eventId.trim().slice(0, MAX_PIXEL_EVENT_TEXT_LEN),
     eventSourceUrl: req.headers.referer ?? `https://${req.hostname}`,
@@ -804,6 +937,8 @@ router.post('/:slug/pixel-events', pixelEventLimiter, async (req: StoreScopedReq
     contentIds: contentIds.slice(0, 10),
     numItems: numericItems,
     customerPhone: typeof customerPhone === 'string' ? customerPhone.slice(0, MAX_PIXEL_EVENT_TEXT_LEN) : undefined,
+    // Same external_id the Purchase event carries, so Meta ties the funnel together.
+    externalId: typeof customerPhone === 'string' && customerPhone.trim() ? customerKeyFor({ phone: customerPhone }) || undefined : undefined,
   }).catch((err) => console.error('[metaCapi] failed to dispatch pixel event:', err));
 
   // Fire-and-forget from the client's perspective too — respond immediately
@@ -818,7 +953,7 @@ router.get('/:slug/products', async (req: StoreScopedRequest, res) => {
     .collection('products')
     .find({ storeId }, { projection: PRODUCT_SUMMARY_PROJECTION })
     .sort({ createdAt: -1 })
-    .limit(PRODUCT_LIST_LIMIT)
+    .limit(productListLimit(req))
     .toArray();
 
   setPublicCache(res);
@@ -842,12 +977,37 @@ router.get('/:slug/products/:handle', async (req: StoreScopedRequest, res) => {
 router.get('/:slug/collections', async (req: StoreScopedRequest, res) => {
   const db = getDb();
   const storeId = new ObjectId(req.store!.id);
-  const collections = await db.collection('collections').find({ storeId }).sort({ name: 1 }).toArray();
+  const [collections, stats] = await Promise.all([
+    db.collection('collections').find({ storeId }).sort({ name: 1 }).toArray(),
+    // Per-collection product count + a cover image (the newest product's
+    // first image), so collection tiles aren't blank boxes when a merchant
+    // hasn't picked an image in the section settings.
+    db
+      .collection('products')
+      .aggregate<{ _id: string; count: number; image: string | null }>([
+        { $match: { storeId } },
+        { $sort: { createdAt: -1 } },
+        { $project: { collections: 1, image: { $arrayElemAt: ['$media.url', 0] } } },
+        { $unwind: '$collections' },
+        { $group: { _id: '$collections', count: { $sum: 1 }, image: { $first: '$image' } } },
+      ])
+      .toArray(),
+  ]);
+  const byId = new Map(stats.map((s) => [String(s._id), s]));
 
   setPublicCache(res);
   res.json({
     success: true,
-    collections: collections.map((c) => ({ id: c._id.toString(), name: c.name, handle: c.handle ?? '' })),
+    collections: collections.map((c) => {
+      const stat = byId.get(c._id.toString());
+      return {
+        id: c._id.toString(),
+        name: c.name,
+        handle: c.handle ?? '',
+        image: stat?.image ?? null,
+        productCount: stat?.count ?? 0,
+      };
+    }),
   });
 });
 
@@ -865,7 +1025,7 @@ router.get('/:slug/collections/:handle', async (req: StoreScopedRequest, res) =>
     .collection('products')
     .find({ storeId, collections: collection._id.toString() }, { projection: PRODUCT_SUMMARY_PROJECTION })
     .sort({ createdAt: -1 })
-    .limit(PRODUCT_LIST_LIMIT)
+    .limit(productListLimit(req))
     .toArray();
 
   setPublicCache(res);

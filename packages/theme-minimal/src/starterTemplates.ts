@@ -1,19 +1,7 @@
-export interface StarterTemplateBlock {
-  type: string;
-  settings: Record<string, unknown>;
-}
+import { defaultHomepageTemplate, DEFAULT_HOMEPAGE_PRESETS } from '@zetsite/theme-kit';
 
-export interface StarterTemplateSection {
-  type: string;
-  settings: Record<string, unknown>;
-  blocks?: StarterTemplateBlock[];
-}
-
-export interface StarterTemplate {
-  id: string;
-  name: string;
-  sections: StarterTemplateSection[];
-}
+import type { StarterTemplate, StarterTemplateBlock } from '@zetsite/theme-kit';
+export type { StarterTemplate, StarterTemplateBlock, StarterTemplateSection } from '@zetsite/theme-kit';
 
 const HEADER_BLOCKS: StarterTemplateBlock[] = [
   { type: 'menu', settings: { items: [{ label: 'Shop', url: '/' }, { label: 'About', url: '/' }] } },
@@ -36,6 +24,7 @@ function button(text: string, url = '/'): StarterTemplateBlock {
 }
 
 export const starterTemplates: StarterTemplate[] = [
+  defaultHomepageTemplate('minimal-default', DEFAULT_HOMEPAGE_PRESETS.minimal),
   {
     id: 'classic-store',
     name: 'Classic store',

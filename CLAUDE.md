@@ -15,16 +15,20 @@ work — read that file before building or restyling any UI.
 
 In short:
 
-- Use the Tailwind tokens (`bg-surface`, `text-ink`, `border-border`,
-  `bg-accent`, etc.) from `@zetsite/design-system` — never hardcode a
-  Tailwind palette color (`slate-500`, `gray-200`, ...) or a raw hex value.
+- Use the Tailwind tokens (`bg-canvas`, `bg-surface`, `text-ink`,
+  `bg-accent` with `text-accent-ink`, etc.) from `@zetsite/design-system` —
+  never hardcode a Tailwind palette color (`slate-500`, `gray-200`, ...) or a
+  raw hex value. Raw colors live only in its `tokens.css`.
 - Reuse the shared primitives in `apps/builder/src/components/ui`
-  (`Button`, `Input`, `Textarea`, `Select`, `Card`, `Badge`, `IconButton`)
-  instead of writing new `<button>`/`<input>` markup from scratch.
-- Follow the visual language described there: neutral-first with one
-  accent color, dense spacing, subtle borders over shadows, Inter
-  typeface, 120ms transitions. It's modeled on Linear — minimal, not
-  decorative.
+  (`Button`, `Input`, `Textarea`, `Select`, `Card`, `Badge`, `IconButton`,
+  `Tabs`, `StatTiles`, `PageLoading`) instead of writing new
+  `<button>`/`<input>` markup from scratch.
+- Follow the visual language described there: near-black panels, one lime
+  accent, Geist typeface, borders over shadows, and no transitions. The
+  product is sold on speed, so the admin must feel instant: cached data
+  first, optimistic saves with Undo, no "Loading..." text.
+- Anything that renders a merchant's store inside the admin goes in
+  `zs-canvas` or `store-surface`, which keep it light.
 - If a new app is added to `apps/*`, wire it to the same preset
   (`presets: [require('@zetsite/design-system/tailwind-preset')]` in its
   `tailwind.config.js`, `@import '@zetsite/design-system/tokens.css'` in

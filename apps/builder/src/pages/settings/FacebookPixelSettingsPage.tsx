@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { Button, Input, Card } from '@/components/ui';
+import { Button, Input, Card, PageLoading } from '@/components/ui';
 
 interface PixelSettings {
   enabled: boolean;
@@ -41,12 +41,12 @@ export default function FacebookPixelSettingsPage() {
   }
 
   if (!loaded) {
-    return <p className="text-sm text-ink-tertiary">Loading…</p>;
+    return <PageLoading />;
   }
 
   return (
     <div className="max-w-2xl">
-      <h2 className="mb-1 text-2xl font-semibold text-ink">Facebook Pixel & Conversions API</h2>
+      <h2 className="mb-1 text-2xl font-semibold tracking-tight text-ink">Facebook Pixel & Conversions API</h2>
       <p className="mb-6 text-sm text-ink-tertiary">
         Runs Meta's recommended dual setup — the browser Pixel fires on every storefront page, and the
         Conversions API sends the same Purchase event from our server with a shared event ID so Meta

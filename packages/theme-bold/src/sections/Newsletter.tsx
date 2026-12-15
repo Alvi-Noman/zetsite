@@ -5,6 +5,7 @@ import { submitStorefrontForm, ALIGN_FIELD, ALIGN_CLASS, successMessageField, ty
 export interface NewsletterSettings {
   buttonText: string;
   backgroundColor: string;
+  textColor?: string;
   align: ContentAlign;
   successMessage: string;
 }
@@ -21,9 +22,10 @@ export const newsletterSchema: SectionSchema = {
     { key: 'buttonText', type: 'text', label: 'Button text', default: 'Subscribe', tab: 'content' },
     successMessageField('Thanks for subscribing!'),
     { key: 'backgroundColor', type: 'color', label: 'Background color', default: '#000000', tab: 'style' },
+    { key: 'textColor', type: 'color', label: 'Text color', default: '#ffffff', tab: 'style' },
     ALIGN_FIELD,
   ],
-  defaultSettings: { buttonText: 'Subscribe', backgroundColor: '#000000', align: 'center', successMessage: 'Thanks for subscribing!' },
+  defaultSettings: { buttonText: 'Subscribe', backgroundColor: '#000000', textColor: '#ffffff', align: 'left', successMessage: 'Thanks for subscribing!' },
 };
 
 export function Newsletter({ settings, storeSlug, onFieldChange, renderBlocks }: SectionComponentProps<NewsletterSettings>) {
@@ -41,26 +43,30 @@ export function Newsletter({ settings, storeSlug, onFieldChange, renderBlocks }:
     }
   }
 
+  const split = (settings.align ?? 'left') === 'left';
   return (
-    <section className={`px-6 py-20 text-white flex flex-col ${align}`} style={{ backgroundColor: settings.backgroundColor }}>
-      <div className="space-y-3 max-w-md">{renderBlocks?.()}</div>
-      {status === 'sent' ? (
-        <p className="mt-8 text-sm font-bold uppercase tracking-widest">{settings.successMessage || 'Thanks for subscribing!'}</p>
-      ) : (
-        <form onSubmit={handleSubmit} className="mt-8 flex w-full max-w-sm gap-0">
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            className="flex-1 border border-white bg-transparent px-3 py-3 text-sm text-white placeholder:text-neutral-400"
-          />
-          <button type="submit" className="bg-white px-5 py-3 text-sm font-bold uppercase tracking-widest text-black hover:bg-neutral-200">
-            {settings.buttonText}
-          </button>
-        </form>
-      )}
+    <section className="px-5 py-16 md:px-10 md:py-24" style={{ backgroundColor: settings.backgroundColor, color: settings.textColor || '#ffffff' }}>
+      <div className={`mx-auto flex max-w-7xl gap-10 ${split ? 'flex-col md:flex-row md:items-end md:justify-between' : `flex-col ${align}`}`}>
+        <div className="max-w-2xl space-y-4">{renderBlocks?.()}</div>
+        {status === 'sent' ? (
+          <p className="border-2 border-current px-5 py-4 text-sm font-extrabold uppercase tracking-widest">{settings.successMessage || 'Thanks for subscribing!'}</p>
+        ) : (
+          <form onSubmit={handleSubmit} className="flex w-full max-w-md flex-col gap-3 sm:flex-row sm:gap-0">
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="YOUR EMAIL"
+              aria-label="Email address"
+              className="min-w-0 flex-1 border-2 border-current bg-transparent px-4 py-4 text-sm font-bold uppercase tracking-widest text-current outline-none placeholder:text-current placeholder:opacity-50 focus:bg-white/5"
+            />
+            <button type="submit" className="zs-btn bg-[var(--zs-color-accent,#D4FF3F)] px-7 py-4 text-sm font-extrabold uppercase tracking-[0.14em] text-black" style={{ ['--zs-btn-shadow' as string]: 'currentColor' }}>
+              {settings.buttonText}
+            </button>
+          </form>
+        )}
+      </div>
     </section>
   );
 }

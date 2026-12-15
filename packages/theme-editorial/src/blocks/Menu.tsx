@@ -35,7 +35,7 @@ export function Menu({ settings }: SectionComponentProps<MenuSettings>) {
   return (
     <nav className="flex items-center gap-5">
       {items.map((item, i) => (
-        <a key={i} href={item.url || '/'} className="text-sm text-neutral-700 hover:text-neutral-900">
+        <a key={i} href={item.url || '/'} className="text-sm text-current opacity-80 transition-opacity hover:opacity-100">
           {item.label}
         </a>
       ))}

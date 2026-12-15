@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CollectionTemplateProps } from '@zetsite/theme-kit';
-import { fetchStorefrontCollection, ResponsiveImage, type StorefrontCollection, type StorefrontProduct } from '@zetsite/theme-kit';
+import { fetchStorefrontCollection, peekStorefrontCollection, PRODUCT_CARD_SIZES, ResponsiveImage, type StorefrontCollection, type StorefrontProduct } from '@zetsite/theme-kit';
 
 type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'title-asc';
 
@@ -15,7 +15,7 @@ function sortProducts(products: StorefrontProduct[], sort: SortKey): StorefrontP
 export function CollectionTemplate({ storeSlug, handle }: CollectionTemplateProps) {
   const [data, setData] = useState<
     { collection: StorefrontCollection; products: StorefrontProduct[] } | null | undefined
-  >(undefined);
+  >(() => peekStorefrontCollection(storeSlug, handle));
   const [sort, setSort] = useState<SortKey>('featured');
 
   useEffect(() => {
@@ -72,6 +72,7 @@ export function CollectionTemplate({ storeSlug, handle }: CollectionTemplateProp
                 <div className="aspect-square bg-neutral-100 overflow-hidden rounded-md">
                   {image ? (
                     <ResponsiveImage
+                      sizes={PRODUCT_CARD_SIZES}
                       src={image}
                       alt={p.title}
                       priority={i === 0}

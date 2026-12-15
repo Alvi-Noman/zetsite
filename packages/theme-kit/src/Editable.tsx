@@ -1,4 +1,4 @@
-import { useRef, type ElementType, type FocusEvent, type KeyboardEvent } from 'react';
+import { useRef, type CSSProperties, type ElementType, type FocusEvent, type KeyboardEvent } from 'react';
 
 export interface EditableProps {
   as: ElementType;
@@ -6,6 +6,7 @@ export interface EditableProps {
   fieldKey: string;
   onFieldChange?: (key: string, value: string) => void;
   className?: string;
+  style?: CSSProperties;
   multiline?: boolean;
   html?: boolean;
 }
@@ -19,6 +20,7 @@ export function Editable({
   fieldKey,
   onFieldChange,
   className,
+  style,
   multiline = false,
   html = false,
 }: EditableProps) {
@@ -27,9 +29,11 @@ export function Editable({
   if (!onFieldChange) {
     const Component = Tag as any;
     return html ? (
-      <Component className={className} dangerouslySetInnerHTML={{ __html: value }} />
+      <Component className={className} style={style} dangerouslySetInnerHTML={{ __html: value }} />
     ) : (
-      <Component className={className}>{value}</Component>
+      <Component className={className} style={style}>
+        {value}
+      </Component>
     );
   }
 
@@ -59,6 +63,7 @@ export function Editable({
     <Component
       ref={ref}
       className={`${className ?? ''} outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 rounded-sm cursor-text`}
+      style={style}
       contentEditable
       suppressContentEditableWarning
       onBlur={handleBlur}

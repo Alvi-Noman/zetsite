@@ -7,6 +7,15 @@
 // `extraParams` are query params beyond store resolution (preview tokens,
 // page name, etc) — the `store` param itself is added automatically in local
 // dev and omitted in production, where the subdomain already identifies it.
+// The store's primary address (custom domain or default subdomain), learned
+// from the session — preferred for links so the merchant sees exactly the
+// address customers use, with no redirect hop.
+const primaryHosts = new Map<string, string>();
+
+export function rememberStoreHost(slug: string, host: string | undefined) {
+  if (slug && host) primaryHosts.set(slug, host);
+}
+
 export function buildStorefrontUrl(storeSlug: string, path = '/', extraParams?: Record<string, string>): string {
   if (!storeSlug) return '';
   const { hostname, protocol } = window.location;
@@ -16,11 +25,12 @@ export function buildStorefrontUrl(storeSlug: string, path = '/', extraParams?: 
   if (isLocal) {
     // No real tenant subdomains are wired up locally, so fall back to the
     // storefront app's `?store=` dev escape hatch (see resolveSlug.ts).
-    // Port 3200 is where `docker compose up` (this repo's documented local
-    // stack — see CLAUDE.md) serves the storefront; running it via a bare
-    // `pnpm dev` Vite server instead uses :5174, which this doesn't cover.
+    // `pnpm run dev` serves the storefront from Vite on :5174; `docker
+    // compose up` (a production build of this app) serves it on :3200.
+    // VITE_STOREFRONT_PORT overrides both.
     params.set('store', storeSlug);
-    return `${protocol}//${hostname}:3200${path}?${params.toString()}`;
+    const port = import.meta.env.VITE_STOREFRONT_PORT || (import.meta.env.DEV ? '5174' : '3200');
+    return `${protocol}//${hostname}:${port}${path}?${params.toString()}`;
   }
 
   // Production: the builder itself is served from zetsite.com / www.zetsite.com
@@ -29,5 +39,6 @@ export function buildStorefrontUrl(storeSlug: string, path = '/', extraParams?: 
   // is its own subdomain under that root.
   const rootDomain = hostname.replace(/^(www|app)\./, '');
   const qs = params.toString();
-  return `${protocol}//${storeSlug}.${rootDomain}${path}${qs ? `?${qs}` : ''}`;
+  const host = primaryHosts.get(storeSlug) ?? `${storeSlug}.${rootDomain}`;
+  return `https://${host}${path}${qs ? `?${qs}` : ''}`;
 }

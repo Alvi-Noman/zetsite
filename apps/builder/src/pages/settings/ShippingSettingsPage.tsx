@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Button, Input, Card } from '@/components/ui';
+import { Button, Input, Card, PageLoading } from '@/components/ui';
 
 interface ShippingOption {
   label: string;
@@ -56,12 +56,12 @@ export default function ShippingSettingsPage() {
   }
 
   if (!loaded) {
-    return <p className="text-sm text-ink-tertiary">Loading…</p>;
+    return <PageLoading />;
   }
 
   return (
     <div className="max-w-2xl">
-      <h2 className="mb-1 text-2xl font-semibold text-ink">Shipping and delivery</h2>
+      <h2 className="mb-1 text-2xl font-semibold tracking-tight text-ink">Shipping and delivery</h2>
       <p className="mb-6 text-sm text-ink-tertiary">
         Delivery zones and rates, shared by every checkout surface — the product page, and every landing page&apos;s
         order form, on every theme. Edit it here once and it&apos;s in sync everywhere; no per-page setup needed.

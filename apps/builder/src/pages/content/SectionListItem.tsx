@@ -57,7 +57,7 @@ export default function SectionListItem({
           active
             ? 'border-link bg-link-subtle text-ink'
             : multiSelected
-              ? 'border-link/50 bg-surface-selected text-ink'
+              ? 'border-link bg-surface-selected text-ink'
               : 'border-border bg-surface text-ink-secondary hover:bg-surface-hover',
         )}
       >
@@ -77,8 +77,8 @@ export default function SectionListItem({
             <GripVertical size={14} />
           </button>
         )}
-        <button type="button" onClick={onSelect} className="flex flex-1 items-center gap-1.5 truncate text-left">
-          {label}
+        <button type="button" onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+          <span className="truncate">{label}</span>
           {hasHiddenBreakpoint && <EyeOff size={12} className="shrink-0 text-ink-tertiary" />}
         </button>
         {onDuplicate && (

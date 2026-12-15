@@ -12,6 +12,9 @@ RUN pnpm install --no-frozen-lockfile
 COPY apps/builder ./apps/builder
 
 WORKDIR /app/apps/builder
+# Root domain stores live under (<store>.<root>); baked into the bundle at build time.
+ARG VITE_SITE_ROOT_DOMAIN=zetsite.com
+ENV VITE_SITE_ROOT_DOMAIN=$VITE_SITE_ROOT_DOMAIN
 RUN pnpm run build
 
 FROM nginx:1.27-alpine

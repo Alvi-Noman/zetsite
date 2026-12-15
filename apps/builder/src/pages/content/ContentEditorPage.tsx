@@ -29,6 +29,7 @@ import type {
   LandingPageSchedule,
   LandingPageSeo,
   LandingPageThemeId,
+  BlockStyle,
   PageMeta,
   PageSection,
   ThemeGlobalSettings,
@@ -36,20 +37,12 @@ import type {
 } from '@zetsite/shared';
 import { LANDING_PAGE_THEMES, LANDING_PAGE_THEME_RENDERERS, DEFAULT_LANDING_PAGE_THEME_ID } from '@zetsite/shared/landingThemes';
 import type { Theme } from '@zetsite/theme-kit';
-import { renderSections } from '@zetsite/theme-kit';
-import { minimalTheme, starterTemplates as minimalTemplates, type StarterTemplate } from '@zetsite/theme-minimal';
-import { boldTheme, starterTemplates as boldTemplates } from '@zetsite/theme-bold';
-import { advertorialTheme, starterTemplates as advertorialTemplates } from '@zetsite/theme-advertorial';
-import { funnelTheme, starterTemplates as funnelTemplates } from '@zetsite/theme-funnel';
-import { editorialTheme, starterTemplates as editorialTemplates } from '@zetsite/theme-editorial';
-import { adFunnelTheme, starterTemplates as adFunnelTemplates } from '@zetsite/theme-ad-funnel';
-import { conversionProTheme, starterTemplates as conversionProTemplates } from '@zetsite/theme-conversion-pro';
-import { productLaunchTheme, starterTemplates as productLaunchTemplates } from '@zetsite/theme-product-launch';
-import { lookbookTheme, starterTemplates as lookbookTemplates } from '@zetsite/theme-lookbook';
+import { mergeGlobalSettings, renderSections } from '@zetsite/theme-kit';
+import { THEMES, STARTER_TEMPLATES, type StarterTemplate } from '@/lib/themes';
 import { api } from '@/lib/api';
 import { buildStorefrontUrl } from '@/lib/storefrontLink';
 import { useAuth } from '@/context/AuthContext';
-import { Button, IconButton, Select, Badge, Input } from '@/components/ui';
+import { Button, IconButton, Select, Badge, Input, PageLoading } from '@/components/ui';
 import SectionList from './SectionList';
 import SettingsPanel from './SettingsPanel';
 import BlockSettingsPanel from './BlockSettingsPanel';
@@ -80,28 +73,6 @@ const SECTION_ORDER_WEIGHT: Record<string, number> = {
   contactForm: 9,
 };
 
-const THEMES: Record<ThemeId, Theme> = {
-  minimal: minimalTheme,
-  bold: boldTheme,
-  advertorial: advertorialTheme,
-  funnel: funnelTheme,
-  editorial: editorialTheme,
-  'ad-funnel': adFunnelTheme,
-  'conversion-pro': conversionProTheme,
-  'product-launch': productLaunchTheme,
-  lookbook: lookbookTheme,
-};
-const STARTER_TEMPLATES: Record<ThemeId, StarterTemplate[]> = {
-  minimal: minimalTemplates,
-  bold: boldTemplates,
-  advertorial: advertorialTemplates,
-  funnel: funnelTemplates,
-  editorial: editorialTemplates,
-  'ad-funnel': adFunnelTemplates,
-  'conversion-pro': conversionProTemplates,
-  'product-launch': productLaunchTemplates,
-  lookbook: lookbookTemplates,
-};
 // Deliberately excludes 'product-launch'/'lookbook' — landing-page-only
 // themes (see LANDING_PAGE_THEMES), not offered for the storefront home/popup.
 const THEME_OPTIONS: { id: ThemeId; name: string }[] = [
@@ -112,6 +83,8 @@ const THEME_OPTIONS: { id: ThemeId; name: string }[] = [
   { id: 'editorial', name: 'Editorial' },
   { id: 'ad-funnel', name: 'Ad Funnel' },
   { id: 'conversion-pro', name: 'Conversion Pro' },
+  { id: 'classic', name: 'Classic' },
+  { id: 'gym', name: 'Gym' },
 ];
 const PAGES: { id: 'home' | 'popup'; label: string }[] = [
   { id: 'home', label: 'Homepage' },
@@ -149,6 +122,8 @@ export default function ContentEditorPage() {
   const [loaded, setLoaded] = useState(false);
   const [activeThemeId, setActiveThemeId] = useState<ThemeId>('minimal');
   const [landingThemeId, setLandingThemeId] = useState<LandingPageThemeId>(DEFAULT_LANDING_PAGE_THEME_ID);
+  // Landing pages made from a template own their design; older pages share the store-wide one.
+  const [hasPageDesign, setHasPageDesign] = useState(false);
   const [globalSettings, setGlobalSettings] = useState<ThemeGlobalSettings>(THEMES.minimal.defaultGlobalSettings);
   const [meta, setMeta] = useState<PageMeta>({ triggerType: 'delay', triggerValue: 5 });
   const [landingTitle, setLandingTitle] = useState('');
@@ -224,16 +199,22 @@ export default function ContentEditorPage() {
         const renderThemeId = LANDING_PAGE_THEME_RENDERERS[themeId];
         setLandingThemeId(themeId);
         setActiveThemeId(renderThemeId);
-        setGlobalSettings(themeRes.data.landingGlobalSettings?.[themeId] ?? THEMES[renderThemeId].defaultGlobalSettings);
+        setHasPageDesign(!!draftRes.data.design);
+        setGlobalSettings(draftRes.data.design ?? themeRes.data.landingGlobalSettings?.[themeId] ?? THEMES[renderThemeId].defaultGlobalSettings);
         setSelectedIds([]);
         setLoaded(true);
       });
       return;
     }
     Promise.all([api.get(`${basePath}/draft`), api.get('/themes/active')]).then(([pageRes, themeRes]) => {
-      history.reset(pageRes.data.sections);
+      const loadedThemeId = themeRes.data.activeThemeId as ThemeId;
+      const isBrandNewHome =
+        pageContext.kind === 'home' && pageRes.data.pristine && (pageRes.data.sections ?? []).length === 0;
+      // A brand-new store opens onto its theme's complete default homepage
+      // instead of a blank canvas; the autosave below persists it.
+      history.reset(isBrandNewHome ? defaultHomepageSections(loadedThemeId) : pageRes.data.sections);
       setMeta(pageRes.data.meta ?? { triggerType: 'delay', triggerValue: 5 });
-      setActiveThemeId(themeRes.data.activeThemeId);
+      setActiveThemeId(loadedThemeId);
       setGlobalSettings(themeRes.data.globalSettings ?? THEMES[themeRes.data.activeThemeId as ThemeId].defaultGlobalSettings);
       setSelectedIds([]);
       setLoaded(true);
@@ -308,6 +289,15 @@ export default function ContentEditorPage() {
   }
 
   async function changeTheme(id: ThemeId) {
+    if (
+      pageContext.kind === 'home' &&
+      STARTER_TEMPLATES[id]?.length &&
+      window.confirm(
+        `Load the ${THEMES[id].name} theme's default homepage?\n\nOK replaces your current sections (you can undo). Cancel keeps your sections and only changes the theme.`,
+      )
+    ) {
+      updateSections(() => defaultHomepageSections(id));
+    }
     setActiveThemeId(id);
     await api.put('/themes/active', { themeId: id });
     const r = await api.get('/themes/active');
@@ -319,17 +309,26 @@ export default function ContentEditorPage() {
     setLandingThemeId(id);
     setActiveThemeId(renderThemeId);
     await api.put(`${basePath}/draft`, { sections, themeId: id });
+    if (hasPageDesign) return;
     const r = await api.get('/themes/active');
     setGlobalSettings(r.data.landingGlobalSettings?.[id] ?? THEMES[renderThemeId].defaultGlobalSettings);
   }
 
-  async function saveGlobalSettings(next: ThemeGlobalSettings) {
+  // Design changes apply to the canvas instantly; the save is debounced so
+  // dragging a slider doesn't fire a request per pixel.
+  const designSaveTimer = useRef<ReturnType<typeof setTimeout>>();
+  function saveGlobalSettings(next: ThemeGlobalSettings) {
     setGlobalSettings(next);
-    if (pageContext.kind === 'landing') {
-      await api.put(`/themes/landing/${landingThemeId}/settings`, { globalSettings: next });
-      return;
-    }
-    await api.put(`/themes/${activeThemeId}/settings`, { globalSettings: next });
+    clearTimeout(designSaveTimer.current);
+    const pageOwned = pageContext.kind === 'landing' && hasPageDesign;
+    const url = pageOwned
+      ? `${basePath}/design`
+      : pageContext.kind === 'landing'
+        ? `/themes/landing/${landingThemeId}/settings`
+        : `/themes/${activeThemeId}/settings`;
+    designSaveTimer.current = setTimeout(() => {
+      void api.put(url, pageOwned ? { design: next } : { globalSettings: next });
+    }, 400);
   }
 
   async function enhanceWithAi() {
@@ -349,6 +348,11 @@ export default function ContentEditorPage() {
   function insertSection(section: PageSection, afterIndex = 0) {
     updateSections((prev) => {
       const next = [...prev];
+      // Modern landing sections pick up the style the page already uses.
+      if (section.type.startsWith('lp')) {
+        const pageStyle = prev.find((s) => s.type.startsWith('lp') && s.settings?.style)?.settings?.style;
+        if (pageStyle) section = { ...section, settings: { ...section.settings, style: pageStyle } };
+      }
       next.splice(Math.min(afterIndex + 1, next.length), 0, section);
       return next;
     });
@@ -463,6 +467,23 @@ export default function ContentEditorPage() {
     );
   }
 
+  function handleBlockStyleChange(sectionId: string, blockId: string, style: BlockStyle | undefined) {
+    updateSections((prev) =>
+      prev.map((s) =>
+        s.id === sectionId
+          ? {
+              ...s,
+              blocks: (s.blocks ?? []).map((b) => {
+                if (b.id !== blockId) return b;
+                const { style: _old, ...rest } = b;
+                return style ? { ...rest, style } : rest;
+              }),
+            }
+          : s,
+      ),
+    );
+  }
+
   function handleSettingsChange(sectionId: string, settings: Record<string, unknown>) {
     updateSections((prev) => prev.map((s) => (s.id === sectionId ? { ...s, settings } : s)));
   }
@@ -545,16 +566,34 @@ export default function ContentEditorPage() {
     setShowGlobalLibrary(false);
   }
 
-  function applyTemplate(template: StarterTemplate) {
-    if (sections.length > 0 && !window.confirm('Replace your current sections with this template?')) return;
-    updateSections(
-      template.sections.map((s) => ({
+  /** Instantiates a starter template, personalised with the merchant's real store name. */
+  function templateToSections(template: StarterTemplate): PageSection[] {
+    const storeName = user?.store?.name?.trim();
+    return template.sections.map((s) => {
+      const settings = { ...s.settings };
+      if (storeName && s.type === 'header' && 'storeName' in settings) settings.storeName = storeName;
+      if (storeName && s.type === 'footer' && typeof settings.text === 'string') {
+        settings.text = `${storeName}. All rights reserved.`;
+      }
+      return {
         id: crypto.randomUUID(),
         type: s.type,
-        settings: { ...s.settings },
+        settings,
         blocks: s.blocks?.map((b) => ({ id: crypto.randomUUID(), type: b.type, settings: { ...b.settings } })),
-      })),
-    );
+        ...(s.style ? { style: structuredClone(s.style) } : {}),
+      } as PageSection;
+    });
+  }
+
+  /** The theme's recommended (first) starter template, ready to drop into the page. */
+  function defaultHomepageSections(themeId: ThemeId): PageSection[] {
+    const template = STARTER_TEMPLATES[themeId]?.[0];
+    return template ? templateToSections(template) : [];
+  }
+
+  function applyTemplate(template: StarterTemplate) {
+    if (sections.length > 0 && !window.confirm('Replace your current sections with this template?')) return;
+    updateSections(() => templateToSections(template));
     setShowTemplates(false);
   }
 
@@ -613,7 +652,11 @@ export default function ContentEditorPage() {
   }, [selectedIds, primaryId, sections, sectionClipboard]);
 
   if (!loaded) {
-    return <div className="p-6 text-sm text-ink-secondary">Loading…</div>;
+    return (
+      <div className="p-6">
+        <PageLoading />
+      </div>
+    );
   }
 
   const statusLabel = {
@@ -805,11 +848,11 @@ export default function ContentEditorPage() {
       )}
 
       {previewMode ? (
-        <div className="relative flex-1 overflow-y-auto bg-white">
+        <div className="store-surface relative flex-1 overflow-y-auto">
           <button
             type="button"
             onClick={() => setPreviewMode(false)}
-            className="fixed right-6 top-20 z-30 flex items-center gap-1.5 rounded-md bg-neutral-900 px-3 py-2 text-sm text-white shadow-lg hover:bg-neutral-800"
+            className="fixed right-6 top-20 z-30 flex items-center gap-1.5 rounded-md bg-accent px-3 py-2 text-sm font-semibold text-accent-ink shadow-lg hover:bg-accent-hover"
           >
             <X size={14} />
             Exit preview
@@ -862,6 +905,7 @@ export default function ContentEditorPage() {
             onCopyStyle={copyStyle}
             onPasteStyle={(id) => pasteStyle([id])}
             clipboardStyleType={styleClipboard?.sectionType ?? null}
+            design={mergeGlobalSettings(theme.defaultGlobalSettings, globalSettings)}
           />
 
           <div className="overflow-y-auto border-l border-border bg-surface">
@@ -893,12 +937,19 @@ export default function ContentEditorPage() {
                 productOutOfStock={productOutOfStock}
               />
             ) : rightPanel === 'design' ? (
-              <DesignPanel settings={globalSettings} onChange={saveGlobalSettings} />
+              <DesignPanel
+                settings={mergeGlobalSettings(theme.defaultGlobalSettings, globalSettings)}
+                themeDefaults={theme.defaultGlobalSettings}
+                onChange={saveGlobalSettings}
+              />
             ) : selectedBlock && selectedBlockData ? (
               <BlockSettingsPanel
                 block={selectedBlockData}
                 schema={theme.blocks[selectedBlockData.type]?.schema}
                 onChange={(settings) => handleBlockFieldChangeAll(selectedBlock.sectionId, selectedBlock.blockId, settings)}
+                onStyleChange={(style) => handleBlockStyleChange(selectedBlock.sectionId, selectedBlock.blockId, style)}
+                device={device}
+                onDeviceChange={setDevice}
               />
             ) : selectedSection ? (
               <SettingsPanel
@@ -912,6 +963,8 @@ export default function ContentEditorPage() {
                 onOpenThemeSettings={() => setRightPanel('design')}
                 onRemoveSection={() => deleteSections([selectedSection.id])}
                 sourceProductHandle={sourceProductHandle}
+                device={device}
+                onDeviceChange={setDevice}
               />
             ) : (
               <p className="p-4 text-sm text-ink-tertiary">

@@ -70,7 +70,7 @@ export function Testimonials({ settings, blocks, renderBlocks, onBlockFieldChang
             className="prose prose-neutral text-lg text-neutral-700 italic before:content-['\201C'] after:content-['\201D']"
           />
           <div className={`mt-4 flex items-center gap-2 ${settings.align === 'left' ? 'justify-start' : settings.align === 'right' ? 'justify-end' : 'justify-center'}`}>
-            {item.avatarUrl ? <ResponsiveImage src={item.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : null}
+            {item.avatarUrl ? <ResponsiveImage sizes="48px" src={item.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : null}
             <Editable as="span" fieldKey="author" value={item.author ?? ''} onFieldChange={fieldChange} className="text-sm font-semibold text-neutral-900 block" />
           </div>
           {items.length > 1 && (

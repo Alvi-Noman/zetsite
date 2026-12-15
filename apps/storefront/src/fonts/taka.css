@@ -1,0 +1,11 @@
+/* Taka sign (৳) only, ~750 bytes per weight and inlined into the CSS by Vite.
+ * Declared after the full Noto Sans Bengali faces: for overlapping
+ * unicode-ranges the browser checks the LAST declared face first, so a page
+ * whose only Bangla character is the price symbol never downloads the ~45 KB
+ * Bengali font files. Real Bangla text still pulls in the full faces. */
+@font-face{font-family:'Noto Sans Bengali';font-style:normal;font-display:swap;font-weight:400;src:url(./taka-400.woff2) format('woff2');unicode-range:U+09F3}
+@font-face{font-family:'Noto Sans Bengali';font-style:normal;font-display:swap;font-weight:500;src:url(./taka-500.woff2) format('woff2');unicode-range:U+09F3}
+@font-face{font-family:'Noto Sans Bengali';font-style:normal;font-display:swap;font-weight:600;src:url(./taka-600.woff2) format('woff2');unicode-range:U+09F3}
+@font-face{font-family:'Noto Sans Bengali';font-style:normal;font-display:swap;font-weight:700;src:url(./taka-700.woff2) format('woff2');unicode-range:U+09F3}
+@font-face{font-family:'Noto Sans Bengali';font-style:normal;font-display:swap;font-weight:800;src:url(./taka-800.woff2) format('woff2');unicode-range:U+09F3}
+@font-face{font-family:'Noto Sans Bengali';font-style:normal;font-display:swap;font-weight:900;src:url(./taka-900.woff2) format('woff2');unicode-range:U+09F3}

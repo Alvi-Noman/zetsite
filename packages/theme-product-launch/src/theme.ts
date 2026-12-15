@@ -1,5 +1,5 @@
 import type { Theme } from '@zetsite/theme-kit';
-import { createSectionRegistry } from '@zetsite/theme-kit';
+import { createSectionRegistry, Marquee, marqueeSchema, LANDING_SECTIONS, LANDING_BLOCKS } from '@zetsite/theme-kit';
 import { Header, headerSchema } from './sections/Header.js';
 import { Hero, heroSchema } from './sections/Hero.js';
 import { RatingBadge, ratingBadgeSchema } from './sections/RatingBadge.js';
@@ -118,6 +118,7 @@ export const productLaunchTheme: Theme = {
   id: 'product-launch',
   name: 'Product Launch',
   sections: createSectionRegistry([
+    { schema: marqueeSchema, Component: Marquee },
     { schema: headerSchema, Component: Header },
     { schema: heroSchema, Component: Hero },
     { schema: ratingBadgeSchema, Component: RatingBadge },
@@ -201,6 +202,7 @@ export const productLaunchTheme: Theme = {
     { schema: footerSocialSchema, Component: FooterSocial },
     { schema: footerMinimalSchema, Component: FooterMinimal },
     { schema: footerStatementSchema, Component: FooterStatement },
+    ...LANDING_SECTIONS,
   ]),
   blocks: createSectionRegistry([
     { schema: logoSchema, Component: Logo },
@@ -229,6 +231,7 @@ export const productLaunchTheme: Theme = {
     { schema: trustBadgeSchema, Component: TrustBadge },
     { schema: specRowSchema, Component: SpecRow },
     { schema: stepSchema, Component: Step },
+    ...LANDING_BLOCKS,
   ]),
   globalSettingsSchema: [
     { key: 'colors.primary', type: 'color', label: 'Primary color', default: '#1C1917' },
@@ -238,7 +241,10 @@ export const productLaunchTheme: Theme = {
   ],
   defaultGlobalSettings: {
     colors: { primary: '#1C1917', background: '#ffffff', text: '#111111', accent: '#B08D57' },
-    fonts: { heading: 'Inter', body: 'Inter' },
+    fonts: { heading: 'Sora', body: 'Inter' },
+    typography: { headingWeight: 700, headingTracking: -0.03 },
+    buttons: { radius: 12, weight: 600, shadow: 'soft' },
+    media: { radius: 16 },
   },
   sectionFamilies,
   templates: {

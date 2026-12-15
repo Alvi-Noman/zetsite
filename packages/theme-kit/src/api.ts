@@ -1,3 +1,4 @@
+import { peekPageData } from './pageData.js';
 import type { PageMeta, PageSection } from '@zetsite/shared';
 
 export interface StorefrontVariant {
@@ -17,6 +18,8 @@ export interface StorefrontProduct {
   media: { url: string; type: string; name?: string }[];
   price?: number;
   compareAtPrice?: number;
+  /** Option names (e.g. Size, Colour) — variant labels are built from these. */
+  options?: { name: string; values: string[] }[];
   variants: StorefrontVariant[];
   collections: string[];
 }
@@ -25,9 +28,15 @@ export interface StorefrontCollection {
   id: string;
   name: string;
   handle: string;
+  /** Cover image — the newest product's first image (list endpoint only). */
+  image?: string | null;
+  productCount?: number;
 }
 
 async function get<T>(path: string): Promise<T | null> {
+  // Same object the first render used, so React sees no change.
+  const embedded = peekPageData<T>(path);
+  if (embedded !== undefined) return embedded;
   try {
     const res = await fetch(path, { credentials: 'omit' });
     if (!res.ok) return null;
@@ -48,25 +57,55 @@ export async function fetchStoreSlugByHost(host: string): Promise<string | null>
   return data?.slug ?? null;
 }
 
-export async function fetchStorefrontProducts(storeSlug: string): Promise<StorefrontProduct[]> {
-  const data = await get<{ success: boolean; products: StorefrontProduct[] }>(
-    `/api/v1/storefront/${storeSlug}/products`,
-  );
+const limitQuery = (limit?: number) => (limit ? `?limit=${limit}` : '');
+const productsPath = (storeSlug: string, limit?: number) => `/api/v1/storefront/${storeSlug}/products${limitQuery(limit)}`;
+const productPath = (storeSlug: string, handle: string) => `/api/v1/storefront/${storeSlug}/products/${handle}`;
+const collectionPath = (storeSlug: string, handle: string, limit?: number) =>
+  `/api/v1/storefront/${storeSlug}/collections/${handle}${limitQuery(limit)}`;
+
+/** Newest products first; pass `limit` when only a few are shown. */
+export async function fetchStorefrontProducts(storeSlug: string, limit?: number): Promise<StorefrontProduct[]> {
+  const data = await get<{ success: boolean; products: StorefrontProduct[] }>(productsPath(storeSlug, limit));
   return data?.products ?? [];
+}
+
+export function peekStorefrontProducts(storeSlug: string, limit?: number): StorefrontProduct[] | undefined {
+  const data = peekPageData<{ products: StorefrontProduct[] }>(productsPath(storeSlug, limit));
+  return data === undefined ? undefined : (data?.products ?? []);
 }
 
 export async function fetchStorefrontCollection(
   storeSlug: string,
   handle: string,
+  limit?: number,
 ): Promise<{ collection: StorefrontCollection; products: StorefrontProduct[] } | null> {
   if (!handle) return null;
   const data = await get<{
     success: boolean;
     collection: StorefrontCollection;
     products: StorefrontProduct[];
-  }>(`/api/v1/storefront/${storeSlug}/collections/${handle}`);
+  }>(collectionPath(storeSlug, handle, limit));
   if (!data) return null;
   return { collection: data.collection, products: data.products };
+}
+
+export function peekStorefrontCollection(
+  storeSlug: string,
+  handle: string,
+  limit?: number,
+): { collection: StorefrontCollection; products: StorefrontProduct[] } | null | undefined {
+  if (!handle) return null;
+  return peekPageData<{ collection: StorefrontCollection; products: StorefrontProduct[] }>(collectionPath(storeSlug, handle, limit));
+}
+
+/** First-render state for a product grid showing a collection, or the whole store when no collection is set. */
+export function peekProductGrid(storeSlug: string, collectionHandle: string | undefined, limit: number) {
+  const max = limit || 8;
+  if (collectionHandle) {
+    const result = peekStorefrontCollection(storeSlug, collectionHandle, max);
+    return { products: (result?.products ?? []).slice(0, max), collectionName: result?.collection.name ?? null };
+  }
+  return { products: (peekStorefrontProducts(storeSlug, max) ?? []).slice(0, max), collectionName: null };
 }
 
 export async function fetchStorefrontCollections(storeSlug: string): Promise<StorefrontCollection[]> {
@@ -74,6 +113,11 @@ export async function fetchStorefrontCollections(storeSlug: string): Promise<Sto
     `/api/v1/storefront/${storeSlug}/collections`,
   );
   return data?.collections ?? [];
+}
+
+export function peekStorefrontCollections(storeSlug: string): StorefrontCollection[] | undefined {
+  const data = peekPageData<{ collections: StorefrontCollection[] }>(`/api/v1/storefront/${storeSlug}/collections`);
+  return data === undefined ? undefined : (data?.collections ?? []);
 }
 
 export interface PreviewPageResponse {
@@ -96,14 +140,23 @@ export async function fetchStorefrontThemeId(storeSlug: string): Promise<string>
   return data?.themeId ?? 'minimal';
 }
 
+export function peekStorefrontThemeId(storeSlug: string): string | undefined {
+  const data = peekPageData<{ themeId: string }>(`/api/v1/storefront/${storeSlug}/theme`);
+  return data === undefined ? undefined : (data?.themeId ?? 'minimal');
+}
+
 export async function fetchStorefrontProduct(
   storeSlug: string,
   handle: string,
 ): Promise<StorefrontProduct | null> {
-  const data = await get<{ success: boolean; product: StorefrontProduct }>(
-    `/api/v1/storefront/${storeSlug}/products/${handle}`,
-  );
+  const data = await get<{ success: boolean; product: StorefrontProduct }>(productPath(storeSlug, handle));
   return data?.product ?? null;
+}
+
+export function peekStorefrontProduct(storeSlug: string, handle: string | undefined): StorefrontProduct | null | undefined {
+  if (!handle) return null;
+  const data = peekPageData<{ product: StorefrontProduct }>(productPath(storeSlug, handle));
+  return data === undefined ? undefined : (data?.product ?? null);
 }
 
 export async function submitStorefrontForm(
@@ -155,6 +208,11 @@ export async function fetchStorefrontCheckoutSettings(storeSlug: string): Promis
   return data?.settings ?? DEFAULT_CHECKOUT_SETTINGS;
 }
 
+export function peekStorefrontCheckoutSettings(storeSlug: string): CheckoutSettings | null {
+  const data = peekPageData<{ settings: CheckoutSettings }>(`/api/v1/storefront/${storeSlug}/checkout-settings`);
+  return data === undefined ? null : (data?.settings ?? DEFAULT_CHECKOUT_SETTINGS);
+}
+
 export interface ShippingOption {
   label: string;
   cost: number;
@@ -185,6 +243,11 @@ export async function fetchStorefrontShippingSettings(storeSlug: string): Promis
   return data?.settings ?? DEFAULT_SHIPPING_SETTINGS;
 }
 
+export function peekStorefrontShippingSettings(storeSlug: string): ShippingSettings | null {
+  const data = peekPageData<{ settings: ShippingSettings }>(`/api/v1/storefront/${storeSlug}/shipping-settings`);
+  return data === undefined ? null : (data?.settings ?? DEFAULT_SHIPPING_SETTINGS);
+}
+
 export interface StorefrontPixelSettings {
   enabled: boolean;
   pixelId: string;
@@ -210,6 +273,17 @@ export async function fetchStorefrontPixelSettings(storeSlug: string): Promise<S
 // metaPixel.ts so both dedupe into one event via the shared eventId. Fired
 // without awaiting by callers; failures are swallowed by the endpoint
 // itself, never surfaced to the shopper.
+// The landing page currently on screen (set by the storefront's LandingPage).
+// Every order form lives inside some theme section that has no idea which
+// page it's on, so orders and tracking calls pick the id up from here — it's
+// what attributes a sale to its landing page and routes Conversions API
+// events to that page's own pixel.
+let currentLandingPageId: string | null = null;
+
+export function setCurrentLandingPage(id: string | null): void {
+  currentLandingPageId = id;
+}
+
 export async function sendStorefrontPixelEvent(
   storeSlug: string,
   input: {
@@ -225,18 +299,29 @@ export async function sendStorefrontPixelEvent(
     await fetch(`/api/v1/storefront/${storeSlug}/pixel-events`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...(currentLandingPageId ? { landingPageId: currentLandingPageId } : {}), ...input }),
     });
   } catch {
     /* best-effort — a dropped tracking call should never surface to the shopper */
   }
 }
 
-export interface StorefrontOrderPayload {
+export interface StorefrontOrderLine {
   productId: string;
+  variantIndex: number | null;
+  quantity: number;
+}
+
+export interface StorefrontOrderPayload {
+  /** Single-product orders (order panel / landing pages). Omit when sending `items`. */
+  productId?: string;
   variantIndex?: number | null;
   landingPageId?: string | null;
-  quantity: number;
+  quantity?: number;
+  /** Cart checkout: every line of the order. */
+  items?: StorefrontOrderLine[];
+  /** Optional delivery/order note from the shopper. */
+  note?: string;
   name: string;
   phone: string;
   address: string;
@@ -262,7 +347,7 @@ export async function submitStorefrontOrder(
     const res = await fetch(`/api/v1/storefront/${storeSlug}/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...(currentLandingPageId && !payload.landingPageId ? { landingPageId: currentLandingPageId } : {}), ...payload }),
     });
     const data = await res.json().catch(() => null);
     if (res.ok) return { ok: true, orderId: data?.orderId };
@@ -282,6 +367,8 @@ export interface StorefrontOrderConfirmation {
   product: { title: string; handle: string; image: string | null };
   variantLabel: string | null;
   quantity: number;
+  items: { productId?: string | null; title: string; image: string | null; variantLabel: string | null; quantity: number; unitPrice: number; lineTotal: number }[];
+  note: string | null;
   customer: { name: string; phone: string; address: string; email: string | null };
   shippingLabel: string;
   shippingCost: number;
@@ -300,4 +387,9 @@ export async function fetchStorefrontOrder(
   );
   if (!data) return null;
   return { order: data.order, checkout: data.checkout };
+}
+
+export function peekStorefrontOrder(storeSlug: string, orderId: string): { order: StorefrontOrderConfirmation; checkout: CheckoutSettings } | null | undefined {
+  const data = peekPageData<{ order: StorefrontOrderConfirmation; checkout: CheckoutSettings }>(`/api/v1/storefront/${storeSlug}/orders/${orderId}`);
+  return data ? { order: data.order, checkout: data.checkout } : data;
 }

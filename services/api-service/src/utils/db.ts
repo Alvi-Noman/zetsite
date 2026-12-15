@@ -1,6 +1,7 @@
 import { MongoClient } from 'mongodb';
 import { env } from '@zetsite/config/validateEnv';
 import { createUniqueHandle } from './slugify.js';
+import { createSpeedIndexes } from './storefrontSpeed.js';
 
 export const client = new MongoClient(env.MONGODB_URI);
 
@@ -56,13 +57,32 @@ export async function connectDb() {
       { storeId: 1, idempotencyKey: 1 },
       { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } },
     );
+  // Customers (see utils/customers.ts): one per store per phone/email key,
+  // plus the sorts the admin list offers.
+  await db.collection('orders').createIndex({ storeId: 1, customerKey: 1, createdAt: -1 });
+  await db.collection('customers').createIndex({ storeId: 1, key: 1 }, { unique: true });
+  await db.collection('customers').createIndex({ storeId: 1, lastOrderAt: -1 });
+  await db.collection('customers').createIndex({ storeId: 1, amountSpent: -1 });
+  await db.collection('customers').createIndex({ storeId: 1, ordersCount: -1 });
+  await db.collection('customers').createIndex({ storeId: 1, createdAt: -1 });
+  await db.collection('customers').createIndex({ storeId: 1, nameLower: 1 });
+  await db.collection('customers').createIndex({ storeId: 1, tags: 1 });
+  await db.collection('customer_sync').createIndex({ storeId: 1 }, { unique: true });
+  // Meta catalogue settings (utils/metaCatalog.ts); the public feed is looked up by token.
+  await db.collection('meta_catalog').createIndex({ storeId: 1 }, { unique: true });
+  await db.collection('meta_catalog').createIndex({ feedToken: 1 }, { unique: true });
   await db.collection('abandoned_checkouts').createIndex({ storeId: 1, key: 1 }, { unique: true });
   await db.collection('abandoned_checkouts').createIndex({ storeId: 1, updatedAt: -1 });
   // Auto-purge stale drafts that never convert or get manually dismissed —
   // 30 days is long enough for a merchant follow-up window without the
   // collection growing forever.
   await db.collection('abandoned_checkouts').createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 });
+  await createSpeedIndexes(db);
   await db.collection('store_pixels').createIndex({ storeId: 1 }, { unique: true });
+  // Single-use handoff for the browser extension's Alibaba import (see productRoutes.ts's
+  // /imports/draft endpoints) — never read twice, so 24h is just a safety net against a draft
+  // nobody ever opens rather than a real usage window.
+  await db.collection('pending_import_drafts').createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 });
 }
 
 export function getDb() {

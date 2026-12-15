@@ -6,6 +6,9 @@ import { familyFor, mergeSettingsForVariantSwap } from '@zetsite/theme-kit';
 import { Input, Textarea, Select, Button } from '@/components/ui';
 import ColorField from './fields/ColorField';
 import FieldRow from './fields/FieldRow';
+import FieldList from './fields/FieldList';
+import SectionStylePanel from './SectionStylePanel';
+import type { DeviceKind } from './Canvas';
 
 type Tab = 'content' | 'style' | 'advanced';
 
@@ -22,6 +25,8 @@ export default function SettingsPanel({
   onOpenThemeSettings,
   onRemoveSection,
   sourceProductHandle,
+  device,
+  onDeviceChange,
 }: {
   theme: Theme;
   section: PageSection;
@@ -33,6 +38,8 @@ export default function SettingsPanel({
   onOpenThemeSettings: () => void;
   onRemoveSection: () => void;
   sourceProductHandle: string | null;
+  device: DeviceKind;
+  onDeviceChange: (device: DeviceKind) => void;
 }) {
   const [tab, setTab] = useState<Tab>('content');
   // null = no explicit choice yet (auto-expand only if the active design
@@ -181,14 +188,7 @@ export default function SettingsPanel({
                     : 'This section has no configurable content.'}
               </p>
             ) : (
-              contentFields.map((field) => (
-                <FieldRow
-                  key={field.key}
-                  field={field}
-                  value={section.settings[field.key] ?? field.default ?? ''}
-                  onChange={(v) => setField(field.key, v)}
-                />
-              ))
+              <FieldList fields={contentFields} values={section.settings} onChange={setField} />
             )}
 
             {contentBlockGroups.map(({ block, fields, label }, i) => (
@@ -209,18 +209,10 @@ export default function SettingsPanel({
 
         {tab === 'style' && (
           <>
-            {styleFields.length === 0 && styleBlockGroups.length === 0 ? (
-              <p className="text-sm text-ink-tertiary">No style settings for this section or its blocks.</p>
-            ) : (
-              styleFields.map((field) => (
-                <FieldRow
-                  key={field.key}
-                  field={field}
-                  value={section.settings[field.key] ?? field.default ?? ''}
-                  onChange={(v) => setField(field.key, v)}
-                />
-              ))
-            )}
+            {styleFields.length > 0 && !styleFields[0].group ? (
+              <p className="text-xs font-medium uppercase tracking-wide text-ink-tertiary">Design</p>
+            ) : null}
+            <FieldList fields={styleFields} values={section.settings} onChange={setField} />
 
             {styleBlockGroups.map(({ block, fields, label }, i) => (
               <div key={block.id} className={styleFields.length > 0 || i > 0 ? 'space-y-4 border-t border-border pt-4' : 'space-y-4'}>
@@ -235,6 +227,8 @@ export default function SettingsPanel({
                 ))}
               </div>
             ))}
+
+            <SectionStylePanel section={section} device={device} onDeviceChange={onDeviceChange} onSectionChange={onSectionChange} />
           </>
         )}
 
@@ -325,14 +319,7 @@ export default function SettingsPanel({
 
             {advancedFields.length > 0 && (
               <div className="space-y-4 border-t border-border pt-4">
-                {advancedFields.map((field) => (
-                  <FieldRow
-                    key={field.key}
-                    field={field}
-                    value={section.settings[field.key] ?? field.default ?? ''}
-                    onChange={(v) => setField(field.key, v)}
-                  />
-                ))}
+                <FieldList fields={advancedFields} values={section.settings} onChange={setField} />
               </div>
             )}
 

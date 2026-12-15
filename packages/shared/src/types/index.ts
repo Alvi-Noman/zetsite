@@ -1,4 +1,4 @@
-export type ThemeId = 'minimal' | 'bold' | 'advertorial' | 'funnel' | 'editorial' | 'ad-funnel' | 'conversion-pro' | 'product-launch' | 'lookbook';
+export type ThemeId = 'minimal' | 'bold' | 'advertorial' | 'funnel' | 'editorial' | 'ad-funnel' | 'conversion-pro' | 'product-launch' | 'lookbook' | 'classic' | 'gym';
 
 /**
  * Landing pages pick their own theme independently of the storefront's
@@ -29,6 +29,85 @@ export interface PageBlock {
   id: string;
   type: string;
   settings: Record<string, unknown>;
+  /** Elementor-style per-block overrides (typography, spacing, colours, button shape). */
+  style?: BlockStyle;
+}
+
+/** A value that can differ per preview device; tablet falls back to desktop, mobile to tablet. */
+export interface DeviceValues<T> {
+  desktop?: T;
+  tablet?: T;
+  mobile?: T;
+}
+
+export type SectionContentWidth = 'default' | 'narrow' | 'page' | 'wide' | 'full' | 'custom';
+
+/**
+ * Elementor-style, theme-independent style overrides for one section
+ * instance. Applied by theme-kit's sectionStyleCss() as CSS scoped to the
+ * section, so every section of every theme gets the same controls without
+ * each component having to implement them. Unset keys leave the theme's own
+ * design untouched.
+ */
+export interface SectionStyle {
+  /** 'boxed' constrains the whole section (background included) to the content width. */
+  layout?: 'full-bleed' | 'boxed';
+  contentWidth?: SectionContentWidth;
+  /** px, used when contentWidth is 'custom'. */
+  customWidth?: number;
+  paddingTop?: DeviceValues<number>;
+  paddingBottom?: DeviceValues<number>;
+  paddingX?: DeviceValues<number>;
+  marginTop?: DeviceValues<number>;
+  marginBottom?: DeviceValues<number>;
+  minHeight?: DeviceValues<number>;
+  /** Card/grid controls — apply to the section's top-level grid(s) of cards. */
+  columns?: DeviceValues<number>;
+  cardGap?: DeviceValues<number>;
+  /** px; caps each card's width (cards centre when narrower than their column). */
+  cardMaxWidth?: number;
+  cardRadius?: number;
+  backgroundColor?: string;
+  backgroundImage?: string;
+  /** 0–1 dark overlay drawn over backgroundImage. */
+  backgroundOverlay?: number;
+  textColor?: string;
+  borderRadius?: number;
+  shadow?: 'none' | 'sm' | 'md' | 'lg';
+  /** Phones only: how the section's cards are arranged ('auto' = best default for the section type). */
+  mobileLayout?: 'auto' | 'stack' | 'grid' | 'carousel';
+  /** Phones, carousel layout: how many cards fit on screen (fractions peek the next card). */
+  mobileCardsVisible?: number;
+  /** Phones only: text alignment override. */
+  mobileTextAlign?: 'left' | 'center' | 'right';
+  /** Phones only: reverse the stacking order (e.g. text above image). */
+  mobileReverse?: boolean;
+}
+
+/**
+ * Elementor-style overrides for one block (heading, text, button, image…),
+ * applied by theme-kit's blockStyleCss() to the block's root element.
+ */
+export interface BlockStyle {
+  align?: 'left' | 'center' | 'right';
+  textColor?: string;
+  fontFamily?: string;
+  fontSize?: DeviceValues<number>;
+  fontWeight?: number;
+  lineHeight?: number;
+  /** em */
+  letterSpacing?: number;
+  textTransform?: 'none' | 'uppercase' | 'capitalize' | 'lowercase';
+  marginTop?: DeviceValues<number>;
+  marginBottom?: DeviceValues<number>;
+  maxWidth?: number;
+  backgroundColor?: string;
+  borderColor?: string;
+  borderWidth?: number;
+  borderRadius?: number;
+  paddingX?: number;
+  paddingY?: number;
+  fullWidth?: boolean;
 }
 
 export interface PageSection {
@@ -53,6 +132,8 @@ export interface PageSection {
   dividerColor?: string;
   /** Raw CSS scoped to this section instance only. */
   customCss?: string;
+  /** Elementor-style per-section style overrides (spacing, width, grid, background). */
+  style?: SectionStyle;
 }
 
 export interface PageRevision {
@@ -84,6 +165,29 @@ export interface ThemeGlobalSettings {
   fonts: {
     heading: string;
     body: string;
+    /** Buttons; falls back to body */
+    button?: string;
+    /** Header navigation links; falls back to body */
+    nav?: string;
+  };
+  typography?: {
+    headingWeight?: number;
+    headingCase?: 'none' | 'uppercase' | 'capitalize';
+    /** em */
+    headingTracking?: number;
+  };
+  buttons?: {
+    /** px; 999 = pill */
+    radius?: number;
+    case?: 'none' | 'uppercase';
+    weight?: number;
+    /** em */
+    tracking?: number;
+    shadow?: 'none' | 'soft' | 'hard';
+  };
+  media?: {
+    /** px corner radius applied to product/collection imagery */
+    radius?: number;
   };
 }
 
@@ -99,7 +203,14 @@ export interface PublishedPageResponse {
 export interface StoreSummary {
   id: string;
   name: string;
+  /** Current platform subdomain (requests for an old one still resolve). */
   slug: string;
+  /** Always-on platform address, e.g. acme.zetsite.com. */
+  defaultDomain?: string;
+  /** Connected custom domain chosen as primary, if any. */
+  primaryDomain?: string | null;
+  /** Where visitors should end up: primaryDomain, else defaultDomain. */
+  primaryHost?: string;
 }
 
 export interface GlobalSection {

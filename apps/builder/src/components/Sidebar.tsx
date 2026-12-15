@@ -1,158 +1,134 @@
 import { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
-import {
-  Home,
-  ShoppingBag,
-  Tag,
-  Users,
-  Store,
-  Megaphone,
-  BarChart3,
-  Grid3x3,
-  Building2,
-  Share2,
-  Settings,
-  ChevronDown,
-} from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, Menu } from 'lucide-react';
 import clsx from 'clsx';
+import Logo from '@/components/Logo';
+import { NAV_GROUPS, activeChild, isInSection, type NavItem } from '@/lib/nav';
+import { prefetchPage, useDashboard } from '@/lib/queries';
 
-interface NavItem {
-  label: string;
-  to: string;
-  icon: typeof Home;
-  badge?: string;
-  children?: { label: string; to: string }[];
-}
-
-const NAV_ITEMS: NavItem[] = [
-  { label: 'Home', to: '/home', icon: Home },
-  {
-    label: 'Orders',
-    to: '/orders',
-    icon: ShoppingBag,
-    children: [
-      { label: 'All orders', to: '/orders' },
-      { label: 'Abandoned checkouts', to: '/orders/abandoned' },
-    ],
-  },
-  {
-    label: 'Products',
-    to: '/products',
-    icon: Tag,
-    children: [{ label: 'Collections', to: '/products/collections' }],
-  },
-  { label: 'Customers', to: '/customers', icon: Users },
-  {
-    label: 'Storefront',
-    to: '/storefront',
-    icon: Store,
-    children: [
-      { label: 'Themes', to: '/storefront' },
-      { label: 'Landing Pages', to: '/storefront/landing-pages' },
-    ],
-  },
-  {
-    label: 'Marketing',
-    to: '/marketing',
-    icon: Megaphone,
-    children: [{ label: 'Discounts', to: '/discounts' }],
-  },
-  { label: 'Analytics', to: '/analytics', icon: BarChart3 },
-  { label: 'Apps', to: '/apps', icon: Grid3x3 },
-  { label: 'B2B', to: '/b2b', icon: Building2 },
-  { label: 'Channels', to: '/channels', icon: Share2 },
-  {
-    label: 'Settings',
-    to: '/settings',
-    icon: Settings,
-    children: [
-      { label: 'Checkout', to: '/settings/checkout' },
-      { label: 'Shipping and delivery', to: '/settings/shipping' },
-      { label: 'Facebook Pixel', to: '/settings/facebook-pixel' },
-      { label: 'Domains', to: '/settings/domains' },
-      { label: 'Connected apps', to: '/settings/connected-apps' },
-    ],
-  },
-];
-
-function baseLinkClasses(active: boolean) {
-  return clsx(
-    'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-    active ? 'bg-surface-selected text-ink' : 'text-ink-secondary hover:bg-surface-hover hover:text-ink',
+function NewOrders({ className }: { className?: string }) {
+  const count = useDashboard().data?.newOrders ?? 0;
+  if (!count) return null;
+  return (
+    <span
+      className={clsx('rounded-full bg-accent px-1.5 text-center text-xs font-semibold text-accent-ink', className)}
+      aria-label={`${count} new orders`}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
   );
 }
 
-export default function Sidebar() {
-  const location = useLocation();
-  const [expanded, setExpanded] = useState<Record<string, boolean>>(() => ({
-    Products: location.pathname.startsWith('/products'),
-  }));
+function SidebarSection({ item }: { item: NavItem }) {
+  const { pathname } = useLocation();
+  const client = useQueryClient();
+  const [expanded, setExpanded] = useState<boolean | null>(null);
+  const active = isInSection(pathname, item);
+  const open = !!item.children && (expanded ?? active);
+  const child = activeChild(pathname, item);
+  const Icon = item.icon;
 
   return (
-    <nav className="flex h-full w-60 shrink-0 flex-col gap-0.5 border-r border-border bg-surface-secondary p-3">
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const isChildActive = item.children?.some((child) =>
-          location.pathname.startsWith(child.to),
-        );
-        const isParentActive =
-          !isChildActive &&
-          (location.pathname === item.to || location.pathname.startsWith(`${item.to}/`));
-        const isOpen = expanded[item.label] ?? (isChildActive || location.pathname.startsWith(item.to));
+    <div>
+      <div
+        className={clsx(
+          'relative flex min-h-[40px] items-center rounded-md text-sm font-medium',
+          active ? 'bg-surface-secondary text-ink' : 'text-ink-secondary hover:bg-surface hover:text-ink',
+        )}
+      >
+        <Link
+          to={item.to}
+          title={item.label}
+          aria-label={item.label}
+          aria-current={active ? 'page' : undefined}
+          onPointerEnter={() => prefetchPage(client, item.to)}
+          className="flex min-h-[40px] flex-1 items-center justify-center gap-3 rounded-md px-2.5 lg:justify-start"
+        >
+          <Icon size={18} strokeWidth={1.9} className={clsx('shrink-0', active && 'text-link')} />
+          <span className="hidden flex-1 lg:block">{item.label}</span>
+          {item.to === '/orders' ? <NewOrders className="absolute -right-0.5 -top-0.5 lg:static" /> : null}
+        </Link>
+        {item.children ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={open ? `Collapse ${item.label}` : `Expand ${item.label}`}
+            onClick={() => setExpanded(!open)}
+            className="mr-1.5 hidden rounded p-1 text-ink-tertiary hover:bg-surface-selected hover:text-ink lg:block"
+          >
+            <ChevronDown size={15} className={clsx(open && 'rotate-180')} />
+          </button>
+        ) : null}
+      </div>
+      {open ? (
+        <div className="my-0.5 ml-[19px] hidden flex-col gap-0.5 border-l border-border pl-3 lg:flex">
+          {item.children!.map((c) => (
+            <Link
+              key={c.to}
+              to={c.to}
+              aria-current={child === c.to ? 'page' : undefined}
+              className={clsx(
+                'rounded-md px-2.5 py-1.5 text-sm',
+                child === c.to ? 'font-medium text-link' : 'text-ink-secondary hover:bg-surface hover:text-ink',
+              )}
+            >
+              {c.label}
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
-        if (!item.children) {
-          return (
-            <NavLink key={item.to} to={item.to} className={() => baseLinkClasses(isParentActive)}>
-              <Icon size={17} strokeWidth={2} />
-              <span>{item.label}</span>
-            </NavLink>
-          );
-        }
-
-        return (
-          <div key={item.to}>
-            <div className={baseLinkClasses(isParentActive || !!isChildActive)}>
-              <NavLink to={item.to} className="flex flex-1 items-center gap-3">
-                <Icon size={17} strokeWidth={2} />
-                <span>{item.label}</span>
-              </NavLink>
-              <button
-                type="button"
-                aria-label={isOpen ? `Collapse ${item.label}` : `Expand ${item.label}`}
-                onClick={() => setExpanded((prev) => ({ ...prev, [item.label]: !isOpen }))}
-                className="rounded p-0.5 text-ink-tertiary hover:bg-surface-hover hover:text-ink"
-              >
-                <ChevronDown
-                  size={15}
-                  className={clsx('transition-transform', isOpen && 'rotate-180')}
-                />
-              </button>
-            </div>
-
-            {isOpen && (
-              <div className="ml-8 mt-0.5 flex flex-col gap-0.5 border-l border-border pl-3">
-                {item.children.map((child) => (
-                  <NavLink
-                    key={child.to}
-                    to={child.to}
-                    end
-                    className={({ isActive }) =>
-                      clsx(
-                        'rounded-md px-2 py-1.5 text-sm transition-colors',
-                        isActive
-                          ? 'bg-surface-selected font-medium text-ink'
-                          : 'text-ink-secondary hover:bg-surface-hover hover:text-ink',
-                      )
-                    }
-                  >
-                    {child.label}
-                  </NavLink>
-                ))}
-              </div>
-            )}
+/** Full width on desktop, icons only on tablets, replaced by MobileNav on phones. */
+export default function Sidebar({ storeName }: { storeName: string }) {
+  return (
+    <aside className="hidden h-full w-[68px] shrink-0 flex-col overflow-y-auto border-r border-border px-2.5 pb-3 md:flex lg:w-[232px] lg:px-3">
+      <Link to="/home" aria-label="zetsite home" className="flex h-16 shrink-0 items-center justify-center lg:justify-start lg:px-2">
+        <Logo wordClassName="hidden lg:block" />
+      </Link>
+      <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5">
+        {NAV_GROUPS.map((group, i) => (
+          <div key={group.label} className={clsx('flex flex-col gap-0.5', i > 0 && 'mt-2 lg:mt-0')}>
+            <p className={clsx('hidden px-2.5 pb-1 text-xs text-ink-tertiary lg:block', i > 0 ? 'pt-4' : 'pt-1')}>{group.label}</p>
+            {group.items.map((item) => (
+              <SidebarSection key={item.to} item={item} />
+            ))}
           </div>
+        ))}
+      </nav>
+      <div className="mt-3 hidden border-t border-border px-2 pt-3 lg:block">
+        <p className="truncate text-sm font-medium text-ink">{storeName}</p>
+      </div>
+    </aside>
+  );
+}
+
+export function MobileNav({ onMore }: { onMore: () => void }) {
+  const { pathname } = useLocation();
+  const tab = 'relative flex min-h-[46px] flex-1 items-center justify-center rounded-md';
+  return (
+    <nav aria-label="Main" className="flex shrink-0 gap-1 border-t border-border bg-canvas p-2 md:hidden">
+      {NAV_GROUPS[0].items.map((item) => {
+        const active = isInSection(pathname, item);
+        return (
+          <Link
+            key={item.to}
+            to={item.to}
+            aria-label={item.label}
+            aria-current={active ? 'page' : undefined}
+            className={clsx(tab, active ? 'bg-surface-secondary text-link' : 'text-ink-secondary')}
+          >
+            <item.icon size={20} strokeWidth={1.9} />
+            {item.to === '/orders' ? <NewOrders className="absolute right-2 top-0.5" /> : null}
+          </Link>
         );
       })}
+      <button type="button" aria-label="All pages and search" onClick={onMore} className={clsx(tab, 'text-ink-secondary')}>
+        <Menu size={20} strokeWidth={1.9} />
+      </button>
     </nav>
   );
 }

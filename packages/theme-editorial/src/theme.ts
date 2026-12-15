@@ -1,5 +1,5 @@
 import type { Theme } from '@zetsite/theme-kit';
-import { createSectionRegistry } from '@zetsite/theme-kit';
+import { createSectionRegistry, Marquee, marqueeSchema } from '@zetsite/theme-kit';
 import { Header, headerSchema } from './sections/Header.js';
 import { Hero, heroSchema } from './sections/Hero.js';
 import { FeaturedCollection, featuredCollectionSchema } from './sections/FeaturedCollection.js';
@@ -59,6 +59,7 @@ export const editorialTheme: Theme = {
   id: 'editorial',
   name: 'Editorial',
   sections: createSectionRegistry([
+    { schema: marqueeSchema, Component: Marquee },
     { schema: headerSchema, Component: Header },
     { schema: heroSchema, Component: Hero },
     { schema: heroSlideshowSchema, Component: HeroSlideshow },
@@ -120,8 +121,12 @@ export const editorialTheme: Theme = {
     { key: 'colors.accent', type: 'color', label: 'Accent', default: '#065F46' },
   ],
   defaultGlobalSettings: {
+    // Magazine: high-contrast serif display over a geometric sans, tracked caps buttons.
     colors: { primary: '#1C1917', background: '#FBFAF8', text: '#1C1917', accent: '#065F46' },
-    fonts: { heading: 'Inter', body: 'Inter' },
+    fonts: { heading: 'Cormorant Garamond', body: 'Jost', button: 'Jost', nav: 'Jost' },
+    typography: { headingWeight: 600, headingTracking: -0.01 },
+    buttons: { radius: 0, case: 'uppercase', weight: 500, tracking: 0.16, shadow: 'none' },
+    media: { radius: 0 },
   },
   templates: {
     Product: ProductTemplate,

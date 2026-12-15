@@ -49,4 +49,18 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+// Production safety: the placeholder secret from .env.example / docker-compose
+// is public, and anyone who knows it can forge a login for any store.
+const PLACEHOLDER_SECRETS = new Set(['super-secret-key-change-me', 'change-me', 'secret']);
+if (parsed.success && parsed.data.NODE_ENV === 'production') {
+  const problems: string[] = [];
+  if (PLACEHOLDER_SECRETS.has(parsed.data.JWT_SECRET) || parsed.data.JWT_SECRET.length < 32) {
+    problems.push('JWT_SECRET must be a random value of at least 32 characters (e.g. `openssl rand -hex 32`)');
+  }
+  if (problems.length) {
+    console.error('❌ Refusing to start in production:\n - ' + problems.join('\n - '));
+    process.exit(1);
+  }
+}
+
 export const env = parsed.data;

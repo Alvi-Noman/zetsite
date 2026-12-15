@@ -35,10 +35,10 @@ function Logos({ logos, imgClass, gap }: { logos: LogoData[]; imgClass: string; 
       {logos.map((logo, i) =>
         logo.linkUrl ? (
           <a key={i} href={logo.linkUrl}>
-            <ResponsiveImage src={logo.imageUrl} alt="" className={imgClass} />
+            <ResponsiveImage sizes="160px" src={logo.imageUrl} alt="" className={imgClass} />
           </a>
         ) : (
-          <ResponsiveImage key={i} src={logo.imageUrl} alt="" className={imgClass} />
+          <ResponsiveImage sizes="160px" key={i} src={logo.imageUrl} alt="" className={imgClass} />
         ),
       )}
     </div>
@@ -79,10 +79,10 @@ export function LogoBar({ settings, blocks, renderBlocks }: SectionComponentProp
           {logos.map((logo, i) =>
             logo.linkUrl ? (
               <a key={i} href={logo.linkUrl}>
-                <ResponsiveImage src={logo.imageUrl} alt="" className={imgClass} />
+                <ResponsiveImage sizes="160px" src={logo.imageUrl} alt="" className={imgClass} />
               </a>
             ) : (
-              <ResponsiveImage key={i} src={logo.imageUrl} alt="" className={imgClass} />
+              <ResponsiveImage sizes="160px" key={i} src={logo.imageUrl} alt="" className={imgClass} />
             ),
           )}
         </div>

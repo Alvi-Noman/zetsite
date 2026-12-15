@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Plus, Trash2, RefreshCw, ExternalLink, Copy, Check, ChevronDown, CircleCheck } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, RefreshCw, ExternalLink, Copy, Check, ChevronDown, CircleCheck, Globe, MoreHorizontal } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Button, Input, Card, Badge } from '@/components/ui';
+import { Button, Input, Card, Badge, IconButton, PageLoading } from '@/components/ui';
+import Modal from '@/components/Modal';
+import SubdomainField, { platformRootDomain, type SubdomainStatus } from '@/components/SubdomainField';
+import { useAuth } from '@/context/AuthContext';
 
 interface DnsRecordDiff {
   type: 'A' | 'CNAME';
@@ -153,129 +156,343 @@ function ConnectedCelebration({ domain, onDone }: { domain: string; onDone: () =
   );
 }
 
-export default function DomainsPage() {
-  const [domains, setDomains] = useState<DomainRow[] | null>(null);
-  const [newDomain, setNewDomain] = useState('');
+type SslStatus = 'active' | 'pending' | null;
+
+interface DomainsResponse {
+  defaultDomain: string;
+  subdomain: string;
+  rootDomain: string;
+  primaryDomain: string | null;
+  primaryHost: string;
+  domains: (DomainRow & { primary: boolean; ssl: SslStatus })[];
+}
+
+function statusBadge(d: { status: DomainRow['status']; ssl: SslStatus }) {
+  if (d.status === 'pending') return <Badge tone="warning">Needs setup</Badge>;
+  if (d.ssl !== 'active') return <Badge tone="warning">SSL pending</Badge>;
+  return <Badge tone="success">Connected</Badge>;
+}
+
+function ConnectModal({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string) => void }) {
+  const [value, setValue] = useState('');
+  const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
-  const [addError, setAddError] = useState('');
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [justConnected, setJustConnected] = useState<string | null>(null);
 
-  function load() {
-    api.get('/auth/domains').then((res) => setDomains(res.data.domains));
-  }
-
-  useEffect(load, []);
-
-  async function addDomain(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!newDomain.trim()) return;
+    if (!value.trim()) return;
     setAdding(true);
-    setAddError('');
+    setError('');
     try {
-      const res = await api.post('/auth/domains', { domain: newDomain.trim() });
-      setNewDomain('');
-      setExpanded(res.data.domain.id);
-      load();
+      const res = await api.post('/auth/domains', { domain: value.trim() });
+      onAdded(res.data.domain.id);
     } catch (err: any) {
-      setAddError(err?.response?.data?.message ?? 'Could not add domain');
-    } finally {
+      setError(err?.response?.data?.message ?? 'Could not add domain');
       setAdding(false);
     }
   }
 
-  async function remove(id: string) {
-    setDomains((prev) => (prev ? prev.filter((d) => d.id !== id) : prev));
-    await api.delete(`/auth/domains/${id}`);
+  return (
+    <Modal title="Connect existing domain" description="Use a domain you already own from any registrar (GoDaddy, Namecheap, Cloudflare…)." onClose={onClose} size="md">
+      <form onSubmit={submit}>
+        <label htmlFor="connect-domain" className="mb-1 block text-sm font-medium text-ink-secondary">
+          Domain
+        </label>
+        <Input id="connect-domain" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="yourbrand.com or shop.yourbrand.com" />
+        {error ? <p className="mt-1.5 text-xs font-medium text-danger">{error}</p> : null}
+        <div className="mt-4 space-y-1.5 rounded-md bg-surface-secondary p-3 text-xs text-ink-secondary">
+          <p>
+            <span className="font-medium text-ink">Root domain</span> (yourbrand.com): you’ll add an <span className="font-mono">A</span> record and a{' '}
+            <span className="font-mono">www</span> CNAME. Both addresses will work.
+          </p>
+          <p>
+            <span className="font-medium text-ink">Subdomain</span> (shop.yourbrand.com): you’ll add one <span className="font-mono">CNAME</span> record.
+          </p>
+          <p>We show the exact records next, checked live against your current DNS.</p>
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={adding || !value.trim()}>
+            {adding ? 'Adding…' : 'Next'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function ChangeSubdomainModal({ current, onClose, onChanged }: { current: string; onClose: () => void; onChanged: () => void }) {
+  const [value, setValue] = useState(current);
+  const [status, setStatus] = useState<SubdomainStatus>('idle');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const next = value.replace(/-+$/, '');
+
+  async function save() {
+    setSaving(true);
+    setError('');
+    try {
+      await api.put('/auth/store/subdomain', { subdomain: next });
+      onChanged();
+    } catch (err: any) {
+      setError(err?.response?.data?.message ?? 'Could not change the address');
+      setSaving(false);
+    }
   }
 
   return (
+    <Modal title="Change store address" description="Your free address on ZetSite. Customers can always reach your store here." onClose={onClose} size="md">
+      <SubdomainField value={value} onChange={setValue} onStatus={setStatus} current={current} />
+      <p className="mt-3 text-xs text-ink-tertiary">
+        The old address <span className="font-mono">{current}.{platformRootDomain()}</span> keeps working and redirects to the new one.
+      </p>
+      {error ? <p className="mt-2 text-xs font-medium text-danger">{error}</p> : null}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="primary" disabled={saving || next === current || status !== 'available'} onClick={save}>
+          {saving ? 'Saving…' : 'Change address'}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+function RowMenu({ items }: { items: { label: string; onClick: () => void; danger?: boolean; href?: string }[] }) {
+  const [open, setOpen] = useState(false);
+  if (items.length === 0) return null;
+  return (
+    <div className="relative">
+      <IconButton aria-label="Domain actions" onClick={() => setOpen((v) => !v)}>
+        <MoreHorizontal size={16} />
+      </IconButton>
+      {open ? (
+        <>
+          <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-10 cursor-default" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 top-full z-20 mt-1 w-48 rounded-md border border-border bg-surface py-1 shadow-lg">
+            {items.map((it) =>
+              it.href ? (
+                <a key={it.label} href={it.href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3 py-1.5 text-sm text-ink-secondary hover:bg-surface-hover hover:text-ink">
+                  {it.label}
+                  <ExternalLink size={12} />
+                </a>
+              ) : (
+                <button
+                  key={it.label}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    it.onClick();
+                  }}
+                  className={`block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-hover ${it.danger ? 'text-danger' : 'text-ink-secondary hover:text-ink'}`}
+                >
+                  {it.label}
+                </button>
+              ),
+            )}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+export default function DomainsPage() {
+  const { refresh } = useAuth();
+  const [data, setData] = useState<DomainsResponse | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [justConnected, setJustConnected] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [changingSubdomain, setChangingSubdomain] = useState(false);
+  const [notice, setNotice] = useState('');
+  const pollRef = useRef(0);
+
+  const load = useCallback(async () => {
+    const res = await api.get('/auth/domains');
+    setData(res.data);
+    return res.data as DomainsResponse;
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Like Shopify, keep checking in the background: pending DNS is re-verified
+  // and SSL status refreshed every 30s while this page is open.
+  useEffect(() => {
+    const busy = data?.domains.some((d) => d.status === 'pending' || d.ssl !== 'active');
+    if (!busy) return;
+    const tick = window.setInterval(async () => {
+      pollRef.current += 1;
+      const pending = data!.domains.filter((d) => d.status === 'pending');
+      for (const d of pending) {
+        try {
+          const res = await api.post(`/auth/domains/${d.id}/verify`);
+          if (res.data.verified) setJustConnected(d.id);
+        } catch {
+          // ignore — the next tick retries
+        }
+      }
+      const fresh = await load();
+      if (fresh.primaryHost !== data!.primaryHost) void refresh();
+    }, 30000);
+    return () => window.clearInterval(tick);
+  }, [data, load, refresh]);
+
+  async function makePrimary(id: string) {
+    setNotice('');
+    try {
+      await api.put(`/auth/domains/${id}/primary`);
+      await load();
+      await refresh();
+    } catch (err: any) {
+      setNotice(err?.response?.data?.message ?? 'Could not change the primary domain');
+    }
+  }
+
+  async function remove(d: { id: string; domain: string; primary: boolean }) {
+    const warn = d.primary ? ' It is your primary domain — visitors will be sent to your default address instead.' : '';
+    if (!window.confirm(`Remove ${d.domain}?${warn}`)) return;
+    await api.delete(`/auth/domains/${d.id}`);
+    await load();
+    if (d.primary) await refresh();
+  }
+
+  if (!data) return <PageLoading />;
+
+  const usingDefault = !data.primaryDomain;
+
+  return (
     <div className="max-w-3xl">
-      <div className="mb-6">
-        <h2 className="text-2xl font-semibold text-ink">Domains</h2>
-        <p className="mt-1 text-sm text-ink-secondary">
-          Connect your own domain (e.g. shop.yourbrand.com) so customers see it instead of your zetsite.com address.
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight text-ink">Domains</h2>
+          <p className="mt-1 text-sm text-ink-secondary">Your store’s web addresses. Every address works; visitors are redirected to your primary one.</p>
+        </div>
+        <Button variant="primary" onClick={() => setConnecting(true)} className="shrink-0 whitespace-nowrap">
+          <Plus size={15} />
+          Connect existing domain
+        </Button>
       </div>
 
       <Card className="mb-6 p-5">
-        <h3 className="mb-3 text-sm font-semibold text-ink">Connect a domain</h3>
-        <form onSubmit={addDomain} className="flex items-start gap-2">
-          <div className="flex-1">
-            <Input value={newDomain} onChange={(e) => setNewDomain(e.target.value)} placeholder="shop.yourbrand.com" />
-            {addError ? <p className="mt-1.5 text-xs font-medium text-danger">{addError}</p> : null}
+        <p className="text-xs font-medium uppercase tracking-wide text-ink-tertiary">Primary domain</p>
+        <div className="mt-1.5 flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Globe size={16} className="shrink-0 text-ink-tertiary" />
+            <a href={`https://${data.primaryHost}`} target="_blank" rel="noreferrer" className="truncate text-base font-semibold text-ink hover:text-link">
+              {data.primaryHost}
+            </a>
           </div>
-          <Button type="submit" variant="primary" disabled={adding}>
-            <Plus size={15} />
-            {adding ? 'Adding…' : 'Add domain'}
+          <Button variant="secondary" size="sm" onClick={() => window.open(`https://${data.primaryHost}`, '_blank')}>
+            Visit
           </Button>
-        </form>
+        </div>
+        <p className="mt-2 text-xs text-ink-tertiary">
+          {usingDefault ? 'Connect your own domain to use it as your primary address.' : 'Customers see this address. All your other addresses redirect here.'}
+        </p>
       </Card>
 
-      {domains === null && <p className="text-sm text-ink-secondary">Loading…</p>}
+      {notice ? <p className="mb-4 rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning">{notice}</p> : null}
 
-      {domains?.length === 0 && (
-        <div className="flex min-h-[160px] flex-col items-center justify-center rounded-md border border-dashed border-border bg-surface text-center">
-          <p className="text-sm font-medium text-ink">No domains connected yet</p>
-          <p className="mt-1 max-w-sm text-sm text-ink-secondary">
-            Your store is reachable at its zetsite.com address until you connect one.
-          </p>
+      <Card className="overflow-hidden p-0">
+        <div className="grid grid-cols-[1fr_auto_auto] items-center gap-4 border-b border-border bg-surface-secondary px-5 py-2.5 text-xs font-medium text-ink-tertiary">
+          <span>Domain</span>
+          <span>Status</span>
+          <span className="w-8" />
         </div>
-      )}
 
-      <div className="space-y-3">
-        {domains?.map((d) => {
-          const isOpen = expanded === d.id;
-          const showCelebration = justConnected === d.id;
+        {/* Platform-provided default address — like <store>.myshopify.com, always on. */}
+        <div className="grid grid-cols-[1fr_auto_auto] items-center gap-4 border-b border-border px-5 py-3.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="truncate text-sm font-medium text-ink">{data.defaultDomain}</span>
+              {usingDefault ? <Badge tone="accent">Primary</Badge> : null}
+            </div>
+            <p className="mt-0.5 text-xs text-ink-tertiary">Default address · provided by ZetSite, free forever</p>
+          </div>
+          <Badge tone="success">Connected</Badge>
+          <RowMenu
+            items={[
+              { label: 'Visit', href: `https://${data.defaultDomain}`, onClick: () => undefined },
+              ...(!usingDefault ? [{ label: 'Set as primary', onClick: () => makePrimary('default') }] : []),
+              { label: 'Change address', onClick: () => setChangingSubdomain(true) },
+            ]}
+          />
+        </div>
+
+        {data.domains.map((d) => {
+          const isOpen = expanded === d.id || (d.status === 'pending' && expanded === null && data.domains.filter((x) => x.status === 'pending').length === 1);
           return (
-            <Card key={d.id} className="p-5">
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setExpanded(isOpen ? null : d.id)}
-                  className="flex flex-1 items-center gap-2 text-left"
-                >
-                  <p className="font-medium text-ink">{d.domain}</p>
-                  <Badge tone={d.status === 'verified' ? 'success' : 'warning'}>
-                    {d.status === 'verified' ? 'Live' : 'Needs setup'}
-                  </Badge>
-                  {d.status === 'pending' && (
-                    <ChevronDown size={14} className={`text-ink-tertiary transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                  )}
+            <div key={d.id} className="border-b border-border last:border-0">
+              <div className="grid grid-cols-[1fr_auto_auto] items-center gap-4 px-5 py-3.5">
+                <button type="button" onClick={() => setExpanded(isOpen ? '' : d.id)} className="flex min-w-0 items-center gap-2 text-left" disabled={d.status !== 'pending'}>
+                  <span className="truncate text-sm font-medium text-ink">{d.domain}</span>
+                  {d.primary ? <Badge tone="accent">Primary</Badge> : null}
+                  {d.status === 'pending' ? <ChevronDown size={14} className={`text-ink-tertiary transition-transform duration-[120ms] ${isOpen ? 'rotate-180' : ''}`} /> : null}
                 </button>
-                <div className="flex items-center gap-2">
-                  {d.status === 'verified' ? (
-                    <a
-                      href={`https://${d.domain}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-md p-1.5 text-ink-tertiary hover:bg-surface-hover hover:text-ink"
-                      aria-label="Visit"
-                    >
-                      <ExternalLink size={14} />
-                    </a>
-                  ) : null}
-                  <Button variant="danger" size="sm" onClick={() => remove(d.id)} aria-label="Remove domain">
-                    <Trash2 size={13} />
-                  </Button>
-                </div>
-              </div>
-
-              {showCelebration ? (
-                <ConnectedCelebration domain={d.domain} onDone={() => setJustConnected(null)} />
-              ) : d.status === 'pending' && isOpen ? (
-                <DomainSetupPanel
-                  domain={d}
-                  onConnected={() => {
-                    setJustConnected(d.id);
-                    load();
-                  }}
+                {statusBadge(d)}
+                <RowMenu
+                  items={[
+                    ...(d.status === 'verified' ? [{ label: 'Visit', href: `https://${d.domain}`, onClick: () => undefined }] : []),
+                    ...(d.status === 'verified' && !d.primary && d.ssl === 'active' ? [{ label: 'Set as primary', onClick: () => makePrimary(d.id) }] : []),
+                    ...(d.status === 'pending' ? [{ label: 'Show setup', onClick: () => setExpanded(d.id) }] : []),
+                    { label: 'Remove domain', danger: true, onClick: () => remove(d) },
+                  ]}
                 />
+              </div>
+              {d.status === 'verified' && d.ssl !== 'active' && justConnected !== d.id ? (
+                <p className="-mt-1 px-5 pb-3.5 text-xs text-ink-tertiary">Issuing a free SSL certificate — this usually takes under a minute. We’ll keep checking.</p>
               ) : null}
-            </Card>
+              {justConnected === d.id ? (
+                <div className="px-5 pb-5">
+                  <ConnectedCelebration domain={d.domain} onDone={() => setJustConnected(null)} />
+                </div>
+              ) : d.status === 'pending' && isOpen ? (
+                <div className="px-5 pb-5">
+                  <DomainSetupPanel
+                    domain={d}
+                    onConnected={async () => {
+                      setJustConnected(d.id);
+                      await load();
+                      await refresh();
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
           );
         })}
-      </div>
+      </Card>
+
+      <p className="mt-4 text-xs text-ink-tertiary">
+        Every connected domain gets a free SSL certificate automatically. The first domain you connect becomes your primary domain once its certificate is ready.
+      </p>
+
+      {connecting ? (
+        <ConnectModal
+          onClose={() => setConnecting(false)}
+          onAdded={async (id) => {
+            setConnecting(false);
+            setExpanded(id);
+            await load();
+          }}
+        />
+      ) : null}
+      {changingSubdomain ? (
+        <ChangeSubdomainModal
+          current={data.subdomain}
+          onClose={() => setChangingSubdomain(false)}
+          onChanged={async () => {
+            setChangingSubdomain(false);
+            await load();
+            await refresh();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

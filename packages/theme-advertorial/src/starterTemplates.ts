@@ -1,3 +1,5 @@
+import { defaultHomepageTemplate, DEFAULT_HOMEPAGE_PRESETS } from '@zetsite/theme-kit';
+
 export interface StarterTemplateBlock {
   type: string;
   settings: Record<string, unknown>;
@@ -32,6 +34,31 @@ function button(text: string, url = '#order'): StarterTemplateBlock {
 }
 
 export const starterTemplates: StarterTemplate[] = [
+  defaultHomepageTemplate('advertorial-default', {
+    ...DEFAULT_HOMEPAGE_PRESETS.wellness,
+    storeName: 'Bloom Daily',
+    tagline: 'Wellness rituals, as featured in the press',
+    announcements: ['As seen in Glow Weekly · 4.9★ from 12,000+ reviews', 'Free gift with orders over ৳2,500'],
+    colors: { ink: '#BE123C', onInk: '#ffffff', tint: '#FFF1F2' },
+    slides: [
+      { photo: 'juice', heading: 'The 2-minute morning ritual everyone is talking about', subheading: 'Why thousands swapped their coffee for this daily glow drink.', buttonText: 'Read the story' },
+      { photo: 'serum', heading: '“My skin hasn’t looked this good in years”', subheading: 'Real customers, real results — in just 14 days.', buttonText: 'See the results' },
+      { photo: 'amberBottle', heading: 'Clean formulas. Clinically tested.', subheading: 'Free from parabens, sulfates and synthetic fragrance.', buttonText: 'Shop bestsellers' },
+    ],
+    categoriesHeading: 'Shop by ritual',
+    productsHeading: 'Editor’s picks',
+    statement: { eyebrow: 'Featured in Glow Weekly', text: '“The rare wellness brand that actually delivers on its promises.”' },
+    look: {
+      // News front page: editor's picks, a pull quote, then the stories and reader reviews.
+      header: { layout: 'logo-left' },
+      collections: { shape: 'circle', labelPosition: 'below', labelAlign: 'center', columnsDesktop: 4 },
+      statement: { backgroundColor: '#FFF1F2' },
+      promo: { style: { layout: 'boxed', borderRadius: 4, marginTop: { desktop: 32 }, marginBottom: { desktop: 32 } } },
+      testimonials: { autoplaySeconds: 5 },
+      newsletter: { backgroundColor: '' },
+      sequence: ['trust', 'products', 'statement', 'story', 'stories', 'testimonials', 'countdown', 'collections', 'promo', 'newArrivals', 'features', 'gallery', 'faq', 'newsletter'],
+    },
+  }),
   {
     id: 'advertorial-classic',
     name: 'Direct-response classic',

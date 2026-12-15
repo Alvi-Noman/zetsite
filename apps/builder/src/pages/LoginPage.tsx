@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import Logo from '@/components/Logo';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Input } from '@/components/ui';
 
@@ -28,11 +29,14 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-secondary">
+    <div className="flex min-h-screen items-center justify-center bg-canvas bg-[radial-gradient(60%_50%_at_50%_110%,rgb(var(--accent-rgb)_/_0.14),transparent)] px-4 py-8">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm rounded-lg border border-border bg-surface p-8 shadow-sm"
+        className="w-full max-w-sm rounded-xl border border-border bg-surface p-7"
       >
+        <div className="mb-7">
+          <Logo />
+        </div>
         <h1 className="mb-6 text-xl font-semibold text-ink">Log in to ZetSite</h1>
 
         {error && (

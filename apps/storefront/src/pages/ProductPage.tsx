@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { fetchStorefrontThemeId, type ThemeId } from '@zetsite/theme-kit';
+import { fetchStorefrontThemeId, peekStorefrontThemeId, type ThemeId } from '@zetsite/theme-kit';
 import { useThemeById } from '../hooks/useThemeById';
 
 export function ProductPage({ storeSlug }: { storeSlug: string }) {
   const { handle } = useParams<{ handle: string }>();
-  const [themeId, setThemeId] = useState<ThemeId>();
+  const [themeId, setThemeId] = useState<ThemeId | undefined>(() => peekStorefrontThemeId(storeSlug) as ThemeId | undefined);
   const theme = useThemeById(themeId);
 
   useEffect(() => {

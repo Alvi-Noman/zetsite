@@ -37,7 +37,7 @@ export default function ImageField({
       <span className="mb-1 block text-xs font-medium text-ink-secondary">{label}</span>
       {value ? (
         <div className="relative mb-2 aspect-video w-full overflow-hidden rounded-md border border-border bg-surface-secondary">
-          <img src={value} alt="" className="h-full w-full object-cover" />
+          <img src={value} alt="" className="h-full w-full bg-photo object-cover" />
           <button
             type="button"
             onClick={() => onChange('')}

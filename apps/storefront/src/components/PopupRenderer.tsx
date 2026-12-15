@@ -9,7 +9,7 @@ const DISMISSED_KEY = 'zetsite:popup-dismissed';
 export function PopupRenderer({ storeSlug }: { storeSlug: string }) {
   const [popup, setPopup] = useState<PublishedPage | null>(null);
   const [visible, setVisible] = useState(false);
-  const theme = useThemeById(popup?.themeId);
+  const theme = useThemeById(popup ? (popup.themeId ?? 'minimal') : undefined);
 
   useEffect(() => {
     if (sessionStorage.getItem(DISMISSED_KEY) === '1') return;

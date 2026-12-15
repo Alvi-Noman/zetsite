@@ -33,7 +33,7 @@ export function TestimonialsGrid({ blocks, renderBlocks }: SectionComponentProps
           <div key={i} className="border border-neutral-200 p-5">
             <p className="text-sm italic leading-relaxed text-neutral-700">&ldquo;{item.quote}&rdquo;</p>
             <div className="mt-4 flex items-center gap-2">
-              {item.avatarUrl ? <ResponsiveImage src={item.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover" /> : null}
+              {item.avatarUrl ? <ResponsiveImage sizes="48px" src={item.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover" /> : null}
               <span className="text-xs font-semibold text-neutral-900">{item.author}</span>
             </div>
           </div>

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && vite build --ssr src/entry-server.tsx",
+    "start:local": "node server/local.mjs",
     "preview": "vite preview",
     "lint": "eslint \"**/*.{ts,tsx}\""
   },
@@ -17,6 +18,8 @@
     "@zetsite/theme-advertorial": "workspace:*",
     "@zetsite/theme-bold": "workspace:*",
     "@zetsite/theme-conversion-pro": "workspace:*",
+    "@zetsite/theme-classic": "workspace:*",
+    "@zetsite/theme-gym": "workspace:*",
     "@zetsite/theme-editorial": "workspace:*",
     "@zetsite/theme-funnel": "workspace:*",
     "@zetsite/theme-kit": "workspace:*",

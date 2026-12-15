@@ -14,5 +14,5 @@ export const imageSchema: SectionSchema = {
 
 export function Image({ settings, priority }: SectionComponentProps<ImageSettings>) {
   if (!settings.url) return null;
-  return <ResponsiveImage src={settings.url} alt="" className="w-full border border-black object-cover" priority={priority} />;
+  return <ResponsiveImage src={settings.url} alt="" className="w-full border-2 border-black object-cover" priority={priority} />;
 }

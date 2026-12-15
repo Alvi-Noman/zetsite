@@ -1,10 +1,13 @@
-export type VideoSource = { type: 'youtube'; id: string } | { type: 'vimeo'; id: string } | { type: 'file' };
+export type VideoSource = { type: 'youtube'; id: string } | { type: 'vimeo'; id: string } | { type: 'facebook'; url: string } | { type: 'file' };
 
 export function parseVideoUrl(url: string): VideoSource {
-  const youtube = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/);
+  const youtube = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([\w-]{11})/);
   if (youtube) return { type: 'youtube', id: youtube[1] };
   const vimeo = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
   if (vimeo) return { type: 'vimeo', id: vimeo[1] };
+  // Facebook videos/reels (common for Bangladeshi sales videos) embed via the
+  // official video plugin, which takes the public post URL as-is.
+  if (/^https:\/\/(www\.|m\.|web\.)?(facebook\.com|fb\.watch)\//i.test(url.trim())) return { type: 'facebook', url: url.trim() };
   return { type: 'file' };
 }
 
@@ -26,6 +29,10 @@ export function videoEmbedUrl(source: VideoSource, opts: { autoplay?: boolean; l
       loop: opts.loop ? '1' : '0',
     });
     return `https://player.vimeo.com/video/${source.id}?${params.toString()}`;
+  }
+  if (source.type === 'facebook') {
+    const params = new URLSearchParams({ href: source.url, show_text: 'false', autoplay: opts.autoplay ? 'true' : 'false', mute: opts.muted ? '1' : '0' });
+    return `https://www.facebook.com/plugins/video.php?${params.toString()}`;
   }
   return null;
 }

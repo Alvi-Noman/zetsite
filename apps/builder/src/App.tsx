@@ -1,29 +1,88 @@
+import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/context/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/AdminLayout';
+import PageErrorBoundary from '@/components/PageErrorBoundary';
+import PageLoading from '@/components/ui/PageLoading';
 import LoginPage from '@/pages/LoginPage';
-import SignupPage from '@/pages/SignupPage';
-import HomePage from '@/pages/HomePage';
 import PlaceholderPage from '@/pages/PlaceholderPage';
-import ProductsPage from '@/pages/products/ProductsPage';
-import ProductFormPage from '@/pages/products/ProductFormPage';
-import CollectionsPage from '@/pages/products/CollectionsPage';
-import ThemesPage from '@/pages/storefront/ThemesPage';
-import LandingPagesPage from '@/pages/storefront/LandingPagesPage';
-import CheckoutSettingsPage from '@/pages/settings/CheckoutSettingsPage';
-import ShippingSettingsPage from '@/pages/settings/ShippingSettingsPage';
-import FacebookPixelSettingsPage from '@/pages/settings/FacebookPixelSettingsPage';
-import DomainsPage from '@/pages/settings/DomainsPage';
-import ConnectedAppsPage from '@/pages/settings/ConnectedAppsPage';
-import OrdersPage from '@/pages/storefront/OrdersPage';
-import AbandonedCheckoutsPage from '@/pages/storefront/AbandonedCheckoutsPage';
-import ContentEditorPage from '@/pages/content/ContentEditorPage';
-import AuthorizePage from '@/pages/oauth/AuthorizePage';
+
+// Each page is its own download, so signing in doesn't wait for the theme
+// editor. The rest arrive while the browser is idle, ready before they're clicked.
+const RELOADED_KEY = 'zetsite.reloaded';
+const loaders: (() => Promise<unknown>)[] = [];
+function page<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+  loaders.push(load);
+  return lazy(() =>
+    load().then(
+      (module) => {
+        sessionStorage.removeItem(RELOADED_KEY);
+        return module;
+      },
+      (error) => {
+        // A new version was released and this tab's files are gone: get the new
+        // one. Only once, so a real fault still shows as an error.
+        if (sessionStorage.getItem(RELOADED_KEY)) throw error;
+        sessionStorage.setItem(RELOADED_KEY, '1');
+        window.location.reload();
+        return new Promise<never>(() => {});
+      },
+    ),
+  );
+}
+
+const SignupPage = page(() => import('@/pages/SignupPage'));
+const HomePage = page(() => import('@/pages/HomePage'));
+const ProductsPage = page(() => import('@/pages/products/ProductsPage'));
+const ProductFormPage = page(() => import('@/pages/products/ProductFormPage'));
+const CollectionsPage = page(() => import('@/pages/products/CollectionsPage'));
+const ThemesPage = page(() => import('@/pages/storefront/ThemesPage'));
+const LandingPagesPage = page(() => import('@/pages/storefront/LandingPagesPage'));
+const CheckoutSettingsPage = page(() => import('@/pages/settings/CheckoutSettingsPage'));
+const ShippingSettingsPage = page(() => import('@/pages/settings/ShippingSettingsPage'));
+const FacebookPixelSettingsPage = page(() => import('@/pages/settings/FacebookPixelSettingsPage'));
+const DomainsPage = page(() => import('@/pages/settings/DomainsPage'));
+const ConnectedAppsPage = page(() => import('@/pages/settings/ConnectedAppsPage'));
+const OrdersPage = page(() => import('@/pages/storefront/OrdersPage'));
+const CustomersPage = page(() => import('@/pages/customers/CustomersPage'));
+const CustomerDetailPage = page(() => import('@/pages/customers/CustomerDetailPage'));
+const AppsPage = page(() => import('@/pages/apps/AppsPage'));
+const FacebookInstagramPage = page(() => import('@/pages/apps/FacebookInstagramPage'));
+const AbandonedCheckoutsPage = page(() => import('@/pages/storefront/AbandonedCheckoutsPage'));
+const ContentEditorPage = page(() => import('@/pages/content/ContentEditorPage'));
+const AuthorizePage = page(() => import('@/pages/oauth/AuthorizePage'));
+
+function usePreloadPages() {
+  useEffect(() => {
+    let cancelled = false;
+    const next = async (i: number) => {
+      if (cancelled || i >= loaders.length) return;
+      await loaders[i]().catch(() => {});
+      idle(() => void next(i + 1));
+    };
+    const idle = (run: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(run) : setTimeout(run, 200));
+    const start = setTimeout(() => idle(() => void next(0)), 1500);
+    return () => {
+      cancelled = true;
+      clearTimeout(start);
+    };
+  }, []);
+}
 
 export default function App() {
+  usePreloadPages();
   return (
     <AuthProvider>
+      <PageErrorBoundary>
+      {/* Pages outside the admin frame; AdminLayout has its own, so its sidebar stays put. */}
+      <Suspense
+        fallback={
+          <div className="p-6">
+            <PageLoading />
+          </div>
+        }
+      >
       <Routes>
         <Route path="/" element={<Navigate to="/home" replace />} />
         <Route path="/login" element={<LoginPage />} />
@@ -67,13 +126,15 @@ export default function App() {
           <Route path="/products/new" element={<ProductFormPage />} />
           <Route path="/products/:id/edit" element={<ProductFormPage />} />
           <Route path="/products/collections" element={<CollectionsPage />} />
-          <Route path="/customers" element={<PlaceholderPage title="Customers" />} />
+          <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/customers/:id" element={<CustomerDetailPage />} />
           <Route path="/storefront" element={<ThemesPage />} />
           <Route path="/storefront/landing-pages" element={<LandingPagesPage />} />
           <Route path="/marketing" element={<PlaceholderPage title="Marketing" />} />
           <Route path="/discounts" element={<PlaceholderPage title="Discounts" />} />
           <Route path="/analytics" element={<PlaceholderPage title="Analytics" />} />
-          <Route path="/apps" element={<PlaceholderPage title="Apps" />} />
+          <Route path="/apps" element={<AppsPage />} />
+          <Route path="/apps/facebook-instagram" element={<FacebookInstagramPage />} />
           <Route path="/b2b" element={<PlaceholderPage title="B2B" />} />
           <Route path="/channels" element={<PlaceholderPage title="Channels" />} />
           <Route path="/settings" element={<PlaceholderPage title="Settings" />} />
@@ -84,6 +145,8 @@ export default function App() {
           <Route path="/settings/connected-apps" element={<ConnectedAppsPage />} />
         </Route>
       </Routes>
+      </Suspense>
+      </PageErrorBoundary>
     </AuthProvider>
   );
 }

@@ -41,7 +41,7 @@ export function ProductHero({ settings, renderBlocks, priority }: SectionCompone
           <ResponsiveImage
             src={settings.imageUrl}
             alt=""
-            className="w-full max-w-sm rounded-3xl object-cover shadow-2xl shadow-purple-500/20 ring-1 ring-black/5"
+            className="w-full max-w-sm rounded-3xl object-cover shadow-2xl shadow-[color:color-mix(in_srgb,color-mix(in_srgb,var(--zs-color-primary,#7c3aed)_88%,white)_20%,transparent)] ring-1 ring-black/5"
             priority={priority}
           />
         ) : null}

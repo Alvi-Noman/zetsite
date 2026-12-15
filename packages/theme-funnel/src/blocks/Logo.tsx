@@ -20,6 +20,7 @@ export function Logo({ settings }: SectionComponentProps<LogoSettings>) {
   if (!settings.imageUrl) return null;
   return (
     <ResponsiveImage
+      sizes="160px"
       src={settings.imageUrl}
       alt="Logo"
       style={{ width: settings.width || 120 }}

@@ -48,7 +48,7 @@ export default function GenerateFromDescriptionModal({ open, onClose }: Generate
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
       <div className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-lg border border-border bg-surface shadow-lg">
         <div className="flex items-center justify-between border-b border-border p-4">
           <h3 className="text-base font-semibold text-ink">Generate with AI</h3>

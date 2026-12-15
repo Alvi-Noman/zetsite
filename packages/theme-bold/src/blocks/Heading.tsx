@@ -28,9 +28,16 @@ export const headingSchema: SectionSchema = {
 };
 
 const SIZE_CLASS: Record<HeadingSettings['size'], string> = {
-  sm: 'text-lg font-black uppercase tracking-widest',
-  md: 'text-3xl font-black uppercase tracking-tight',
-  lg: 'text-5xl font-black uppercase tracking-tight',
+  sm: 'font-black uppercase tracking-wide',
+  md: 'font-black uppercase',
+  lg: 'font-black uppercase',
+};
+
+// Fluid display sizes: Bold headlines scale with the page, poster-style.
+const SIZE_STYLE: Record<HeadingSettings['size'], { fontSize: string; lineHeight: number }> = {
+  sm: { fontSize: 'clamp(20px, 2.2cqw, 28px)', lineHeight: 1 },
+  md: { fontSize: 'clamp(34px, 5cqw, 68px)', lineHeight: 0.92 },
+  lg: { fontSize: 'clamp(42px, 7.5cqw, 112px)', lineHeight: 0.88 },
 };
 
 export function Heading({ settings, onFieldChange }: SectionComponentProps<HeadingSettings>) {
@@ -41,6 +48,7 @@ export function Heading({ settings, onFieldChange }: SectionComponentProps<Headi
       value={settings.text}
       onFieldChange={onFieldChange}
       className={`${SIZE_CLASS[settings.size] ?? SIZE_CLASS.md} text-current block`}
+      style={SIZE_STYLE[settings.size] ?? SIZE_STYLE.md}
     />
   );
 }

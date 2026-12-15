@@ -14,7 +14,7 @@ import {
   SHOW_TEXT_BACKDROP_FIELD,
   TEXT_BACKDROP_CLASS,
   ALIGN_CLASS,
-  backgroundImageSet,
+  CoverImage,
   type ContentAlign,
   type ContentWidth,
   type SectionHeight,
@@ -83,7 +83,7 @@ export const heroSchema: SectionSchema = {
   },
 };
 
-export function Hero({ settings, renderBlocks }: SectionComponentProps<HeroSettings>) {
+export function Hero({ settings, renderBlocks, priority }: SectionComponentProps<HeroSettings>) {
   const desktopAlign = (ALIGN_CLASS[settings.textAlign] ?? ALIGN_CLASS.center)
     .split(' ')
     .map((c) => `md:${c}`)
@@ -99,18 +99,7 @@ export function Hero({ settings, renderBlocks }: SectionComponentProps<HeroSetti
       style={{ backgroundColor: settings.backgroundColor }}
     >
       {zoomStyle ? <style>{AMBIENT_ZOOM_KEYFRAMES}</style> : null}
-      {settings.imageUrl ? (
-        <div
-          className={`absolute inset-0 ${settings.mobileImageUrl ? 'hidden md:block' : ''}`}
-          style={{ backgroundImage: `${overlay}, ${backgroundImageSet(settings.imageUrl)}`, backgroundSize: 'cover', backgroundPosition: 'center', ...zoomStyle }}
-        />
-      ) : null}
-      {settings.mobileImageUrl ? (
-        <div
-          className="absolute inset-0 md:hidden"
-          style={{ backgroundImage: `${overlay}, ${backgroundImageSet(settings.mobileImageUrl)}`, backgroundSize: 'cover', backgroundPosition: 'center', ...zoomStyle }}
-        />
-      ) : null}
+      <CoverImage src={settings.imageUrl} mobileSrc={settings.mobileImageUrl} overlay={overlay} priority={priority} style={zoomStyle} />
       <div className={`relative w-full ${widthClass(settings.width, 'max-w-2xl mx-auto')} ${settings.showTextBackdrop ? TEXT_BACKDROP_CLASS : ''}`}>
         {renderBlocks?.()}
       </div>

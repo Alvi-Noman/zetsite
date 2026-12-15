@@ -20,3 +20,20 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
             docker compose up -d --build
+            # Fail the deploy (with logs) if a service doesn't come up healthy —
+            # e.g. a production .env still using the placeholder JWT_SECRET.
+            for svc in auth-service api-service storefront-ssr; do
+              ok=""
+              for i in $(seq 1 30); do
+                state=$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q $svc)" 2>/dev/null || echo missing)
+                if [ "$state" = "healthy" ]; then ok=1; break; fi
+                sleep 4
+              done
+              if [ -z "$ok" ]; then
+                echo "::error::$svc is not healthy after deploy"
+                docker compose logs --tail=80 $svc
+                exit 1
+              fi
+            done
+            docker image prune -f >/dev/null
+            echo "Deploy OK"

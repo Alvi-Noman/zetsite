@@ -12,6 +12,7 @@ import { getOrCreateProductAiBrief } from '../services/productAiBriefGenerator.j
 import { getOrCreateLookbookAiBrief } from '../services/lookbookAiBriefGenerator.js';
 import type { GenerationStyle, LandingPageSeo, LandingPageThemeId } from '@zetsite/shared';
 import { LANDING_PAGE_THEME_IDS, DEFAULT_LANDING_PAGE_THEME_ID } from '@zetsite/shared/landingThemes';
+import { sanitizeGlobalSettings } from '../utils/themeSettings.js';
 
 const router: RouterType = Router();
 
@@ -48,6 +49,7 @@ function serializeSummary(doc: any) {
     title: doc.title,
     status: doc.status,
     themeId: doc.themeId,
+    design: doc.design ?? null,
     sourceProductId: doc.sourceProductId ? doc.sourceProductId.toString() : null,
     generation: doc.generation ?? null,
     updatedAt: doc.updatedAt,
@@ -369,7 +371,7 @@ router.post('/bulk-generate', requireAuth, async (req: AuthenticatedRequest, res
 // --- Manual create -----------------------------------------------------------
 
 router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
-  const { title, themeId, sections } = req.body ?? {};
+  const { title, themeId, sections, design, productId, templateId } = req.body ?? {};
   if (typeof title !== 'string' || !title.trim()) {
     res.status(400).json({ success: false, message: 'title is required' });
     return;
@@ -380,6 +382,15 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
   const resolvedThemeId: LandingPageThemeId = LANDING_THEME_IDS.has(themeId) ? themeId : DEFAULT_LANDING_PAGE_THEME_ID;
   const slug = await createUniqueHandle(db, 'landing_pages', storeId, title, undefined, 'slug');
   const now = new Date();
+
+  // A page made from a landing template carries its own design (colours,
+  // fonts), independent of the store-wide landing design.
+  const pageDesign = design !== undefined ? sanitizeGlobalSettings(design) : null;
+  let sourceProductId: ObjectId | null = null;
+  if (typeof productId === 'string' && ObjectId.isValid(productId)) {
+    const owned = await db.collection('products').findOne({ _id: new ObjectId(productId), storeId }, { projection: { _id: 1 } });
+    sourceProductId = owned?._id ?? null;
+  }
 
   let validatedSections: ReturnType<typeof buildSectionsField> = [];
   if (sections !== undefined) {
@@ -396,8 +407,10 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
     slug,
     title: title.trim(),
     status: 'draft' as const,
-    sourceProductId: null,
+    sourceProductId,
     themeId: resolvedThemeId,
+    design: pageDesign,
+    templateId: typeof templateId === 'string' ? templateId.slice(0, 64) : null,
     draft: { sections: validatedSections, updatedAt: now, updatedBy: new ObjectId(req.user!.id) },
     published: { sections: null, publishedAt: null, publishedBy: null },
     revisions: [] as unknown[],
@@ -437,6 +450,7 @@ router.post('/:id/save-as-template', requireAuth, async (req: AuthenticatedReque
     storeId,
     name,
     themeId: doc.themeId,
+    design: doc.design ?? null,
     sections: doc.draft?.sections ?? [],
     createdAt: new Date(),
   });
@@ -469,6 +483,7 @@ router.post('/from-template', requireAuth, async (req: AuthenticatedRequest, res
     status: 'draft' as const,
     sourceProductId: null,
     themeId: template.themeId ?? DEFAULT_LANDING_PAGE_THEME_ID,
+    design: template.design ?? null,
     draft: { sections: buildSectionsField({ sections: template.sections ?? [] }), updatedAt: now, updatedBy: new ObjectId(req.user!.id) },
     published: { sections: null, publishedAt: null, publishedBy: null },
     revisions: [] as unknown[],
@@ -550,6 +565,7 @@ router.get('/:id/draft', requireAuth, async (req: AuthenticatedRequest, res) => 
     title: doc.title,
     status: doc.status,
     themeId: doc.themeId,
+    design: doc.design ?? null,
     sections: serializeSections(doc.draft?.sections),
     generation: doc.generation ?? null,
     updatedAt: doc.draft?.updatedAt ?? null,
@@ -634,6 +650,50 @@ router.put('/:id/draft', requireAuth, async (req: AuthenticatedRequest, res) => 
 });
 
 // --- Pin (lightweight — doesn't require resending sections, unlike /draft) ----
+
+// Per-page design (colours, fonts, buttons). Pages without one fall back to
+// the store-wide landing design for their category.
+router.put('/:id/design', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const storeId = new ObjectId(req.user!.storeId);
+  const doc = await findOwnedLandingPage(storeId, req.params.id);
+  if (!doc) {
+    res.status(404).json({ success: false, message: 'Landing page not found' });
+    return;
+  }
+  const design = sanitizeGlobalSettings(req.body?.design);
+  if (!design) {
+    res.status(400).json({ success: false, message: 'design is invalid' });
+    return;
+  }
+  await getDb().collection('landing_pages').updateOne({ _id: doc._id }, { $set: { design, updatedAt: new Date() } });
+  res.json({ success: true, design });
+});
+
+// The landing page's own Conversions API token (for its own Facebook pixel).
+// Write-only: kept out of every response, so the admin only learns whether
+// one is saved. Separate from draft autosave so a secret never rides along.
+router.get('/:id/capi', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const doc = await findOwnedLandingPage(new ObjectId(req.user!.storeId), req.params.id);
+  if (!doc) {
+    res.status(404).json({ success: false, message: 'Landing page not found' });
+    return;
+  }
+  res.json({ success: true, configured: !!doc.facebookCapi?.accessToken });
+});
+
+router.put('/:id/capi', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const storeId = new ObjectId(req.user!.storeId);
+  const doc = await findOwnedLandingPage(storeId, req.params.id);
+  if (!doc) {
+    res.status(404).json({ success: false, message: 'Landing page not found' });
+    return;
+  }
+  const accessToken = typeof req.body?.accessToken === 'string' ? req.body.accessToken.trim().slice(0, 500) : '';
+  await getDb()
+    .collection('landing_pages')
+    .updateOne({ _id: doc._id, storeId }, accessToken ? { $set: { facebookCapi: { accessToken, updatedAt: new Date() } } } : { $unset: { facebookCapi: '' } });
+  res.json({ success: true, configured: !!accessToken });
+});
 
 router.put('/:id/pin', requireAuth, async (req: AuthenticatedRequest, res) => {
   const storeId = new ObjectId(req.user!.storeId);
@@ -938,6 +998,7 @@ router.post('/:id/duplicate', requireAuth, async (req: AuthenticatedRequest, res
     status: 'draft' as const,
     sourceProductId: doc.sourceProductId ?? null,
     themeId: doc.themeId,
+    design: doc.design ?? null,
     draft: { sections: doc.draft?.sections ?? [], updatedAt: now, updatedBy: new ObjectId(req.user!.id) },
     published: { sections: null, publishedAt: null, publishedBy: null },
     revisions: [] as unknown[],
@@ -1007,6 +1068,7 @@ router.post('/:id/ab-variant', requireAuth, async (req: AuthenticatedRequest, re
     status: 'draft' as const,
     sourceProductId: doc.sourceProductId ?? null,
     themeId: doc.themeId,
+    design: doc.design ?? null,
     draft: { sections: doc.draft?.sections ?? [], updatedAt: now, updatedBy: new ObjectId(req.user!.id) },
     published: { sections: null, publishedAt: null, publishedBy: null },
     revisions: [] as unknown[],

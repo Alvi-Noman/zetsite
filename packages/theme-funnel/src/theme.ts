@@ -1,5 +1,5 @@
 import type { Theme } from '@zetsite/theme-kit';
-import { createSectionRegistry } from '@zetsite/theme-kit';
+import { createSectionRegistry, Marquee, marqueeSchema } from '@zetsite/theme-kit';
 import { Header, headerSchema } from './sections/Header.js';
 import { Hero, heroSchema } from './sections/Hero.js';
 import { FeaturedCollection, featuredCollectionSchema } from './sections/FeaturedCollection.js';
@@ -64,6 +64,7 @@ export const funnelTheme: Theme = {
   id: 'funnel',
   name: 'Funnel',
   sections: createSectionRegistry([
+    { schema: marqueeSchema, Component: Marquee },
     { schema: headerSchema, Component: Header },
     { schema: heroSchema, Component: Hero },
     { schema: productHeroSchema, Component: ProductHero },
@@ -130,8 +131,12 @@ export const funnelTheme: Theme = {
     { key: 'colors.accent', type: 'color', label: 'Accent', default: '#EC4899' },
   ],
   defaultGlobalSettings: {
-    colors: { primary: '#8B5CF6', background: '#ffffff', text: '#111111', accent: '#EC4899' },
-    fonts: { heading: 'Inter', body: 'Inter' },
+    // Product-tech: geometric grotesk, rounded cards, soft-shadow buttons.
+    colors: { primary: '#7C3AED', background: '#ffffff', text: '#0F0A1E', accent: '#EC4899' },
+    fonts: { heading: 'Space Grotesk', body: 'Inter' },
+    typography: { headingWeight: 700, headingTracking: -0.03 },
+    buttons: { radius: 12, case: 'none', weight: 600, shadow: 'soft' },
+    media: { radius: 16 },
   },
   templates: {
     Product: ProductTemplate,

@@ -54,7 +54,7 @@ export function HeroVideo({ settings, renderBlocks }: SectionComponentProps<Hero
   const autoplay = settings.autoplay ?? true;
   const muted = autoplay ? true : (settings.muted ?? true);
   return (
-    <section className="relative flex flex-col justify-center gap-4 px-6 py-28 overflow-hidden bg-emerald-700 text-white">
+    <section className="relative flex flex-col justify-center gap-4 px-6 py-28 overflow-hidden bg-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_82%,black)] text-white">
       {settings.videoUrl ? (
         <video
           className="absolute inset-0 h-full w-full object-cover"

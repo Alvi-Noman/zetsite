@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  fetchStorefrontProduct,
-  fetchStorefrontCheckoutSettings,
-  fetchStorefrontShippingSettings,
+  fetchStorefrontProduct, peekStorefrontProduct,
+  fetchStorefrontCheckoutSettings, peekStorefrontCheckoutSettings,
+  fetchStorefrontShippingSettings, peekStorefrontShippingSettings,
   submitStorefrontOrder,
   sendStorefrontPixelEvent,
   trackPixelViewContent,
@@ -29,9 +29,9 @@ export function money(currency: string, value: number): string {
 // Every design variant must use this hook rather than re-implementing it, so
 // that global checkout settings stay the single source of truth everywhere.
 export function useOrderForm(storeSlug: string, productId: string) {
-  const [product, setProduct] = useState<StorefrontProduct | null>(null);
-  const [checkout, setCheckout] = useState<CheckoutSettings | null>(null);
-  const [shippingSettings, setShippingSettings] = useState<ShippingSettings | null>(null);
+  const [product, setProduct] = useState<StorefrontProduct | null>(() => peekStorefrontProduct(storeSlug, productId) ?? null);
+  const [checkout, setCheckout] = useState<CheckoutSettings | null>(() => peekStorefrontCheckoutSettings(storeSlug));
+  const [shippingSettings, setShippingSettings] = useState<ShippingSettings | null>(() => peekStorefrontShippingSettings(storeSlug));
   const [quantity, setQuantity] = useState(1);
   const [variantIndex, setVariantIndex] = useState(0);
   const [shippingIndex, setShippingIndex] = useState(0);

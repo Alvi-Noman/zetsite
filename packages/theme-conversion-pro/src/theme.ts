@@ -1,5 +1,5 @@
 import type { Theme } from '@zetsite/theme-kit';
-import { createSectionRegistry } from '@zetsite/theme-kit';
+import { createSectionRegistry, Marquee, marqueeSchema } from '@zetsite/theme-kit';
 import { Header, headerSchema } from './sections/Header.js';
 import { Hero, heroSchema } from './sections/Hero.js';
 import { RatingBadge, ratingBadgeSchema } from './sections/RatingBadge.js';
@@ -60,6 +60,7 @@ export const conversionProTheme: Theme = {
   id: 'conversion-pro',
   name: 'Conversion Pro',
   sections: createSectionRegistry([
+    { schema: marqueeSchema, Component: Marquee },
     { schema: headerSchema, Component: Header },
     { schema: heroSchema, Component: Hero },
     { schema: ratingBadgeSchema, Component: RatingBadge },
@@ -122,8 +123,12 @@ export const conversionProTheme: Theme = {
     { key: 'colors.accent', type: 'color', label: 'Accent', default: '#D97706' },
   ],
   defaultGlobalSettings: {
-    colors: { primary: '#0F766E', background: '#ffffff', text: '#111111', accent: '#D97706' },
-    fonts: { heading: 'Inter', body: 'Inter' },
+    // Trust-first: heavy modern sans, confident buttons, generous rounding.
+    colors: { primary: '#0F766E', background: '#ffffff', text: '#0B1F1D', accent: '#D97706' },
+    fonts: { heading: 'Manrope', body: 'Manrope' },
+    typography: { headingWeight: 800, headingTracking: -0.03 },
+    buttons: { radius: 10, case: 'none', weight: 700, shadow: 'soft' },
+    media: { radius: 20 },
   },
   templates: {
     Product: ProductTemplate,

@@ -56,7 +56,7 @@ export default function AuthorizePage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-secondary px-4">
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <Card className="w-full max-w-sm p-6 text-center">
         {status === 'loading' && <p className="text-sm text-ink-secondary">Loading…</p>}
 

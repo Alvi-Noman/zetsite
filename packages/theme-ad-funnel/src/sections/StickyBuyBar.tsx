@@ -32,7 +32,7 @@ export function StickyBuyBar({ settings }: SectionComponentProps<StickyBuyBarSet
 
   return (
     <div
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-violet-100 bg-white/95 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur ${
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-[color:color-mix(in_srgb,var(--zs-color-primary,#7c3aed)_14%,white)] bg-white/95 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur ${
         settings.showOnDesktop ? 'flex' : 'flex lg:hidden'
       }`}
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
@@ -40,7 +40,7 @@ export function StickyBuyBar({ settings }: SectionComponentProps<StickyBuyBarSet
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
         <div className="min-w-0">
           <div className="flex items-baseline gap-2">
-            <span className="text-lg font-black text-violet-600">{settings.priceText}</span>
+            <span className="text-lg font-black text-[color:var(--zs-color-primary,#7c3aed)]">{settings.priceText}</span>
             {settings.originalPriceText ? (
               <span className="text-xs font-medium text-neutral-400 line-through">{settings.originalPriceText}</span>
             ) : null}
@@ -48,7 +48,7 @@ export function StickyBuyBar({ settings }: SectionComponentProps<StickyBuyBarSet
         </div>
         <a
           href={settings.buttonUrl || '#order'}
-          className="shrink-0 rounded-full bg-violet-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-violet-700"
+          className="shrink-0 rounded-full bg-[color:var(--zs-color-primary,#7c3aed)] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[color:color-mix(in_srgb,var(--zs-color-primary,#7c3aed)_82%,black)]"
         >
           {settings.buttonText}
         </a>

@@ -28,6 +28,12 @@ services:
     working_dir: /app/services/auth-service
     ports:
       - "4012:4002"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4002/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     depends_on:
       - mongo
     restart: unless-stopped
@@ -50,9 +56,21 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1}
       ZETSITE_WEBHOOK_SECRET: ${ZETSITE_WEBHOOK_SECRET:-}
+      # Optional — "Connect with Facebook" for the Facebook & Instagram app
+      # (catalogue create/rename/auto-sync). Unset: the product feed URL still
+      # works, merchants just add it to Commerce Manager by hand.
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_LOGIN_CONFIG_ID: ${META_LOGIN_CONFIG_ID:-}
     working_dir: /app/services/api-service
     ports:
       - "4011:4001"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4001/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     volumes:
       - uploads_data:/app/services/api-service/uploads
     depends_on:
@@ -64,6 +82,8 @@ services:
     build:
       context: .
       dockerfile: apps/builder/Dockerfile
+      args:
+        VITE_SITE_ROOT_DOMAIN: ${SITE_ROOT_DOMAIN:-zetsite.com}
     environment:
       NODE_ENV: production
     ports:
@@ -76,10 +96,37 @@ services:
     build:
       context: .
       dockerfile: apps/storefront/Dockerfile
+      target: web
+      args:
+        VITE_SITE_ROOT_DOMAIN: ${SITE_ROOT_DOMAIN:-zetsite.com}
     environment:
       NODE_ENV: production
     ports:
       - "3200:80"
+    depends_on:
+      - api-service
+      - storefront-ssr
+    restart: unless-stopped
+
+  # Turns storefront page requests into finished HTML. Only the storefront's
+  # nginx talks to it, and falls back to the plain app if this is down.
+  # The build args must match the storefront service's, so both use one build.
+  storefront-ssr:
+    build:
+      context: .
+      dockerfile: apps/storefront/Dockerfile
+      target: ssr
+      args:
+        VITE_SITE_ROOT_DOMAIN: ${SITE_ROOT_DOMAIN:-zetsite.com}
+    environment:
+      NODE_ENV: production
+      API_SERVICE_URL: http://api-service:4001
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/__health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     depends_on:
       - api-service
     restart: unless-stopped

@@ -34,7 +34,7 @@ interface FaqItemData {
 
 function FaqRow({ item, open, onToggle }: { item: FaqItemData; open: boolean; onToggle: () => void }) {
   return (
-    <div className={`rounded-xl border transition-colors ${open ? 'border-purple-100 bg-purple-50/60' : 'border-neutral-100 bg-white'}`}>
+    <div className={`rounded-xl border transition-colors ${open ? 'border-[color:color-mix(in_srgb,var(--zs-color-primary,#7c3aed)_14%,white)] bg-[color:color-mix(in_srgb,color-mix(in_srgb,var(--zs-color-primary,#7c3aed)_7%,white)_60%,transparent)]' : 'border-neutral-100 bg-white'}`}>
       <button
         type="button"
         onClick={onToggle}

@@ -34,13 +34,13 @@ export function TrustBadges({ settings, blocks }: SectionComponentProps<TrustBad
   if (!badges.length) return null;
 
   return (
-    <div className="px-4 py-6 border-y border-emerald-100" style={{ backgroundColor: settings.backgroundColor }}>
+    <div className="px-4 py-6 border-y border-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_14%,white)]" style={{ backgroundColor: settings.backgroundColor }}>
       <div className="mx-auto grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-4">
         {badges.map((badge, i) => {
           const Icon = ICONS[badge.icon] ?? Shield;
           return (
-            <div key={i} className="flex items-center gap-2.5 rounded-lg bg-white px-3 py-3 shadow-sm ring-1 ring-emerald-100">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white">
+            <div key={i} className="flex items-center gap-2.5 rounded-lg bg-white px-3 py-3 shadow-sm ring-1 ring-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_14%,white)]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_82%,black)] text-white">
                 <Icon size={16} strokeWidth={2.25} />
               </span>
               <div className="min-w-0">

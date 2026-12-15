@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
-import { renderSections } from '@zetsite/theme-kit';
-import { fetchPublishedPage, fetchPreviewPage, type PublishedPage } from '../lib/api';
+import { currentSearch, renderSections } from '@zetsite/theme-kit';
+import { fetchPublishedPage, fetchPreviewPage, peekPublishedPage, type PublishedPage } from '../lib/api';
 import { useThemeById } from '../hooks/useThemeById';
+import { reportHomepageSpeed } from '../lib/reportSpeed';
+
+const isPreview = () => !!new URLSearchParams(currentSearch()).get('preview');
 
 export function HomePage({ storeSlug }: { storeSlug: string }) {
-  const [data, setData] = useState<PublishedPage | null | undefined>(undefined);
-  const theme = useThemeById(data?.themeId);
+  const [data, setData] = useState<PublishedPage | null | undefined>(() =>
+    isPreview() ? undefined : peekPublishedPage(storeSlug, 'home'),
+  );
+  const theme = useThemeById(data === undefined ? undefined : (data?.themeId ?? 'minimal'));
 
   useEffect(() => {
     let cancelled = false;
@@ -25,6 +30,11 @@ export function HomePage({ storeSlug }: { storeSlug: string }) {
     };
   }, [storeSlug]);
 
+  const published = !!data && !isPreview();
+  useEffect(() => {
+    if (published) reportHomepageSpeed(storeSlug);
+  }, [published, storeSlug]);
+
   if (data === undefined) {
     return <div className="px-6 py-24 text-center text-neutral-400">Loading…</div>;
   }
@@ -41,5 +51,5 @@ export function HomePage({ storeSlug }: { storeSlug: string }) {
     return <div className="px-6 py-24 text-center text-neutral-400">Loading…</div>;
   }
 
-  return <>{renderSections(data.sections, theme, storeSlug, { ignoreSchedule: !!new URLSearchParams(window.location.search).get('preview') })}</>;
+  return <>{renderSections(data.sections, theme, storeSlug, { ignoreSchedule: isPreview() })}</>;
 }

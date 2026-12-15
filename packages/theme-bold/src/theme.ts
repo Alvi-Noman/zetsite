@@ -1,5 +1,5 @@
 import type { Theme } from '@zetsite/theme-kit';
-import { createSectionRegistry } from '@zetsite/theme-kit';
+import { createSectionRegistry, Marquee, marqueeSchema } from '@zetsite/theme-kit';
 import { Header, headerSchema } from './sections/Header.js';
 import { Hero, heroSchema } from './sections/Hero.js';
 import { FeaturedCollection, featuredCollectionSchema } from './sections/FeaturedCollection.js';
@@ -53,6 +53,7 @@ export const boldTheme: Theme = {
   id: 'bold',
   name: 'Bold',
   sections: createSectionRegistry([
+    { schema: marqueeSchema, Component: Marquee },
     { schema: headerSchema, Component: Header },
     { schema: heroSchema, Component: Hero },
     { schema: heroSlideshowSchema, Component: HeroSlideshow },
@@ -108,8 +109,13 @@ export const boldTheme: Theme = {
     { key: 'colors.accent', type: 'color', label: 'Accent', default: '#dc2626' },
   ],
   defaultGlobalSettings: {
-    colors: { primary: '#000000', background: '#ffffff', text: '#000000', accent: '#dc2626' },
-    fonts: { heading: 'Inter', body: 'Inter' },
+    // Streetwear poster: condensed display caps, grotesk body, electric lime,
+    // square corners and hard offset shadows.
+    colors: { primary: '#0A0A0A', background: '#ffffff', text: '#0A0A0A', accent: '#D4FF3F' },
+    fonts: { heading: 'Anton', body: 'Archivo', button: 'Archivo', nav: 'Archivo' },
+    typography: { headingCase: 'uppercase' },
+    buttons: { radius: 0, case: 'uppercase', weight: 800, tracking: 0.12, shadow: 'hard' },
+    media: { radius: 0 },
   },
   templates: {
     Product: ProductTemplate,

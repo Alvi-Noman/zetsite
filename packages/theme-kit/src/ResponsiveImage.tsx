@@ -1,5 +1,11 @@
 import type { ImgHTMLAttributes } from 'react';
-import { deriveImageVariants } from './media.js';
+import { deriveImageVariants, externalImageSrcSet } from './media.js';
+
+/** Default `sizes` for storefront images; index.html's boot preload uses the same value. */
+export const DEFAULT_IMAGE_SIZES = '(max-width: 640px) 100vw, 800px';
+
+/** `sizes` for product cards: two to a row on phones, three or four on desktop. */
+export const PRODUCT_CARD_SIZES = '(max-width: 640px) 50vw, 400px';
 
 interface ResponsiveImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'srcSet'> {
   src: string | undefined;
@@ -32,11 +38,11 @@ function buildSrcSet(sizes: { thumbnail?: string; medium?: string; large?: strin
  * plain <img src> when the URL doesn't match the generated-variant naming
  * convention (legacy/external images).
  */
-export function ResponsiveImage({ src, alt, sizes = '(max-width: 640px) 100vw, 800px', priority = false, className, ...props }: ResponsiveImageProps) {
+export function ResponsiveImage({ src, alt, sizes = DEFAULT_IMAGE_SIZES, priority = false, className, ...props }: ResponsiveImageProps) {
   if (!src) return null;
 
   const variants = deriveImageVariants(src);
-  const webpSrcSet = buildSrcSet(variants);
+  const webpSrcSet = buildSrcSet(variants) ?? externalImageSrcSet(src);
   const avifSrcSet = buildSrcSet(variants?.avif);
 
   const imgProps = {

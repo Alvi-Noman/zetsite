@@ -1,3 +1,5 @@
+import { defaultHomepageTemplate, DEFAULT_HOMEPAGE_PRESETS } from '@zetsite/theme-kit';
+
 export interface StarterTemplateBlock {
   type: string;
   settings: Record<string, unknown>;
@@ -32,6 +34,7 @@ function button(text: string, url = '#order'): StarterTemplateBlock {
 }
 
 export const starterTemplates: StarterTemplate[] = [
+  defaultHomepageTemplate('editorial-default', DEFAULT_HOMEPAGE_PRESETS.editorial),
   {
     id: 'editorial-showcase',
     name: 'Editorial showcase',

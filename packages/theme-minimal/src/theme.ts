@@ -1,5 +1,5 @@
 import type { Theme } from '@zetsite/theme-kit';
-import { createSectionRegistry } from '@zetsite/theme-kit';
+import { createSectionRegistry, Marquee, marqueeSchema } from '@zetsite/theme-kit';
 import { Header, headerSchema } from './sections/Header.js';
 import { Hero, heroSchema } from './sections/Hero.js';
 import { FeaturedCollection, featuredCollectionSchema } from './sections/FeaturedCollection.js';
@@ -53,6 +53,7 @@ export const minimalTheme: Theme = {
   id: 'minimal',
   name: 'Minimal',
   sections: createSectionRegistry([
+    { schema: marqueeSchema, Component: Marquee },
     { schema: headerSchema, Component: Header },
     { schema: heroSchema, Component: Hero },
     { schema: heroSlideshowSchema, Component: HeroSlideshow },
@@ -108,8 +109,12 @@ export const minimalTheme: Theme = {
     { key: 'colors.accent', type: 'color', label: 'Accent', default: '#2563eb' },
   ],
   defaultGlobalSettings: {
+    // Clean retail (Dawn-like): one neutral grotesk, tight headings, quiet square buttons.
     colors: { primary: '#111111', background: '#ffffff', text: '#111111', accent: '#2563eb' },
     fonts: { heading: 'Inter', body: 'Inter' },
+    typography: { headingWeight: 600, headingTracking: -0.02 },
+    buttons: { radius: 4, case: 'none', weight: 500, shadow: 'none' },
+    media: { radius: 4 },
   },
   templates: {
     Product: ProductTemplate,

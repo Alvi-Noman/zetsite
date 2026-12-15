@@ -13,6 +13,8 @@ export default {
     '../../packages/theme-editorial/src/**/*.{js,ts,jsx,tsx}',
     '../../packages/theme-ad-funnel/src/**/*.{js,ts,jsx,tsx}',
     '../../packages/theme-conversion-pro/src/**/*.{js,ts,jsx,tsx}',
+    '../../packages/theme-classic/src/**/*.{js,ts,jsx,tsx}',
+    '../../packages/theme-gym/src/**/*.{js,ts,jsx,tsx}',
     '../../packages/theme-product-launch/src/**/*.{js,ts,jsx,tsx}',
     '../../packages/theme-lookbook/src/**/*.{js,ts,jsx,tsx}',
   ],

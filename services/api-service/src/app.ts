@@ -14,6 +14,9 @@ import storefrontRoutes from './routes/storefrontRoutes.js';
 import globalSectionRoutes from './routes/globalSectionRoutes.js';
 import formRoutes from './routes/formRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
+import customerRoutes from './routes/customerRoutes.js';
+import metaRoutes from './routes/metaRoutes.js';
+import catalogFeedRoutes from './routes/catalogFeedRoutes.js';
 import checkoutSettingsRoutes from './routes/checkoutSettingsRoutes.js';
 import shippingSettingsRoutes from './routes/shippingSettingsRoutes.js';
 import abandonedCheckoutRoutes from './routes/abandonedCheckoutRoutes.js';
@@ -21,6 +24,12 @@ import pixelSettingsRoutes from './routes/pixelSettingsRoutes.js';
 import integrationRoutes from './routes/integrationRoutes.js';
 
 const app: Express = express();
+
+// Every request arrives through our own proxies (Caddy, nginx, the storefront
+// renderer) on the private Docker network. Without this, req.ip is the
+// proxy's address, so all shoppers of all stores would share one rate limit.
+// Only private addresses are trusted, so a visitor can't forge their IP.
+app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
 app.use(compression());
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true, credentials: true }));
@@ -43,6 +52,9 @@ app.use('/api/v1/storefront', storefrontRoutes);
 app.use('/api/v1/global-sections', globalSectionRoutes);
 app.use('/api/v1/form-submissions', formRoutes);
 app.use('/api/v1/orders', orderRoutes);
+app.use('/api/v1/customers', customerRoutes);
+app.use('/api/v1/meta', metaRoutes);
+app.use('/api/v1/catalog-feed', catalogFeedRoutes);
 app.use('/api/v1/checkout-settings', checkoutSettingsRoutes);
 app.use('/api/v1/shipping-settings', shippingSettingsRoutes);
 app.use('/api/v1/abandoned-checkouts', abandonedCheckoutRoutes);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
-import { ALIGN_FIELD, ALIGN_CLASS, type ContentAlign } from '@zetsite/theme-kit';
+import { initialNow, ALIGN_FIELD, ALIGN_CLASS, type ContentAlign } from '@zetsite/theme-kit';
 
 export interface CountdownBannerSettings {
   targetDate: string;
@@ -35,7 +35,7 @@ export const countdownBannerSchema: SectionSchema = {
 };
 
 function useCountdown(targetDate: string) {
-  const [remaining, setRemaining] = useState(() => (targetDate ? new Date(targetDate).getTime() - Date.now() : 0));
+  const [remaining, setRemaining] = useState(() => (targetDate ? new Date(targetDate).getTime() - initialNow() : 0));
 
   useEffect(() => {
     if (!targetDate) return;
@@ -59,20 +59,31 @@ export function CountdownBanner({ settings, renderBlocks }: SectionComponentProp
 
   if (expired && settings.hideWhenExpired) return null;
 
+  const units = [
+    { value: days, label: 'Days' },
+    { value: hours, label: 'Hrs' },
+    { value: minutes, label: 'Min' },
+    { value: seconds, label: 'Sec' },
+  ];
+
   return (
-    <div className={`px-6 py-10 flex flex-col ${align}`} style={{ backgroundColor: settings.backgroundColor, color: settings.textColor }}>
+    <div className="px-5 py-12 md:px-10 md:py-14" style={{ backgroundColor: settings.backgroundColor, color: settings.textColor }}>
       {expired ? (
-        <p className="text-sm font-bold uppercase tracking-widest">{settings.expiredText}</p>
+        <p className={`flex flex-col text-sm font-extrabold uppercase tracking-widest ${align}`}>{settings.expiredText}</p>
       ) : (
-        <>
-          <div className="mb-4">{renderBlocks?.()}</div>
-          <div className="flex justify-center gap-6 font-mono text-3xl font-black">
-            <span>{String(days).padStart(2, '0')}d</span>
-            <span>{String(hours).padStart(2, '0')}h</span>
-            <span>{String(minutes).padStart(2, '0')}m</span>
-            <span>{String(seconds).padStart(2, '0')}s</span>
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-6 md:flex-row md:justify-between">
+          <div className="text-center md:text-left">{renderBlocks?.()}</div>
+          <div className="flex gap-2 md:gap-3" role="timer">
+            {units.map((u) => (
+              <div key={u.label} className="flex min-w-[64px] flex-col items-center border-2 border-current px-2 py-2 md:min-w-[88px] md:py-3">
+                <span className="zs-font-heading tabular-nums" style={{ fontSize: 'clamp(30px, 4.2cqw, 56px)', lineHeight: 1 }}>
+                  {String(u.value).padStart(2, '0')}
+                </span>
+                <span className="mt-1 text-[10px] font-extrabold uppercase tracking-[0.2em] opacity-70">{u.label}</span>
+              </div>
+            ))}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

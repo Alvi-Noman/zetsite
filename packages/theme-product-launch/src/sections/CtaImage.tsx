@@ -1,5 +1,5 @@
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
-import { backgroundImageSet } from '@zetsite/theme-kit';
+import { CoverImage } from '@zetsite/theme-kit';
 
 export interface CtaImageSettings {
   imageUrl: string;
@@ -22,12 +22,12 @@ export const ctaImageSchema: SectionSchema = {
   defaultSettings: { imageUrl: '', overlayOpacity: 0.55 },
 };
 
-export function CtaImage({ settings, renderBlocks }: SectionComponentProps<CtaImageSettings>) {
+export function CtaImage({ settings, renderBlocks, priority }: SectionComponentProps<CtaImageSettings>) {
   const overlay = `linear-gradient(rgba(0,0,0,${settings.overlayOpacity}), rgba(0,0,0,${settings.overlayOpacity}))`;
   return (
     <section className="relative flex flex-col items-center gap-3 overflow-hidden px-6 py-16 text-center text-white sm:py-24">
       {settings.imageUrl ? (
-        <div className="absolute inset-0" style={{ backgroundImage: `${overlay}, ${backgroundImageSet(settings.imageUrl)}`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+        <CoverImage src={settings.imageUrl} overlay={overlay} priority={priority} />
       ) : (
         <div className="absolute inset-0 bg-neutral-800" />
       )}

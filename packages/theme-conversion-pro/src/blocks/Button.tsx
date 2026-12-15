@@ -22,7 +22,7 @@ export function Button({ settings, onFieldChange }: SectionComponentProps<Button
     <a
       href={settings.url || '/'}
       onClick={onFieldChange ? (e) => e.preventDefault() : undefined}
-      className="inline-block rounded-full bg-amber-600 px-8 py-3.5 text-sm font-bold text-white shadow-lg shadow-amber-600/25 transition-all hover:-translate-y-0.5 hover:bg-amber-700 hover:shadow-xl hover:shadow-amber-600/30"
+      className="inline-block rounded-full bg-[color:var(--zs-color-accent,#d97706)] px-8 py-3.5 text-sm font-bold text-white shadow-lg shadow-[color:color-mix(in_srgb,var(--zs-color-accent,#d97706)_25%,transparent)] transition-all hover:-translate-y-0.5 hover:bg-[color:color-mix(in_srgb,var(--zs-color-accent,#d97706)_82%,black)] hover:shadow-xl hover:shadow-[color:color-mix(in_srgb,var(--zs-color-accent,#d97706)_30%,transparent)]"
     >
       <Editable as="span" fieldKey="text" value={settings.text} onFieldChange={onFieldChange} />
     </a>

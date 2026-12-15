@@ -81,7 +81,7 @@ export function ContactForm({ settings, storeSlug, onFieldChange, blocks, render
               )}
             </label>
           ))}
-          <button type="submit" className="w-full rounded-md bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">
+          <button type="submit" className="w-full rounded-md bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_70%,black)]">
             {settings.submitButtonText}
           </button>
         </form>

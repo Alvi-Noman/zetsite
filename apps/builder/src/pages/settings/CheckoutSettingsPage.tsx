@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { Button, Input, Textarea, Card } from '@/components/ui';
+import { Button, Input, Textarea, Card, PageLoading } from '@/components/ui';
 
 interface CheckoutSettings {
   currency: string;
@@ -43,12 +43,12 @@ export default function CheckoutSettingsPage() {
   }
 
   if (!loaded) {
-    return <p className="text-sm text-ink-tertiary">Loading…</p>;
+    return <PageLoading />;
   }
 
   return (
     <div className="max-w-2xl">
-      <h2 className="mb-1 text-2xl font-semibold text-ink">Checkout</h2>
+      <h2 className="mb-1 text-2xl font-semibold tracking-tight text-ink">Checkout</h2>
       <p className="mb-6 text-sm text-ink-tertiary">
         One central order form, shared by every landing page across every layout. Edit it here once — every "Buy
         now" button on every landing page scrolls down to this same form and uses these settings, instead of an

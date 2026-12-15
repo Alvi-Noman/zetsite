@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  fetchStorefrontCheckoutSettings,
-  fetchStorefrontShippingSettings,
+  fetchStorefrontCheckoutSettings, peekStorefrontCheckoutSettings,
+  fetchStorefrontShippingSettings, peekStorefrontShippingSettings,
   submitStorefrontOrder,
   sendStorefrontPixelEvent,
   createIdempotencyKey,
@@ -51,8 +51,8 @@ export interface ProductOrderPanelProps {
  * honeypot) so both entry points behave identically server-side.
  */
 export function ProductOrderPanel({ storeSlug, product, variant, variantIndex, classNames }: ProductOrderPanelProps) {
-  const [checkout, setCheckout] = useState<CheckoutSettings | null>(null);
-  const [shippingSettings, setShippingSettings] = useState<ShippingSettings | null>(null);
+  const [checkout, setCheckout] = useState<CheckoutSettings | null>(() => peekStorefrontCheckoutSettings(storeSlug));
+  const [shippingSettings, setShippingSettings] = useState<ShippingSettings | null>(() => peekStorefrontShippingSettings(storeSlug));
   const [quantity, setQuantity] = useState(1);
   const [shippingIndex, setShippingIndex] = useState(0);
   const [name, setNameState] = useState('');
@@ -86,7 +86,12 @@ export function ProductOrderPanel({ storeSlug, product, variant, variantIndex, c
 
   // ViewContent — fired once per product page view, matching the id sent to
   // the server-side CAPI event below so Meta dedupes the two into one event.
+  // Guarded per product so a re-run of the effect (React StrictMode, a
+  // remount) can't send a second ViewContent for the same view.
+  const viewTracked = useRef<string | null>(null);
   useEffect(() => {
+    if (viewTracked.current === product.id) return;
+    viewTracked.current = product.id;
     const eventId = createIdempotencyKey();
     const value = variant?.price ?? product.price ?? 0;
     trackPixelViewContent(eventId, product.id, value, PIXEL_CURRENCY);

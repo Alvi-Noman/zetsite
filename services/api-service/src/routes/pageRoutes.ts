@@ -44,6 +44,12 @@ router.get('/:page/draft', requireAuth, async (req: AuthenticatedRequest, res) =
     sections: serializeSections(doc.draft?.sections),
     meta: doc.meta ?? null,
     updatedAt: doc.draft?.updatedAt ?? null,
+    // True until this page has ever been published. The builder uses it (only
+    // when the draft is also empty) to seed the homepage with the active
+    // theme's default template, so a store never sits on a blank canvas.
+    // Deliberately not tied to draft saves: the editor autosaves on open, so
+    // an untouched empty draft has usually been "saved" already.
+    pristine: !doc.published?.sections,
   });
 });
 

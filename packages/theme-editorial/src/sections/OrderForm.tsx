@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
 import {
-  fetchStorefrontProduct,
-  fetchStorefrontShippingSettings,
-  fetchStorefrontCheckoutSettings,
+  fetchStorefrontProduct, peekStorefrontProduct,
+  fetchStorefrontShippingSettings, peekStorefrontShippingSettings,
+  fetchStorefrontCheckoutSettings, peekStorefrontCheckoutSettings,
   submitStorefrontOrder,
   sendStorefrontPixelEvent,
   trackPixelViewContent,
@@ -60,9 +60,9 @@ function money(currency: string, value: number): string {
 }
 
 export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponentProps<OrderFormSettings>) {
-  const [product, setProduct] = useState<StorefrontProduct | null>(null);
-  const [checkout, setCheckout] = useState<CheckoutSettings | null>(null);
-  const [shippingSettings, setShippingSettings] = useState<ShippingSettings | null>(null);
+  const [product, setProduct] = useState<StorefrontProduct | null>(() => peekStorefrontProduct(storeSlug, settings.productId) ?? null);
+  const [checkout, setCheckout] = useState<CheckoutSettings | null>(() => peekStorefrontCheckoutSettings(storeSlug));
+  const [shippingSettings, setShippingSettings] = useState<ShippingSettings | null>(() => peekStorefrontShippingSettings(storeSlug));
   const [quantity, setQuantity] = useState(1);
   const [variantIndex, setVariantIndex] = useState(0);
   const shippingOptions = shippingSettings?.options?.length ? shippingSettings.options : [{ label: 'Inside Dhaka', cost: 0 }];
@@ -229,7 +229,7 @@ export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponen
   if (status === 'sent') {
     return (
       <section id="order" className="mx-auto max-w-3xl px-4 py-12">
-        <p className="rounded-lg border border-emerald-100 bg-emerald-50 px-6 py-8 text-center text-sm font-semibold text-emerald-800">
+        <p className="rounded-lg border border-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_14%,white)] bg-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_7%,white)] px-6 py-8 text-center text-sm font-semibold text-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_70%,black)]">
           {settings.successMessage || "Order received — we'll call to confirm."}
         </p>
       </section>
@@ -263,14 +263,14 @@ export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponen
                     type="button"
                     onClick={() => setVariantIndex(i)}
                     className={`rounded-md border px-3 py-1.5 text-sm ${
-                      i === variantIndex ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-neutral-300 text-neutral-700'
+                      i === variantIndex ? 'border-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_82%,black)] bg-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_82%,black)] text-white' : 'border-neutral-300 text-neutral-700'
                     }`}
                   >
                     {v.label}
                   </button>
                 ))}
               </div>
-              {outOfStock ? <p className="mt-1.5 text-xs font-medium text-emerald-700">Out of stock</p> : null}
+              {outOfStock ? <p className="mt-1.5 text-xs font-medium text-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_82%,black)]">Out of stock</p> : null}
             </div>
           ) : null}
 
@@ -280,7 +280,7 @@ export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponen
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-sm focus:border-emerald-600 focus:outline-none"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-sm focus:border-[color:var(--zs-color-accent,#065f46)] focus:outline-none"
             />
           </label>
           <label className="block">
@@ -290,7 +290,7 @@ export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponen
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-sm focus:border-emerald-600 focus:outline-none"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-sm focus:border-[color:var(--zs-color-accent,#065f46)] focus:outline-none"
             />
           </label>
           {checkout?.collectEmail ? (
@@ -300,7 +300,7 @@ export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponen
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-sm focus:border-emerald-600 focus:outline-none"
+                className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-sm focus:border-[color:var(--zs-color-accent,#065f46)] focus:outline-none"
               />
             </label>
           ) : null}
@@ -311,7 +311,7 @@ export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponen
               rows={3}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-sm focus:border-emerald-600 focus:outline-none"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-sm focus:border-[color:var(--zs-color-accent,#065f46)] focus:outline-none"
             />
           </label>
 
@@ -346,7 +346,7 @@ export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponen
                   <label
                     key={i}
                     className={`flex cursor-pointer items-center justify-between rounded-md border px-3 py-2.5 text-sm ${
-                      i === shippingIndex ? 'border-emerald-600 bg-emerald-50' : 'border-neutral-300'
+                      i === shippingIndex ? 'border-[color:var(--zs-color-accent,#065f46)] bg-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_7%,white)]' : 'border-neutral-300'
                     }`}
                   >
                     <span className="flex items-center gap-2">
@@ -369,12 +369,12 @@ export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponen
             {settings.codLabel || 'Cash on delivery'} — pay when your order arrives.
           </p>
 
-          {status === 'error' && error ? <p className="text-sm font-medium text-emerald-700">{error}</p> : null}
+          {status === 'error' && error ? <p className="text-sm font-medium text-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_82%,black)]">{error}</p> : null}
 
           <button
             type="submit"
             disabled={status === 'submitting' || outOfStock}
-            className="w-full rounded-md bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-800 disabled:opacity-60"
+            className="w-full rounded-md bg-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_82%,black)] px-4 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_70%,black)] disabled:opacity-60"
           >
             {outOfStock ? 'Out of stock' : status === 'submitting' ? 'Placing order…' : settings.submitButtonText || 'Place order'}
           </button>
@@ -413,7 +413,7 @@ export function OrderForm({ settings, storeSlug, renderBlocks }: SectionComponen
             </dl>
             <div className="flex justify-between border-t border-neutral-200 pt-4">
               <dt className="text-sm font-bold text-neutral-900">Total</dt>
-              <dd className="text-lg font-black text-emerald-700">{money(currency, total)}</dd>
+              <dd className="text-lg font-black text-[color:color-mix(in_srgb,var(--zs-color-accent,#065f46)_82%,black)]">{money(currency, total)}</dd>
             </div>
           </div>
         </div>

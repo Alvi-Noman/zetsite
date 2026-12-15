@@ -39,7 +39,7 @@ export function ChecklistFeatures({ settings, blocks }: SectionComponentProps<Ch
           {items.map((item, i) => (
             <div
               key={i}
-              className="flex items-start gap-3.5 rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm shadow-purple-500/5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:shadow-purple-500/10"
+              className="flex items-start gap-3.5 rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm shadow-[color:color-mix(in_srgb,color-mix(in_srgb,var(--zs-color-primary,#7c3aed)_88%,white)_5%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:shadow-[color:color-mix(in_srgb,color-mix(in_srgb,var(--zs-color-primary,#7c3aed)_88%,white)_10%,transparent)]"
             >
               <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff71cd] to-[#9b51e0] text-white shadow-sm">
                 <Check size={14} strokeWidth={3} />

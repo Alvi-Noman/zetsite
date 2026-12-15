@@ -1,3 +1,4 @@
+import { peekPageData } from '@zetsite/theme-kit';
 import type { AudienceVariant, LandingPagePixels, LandingPageSeo, LandingPageThemeId, PageMeta, PageSection, ThemeGlobalSettings, ThemeId } from '@zetsite/shared';
 
 export interface PublishedPage {
@@ -10,9 +11,17 @@ export interface PublishedPage {
   store: { id: string; name: string; slug: string };
 }
 
+const pagePath = (storeSlug: string, page: string) => `/api/v1/storefront/${storeSlug}/page/${page}`;
+
+export function peekPublishedPage(storeSlug: string, page: string): PublishedPage | null | undefined {
+  return peekPageData<PublishedPage>(pagePath(storeSlug, page));
+}
+
 export async function fetchPublishedPage(storeSlug: string, page: string): Promise<PublishedPage | null> {
+  const embedded = peekPublishedPage(storeSlug, page);
+  if (embedded !== undefined) return embedded;
   try {
-    const res = await fetch(`/api/v1/storefront/${storeSlug}/page/${page}`);
+    const res = await fetch(pagePath(storeSlug, page));
     if (!res.ok) return null;
     const data = await res.json();
     return data.success ? (data as PublishedPage) : null;
@@ -53,18 +62,24 @@ export type LandingPageFetchResult =
   | { kind: 'password-required' }
   | { kind: 'not-found'; unavailableRedirect: boolean };
 
+/** Keeps a visitor on the same A/B version. The server's cookie wins, so both sides pick the same one. */
 function readVisitorId(): string {
   try {
     const key = 'zetsite_visitor_id';
-    let id = localStorage.getItem(key);
-    if (!id) {
-      id = crypto.randomUUID();
-      localStorage.setItem(key, id);
-    }
+    const cookie = document.cookie.match(/(?:^|; )zetsite_visitor_id=([\w-]+)/)?.[1];
+    let id = cookie ?? localStorage.getItem(key);
+    if (!id) id = crypto.randomUUID();
+    localStorage.setItem(key, id);
     return id;
   } catch {
     return '';
   }
+}
+
+/** The landing page the server rendered, if it did. Password-protected and preview pages never are. */
+export function peekLandingPage(storeSlug: string, handle: string | undefined): PublishedLandingPage | null | undefined {
+  if (!handle) return null;
+  return peekPageData<PublishedLandingPage>(`/api/v1/storefront/${storeSlug}/landing/${handle}`);
 }
 
 export async function fetchLandingPage(storeSlug: string, handle: string, password?: string): Promise<LandingPageFetchResult> {

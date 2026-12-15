@@ -25,7 +25,7 @@ export default function InsertLine({ theme, onAdd }: { theme: Theme; onAdd: (typ
         className={`absolute inset-x-1 top-1/2 z-10 flex -translate-y-1/2 items-center opacity-0 transition-opacity group-hover/insert:opacity-100 ${open ? 'opacity-100' : ''}`}
       >
         <span className="h-px flex-1 bg-link" />
-        <span className="mx-1 flex h-4 w-4 items-center justify-center rounded-full bg-link text-white">
+        <span className="mx-1 flex h-4 w-4 items-center justify-center rounded-full bg-link text-accent-ink">
           <Plus size={11} />
         </span>
         <span className="h-px flex-1 bg-link" />

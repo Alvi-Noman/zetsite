@@ -1,5 +1,5 @@
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
-import { backgroundImageSet } from '@zetsite/theme-kit';
+import { CoverImage } from '@zetsite/theme-kit';
 
 export interface HeroFullBleedSettings {
   imageUrl: string;
@@ -24,15 +24,12 @@ export const heroFullBleedSchema: SectionSchema = {
   defaultSettings: { imageUrl: '', badgeText: 'New arrival', overlayOpacity: 0.45 },
 };
 
-export function HeroFullBleed({ settings, renderBlocks }: SectionComponentProps<HeroFullBleedSettings>) {
+export function HeroFullBleed({ settings, renderBlocks, priority }: SectionComponentProps<HeroFullBleedSettings>) {
   const overlay = `linear-gradient(to top, rgba(0,0,0,${Math.min(1, settings.overlayOpacity + 0.25)}), rgba(0,0,0,${settings.overlayOpacity}) 40%, rgba(0,0,0,0.05))`;
   return (
     <section className="relative flex min-h-[420px] items-end overflow-hidden px-6 py-10 sm:min-h-[520px]">
       {settings.imageUrl ? (
-        <div
-          className="absolute inset-0"
-          style={{ backgroundImage: `${overlay}, ${backgroundImageSet(settings.imageUrl)}`, backgroundSize: 'cover', backgroundPosition: 'center' }}
-        />
+        <CoverImage src={settings.imageUrl} overlay={overlay} priority={priority} />
       ) : (
         <div className="absolute inset-0 bg-neutral-800" style={{ backgroundImage: overlay }} />
       )}

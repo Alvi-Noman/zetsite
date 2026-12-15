@@ -1,5 +1,5 @@
 import type { Theme } from '@zetsite/theme-kit';
-import { createSectionRegistry } from '@zetsite/theme-kit';
+import { createSectionRegistry, Marquee, marqueeSchema } from '@zetsite/theme-kit';
 import { Header, headerSchema } from './sections/Header.js';
 import { Hero, heroSchema } from './sections/Hero.js';
 import { FeaturedCollection, featuredCollectionSchema } from './sections/FeaturedCollection.js';
@@ -59,6 +59,7 @@ export const advertorialTheme: Theme = {
   id: 'advertorial',
   name: 'Advertorial',
   sections: createSectionRegistry([
+    { schema: marqueeSchema, Component: Marquee },
     { schema: headerSchema, Component: Header },
     { schema: heroSchema, Component: Hero },
     { schema: heroSlideshowSchema, Component: HeroSlideshow },
@@ -120,8 +121,12 @@ export const advertorialTheme: Theme = {
     { key: 'colors.accent', type: 'color', label: 'Accent', default: '#dc2626' },
   ],
   defaultGlobalSettings: {
-    colors: { primary: '#111111', background: '#ffffff', text: '#111111', accent: '#dc2626' },
-    fonts: { heading: 'Inter', body: 'Inter' },
+    // Editorial-commerce: newsy serif headlines, friendly sans, rounded pill CTAs.
+    colors: { primary: '#BE123C', background: '#ffffff', text: '#111111', accent: '#F43F5E' },
+    fonts: { heading: 'DM Serif Display', body: 'DM Sans' },
+    typography: { headingWeight: 400, headingTracking: -0.01, headingCase: 'none' },
+    buttons: { radius: 4, case: 'none', weight: 700, shadow: 'none' },
+    media: { radius: 4 },
   },
   templates: {
     Product: ProductTemplate,

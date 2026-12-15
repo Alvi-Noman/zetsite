@@ -1,12 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import Logo from '@/components/Logo';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Input } from '@/components/ui';
+import SubdomainField, { toSubdomain, type SubdomainStatus } from '@/components/SubdomainField';
 
 export default function SignupPage() {
   const { signup } = useAuth();
   const navigate = useNavigate();
   const [storeName, setStoreName] = useState('');
+  const [subdomain, setSubdomain] = useState('');
+  const [subdomainEdited, setSubdomainEdited] = useState(false);
+  const [subdomainStatus, setSubdomainStatus] = useState<SubdomainStatus>('idle');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +22,7 @@ export default function SignupPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await signup(email, password, storeName);
+      await signup(email, password, storeName, subdomain.replace(/-+$/, '') || undefined);
       navigate('/home');
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'Sign up failed');
@@ -27,11 +32,14 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-secondary">
+    <div className="flex min-h-screen items-center justify-center bg-canvas bg-[radial-gradient(60%_50%_at_50%_110%,rgb(var(--accent-rgb)_/_0.14),transparent)] px-4 py-8">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm rounded-lg border border-border bg-surface p-8 shadow-sm"
+        className="w-full max-w-sm rounded-xl border border-border bg-surface p-7"
       >
+        <div className="mb-7">
+          <Logo />
+        </div>
         <h1 className="mb-6 text-xl font-semibold text-ink">Create your ZetSite account</h1>
 
         {error && (
@@ -46,10 +54,27 @@ export default function SignupPage() {
           required
           minLength={2}
           value={storeName}
-          onChange={(e) => setStoreName(e.target.value)}
+          onChange={(e) => {
+            setStoreName(e.target.value);
+            if (!subdomainEdited) setSubdomain(toSubdomain(e.target.value).replace(/-+$/, ''));
+          }}
           placeholder="My Store"
           className="mb-4"
         />
+
+        <label htmlFor="store-address" className="mb-1 block text-sm font-medium text-ink-secondary">
+          Store address
+        </label>
+        <SubdomainField
+          id="store-address"
+          value={subdomain}
+          onChange={(v) => {
+            setSubdomain(v);
+            setSubdomainEdited(true);
+          }}
+          onStatus={setSubdomainStatus}
+        />
+        <p className="mb-4 mt-1.5 text-xs text-ink-tertiary">Your free store address. You can connect your own domain later.</p>
 
         <label className="mb-1 block text-sm font-medium text-ink-secondary">Email</label>
         <Input
@@ -70,7 +95,7 @@ export default function SignupPage() {
           className="mb-6"
         />
 
-        <Button type="submit" variant="primary" disabled={submitting} className="w-full">
+        <Button type="submit" variant="primary" disabled={submitting || subdomainStatus === 'unavailable' || subdomainStatus === 'checking'} className="w-full">
           {submitting ? 'Creating account...' : 'Sign up'}
         </Button>
 

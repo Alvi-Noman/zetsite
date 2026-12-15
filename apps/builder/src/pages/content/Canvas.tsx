@@ -1,6 +1,6 @@
 import { Copy, Trash2, ChevronUp, ChevronDown, Clipboard } from 'lucide-react';
 import clsx from 'clsx';
-import type { PageBlock, PageSection } from '@zetsite/shared';
+import type { PageBlock, PageSection, ThemeGlobalSettings } from '@zetsite/shared';
 import type { Theme } from '@zetsite/theme-kit';
 import {
   getSection,
@@ -9,6 +9,10 @@ import {
   getSectionWrapperStyle,
   sectionCssScopeClass,
   SectionCustomCss,
+  ZS_PAGE_CONTAINER_STYLE,
+  ZS_MOBILE_BASE_CSS,
+  ThemeDesignStyles,
+  blockCssScopeClass,
   FallbackSection,
 } from '@zetsite/theme-kit';
 
@@ -37,6 +41,7 @@ export default function Canvas({
   onCopyStyle,
   onPasteStyle,
   clipboardStyleType,
+  design,
 }: {
   sections: PageSection[];
   theme: Theme;
@@ -54,6 +59,8 @@ export default function Canvas({
   onCopyStyle: (id: string) => void;
   onPasteStyle: (id: string) => void;
   clipboardStyleType: string | null;
+  /** Theme design settings (fonts, buttons, heading style) applied to the frame. */
+  design: ThemeGlobalSettings;
 }) {
   function renderCanvasBlocks(
     sectionId: string,
@@ -71,7 +78,7 @@ export default function Canvas({
         return (
           <div
             key={block.id}
-            className="relative group/block"
+            className={clsx('relative group/block', blockCssScopeClass(block))}
             onClick={(e) => {
               e.stopPropagation();
               onSelectBlock(sectionId, block.id);
@@ -94,15 +101,18 @@ export default function Canvas({
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-neutral-100 p-6">
+    <div className="h-full overflow-y-auto bg-canvas p-6">
       <div
         onClickCapture={(e) => {
           const anchor = (e.target as HTMLElement).closest('a');
           if (anchor) e.preventDefault();
         }}
-        className="mx-auto border border-border bg-white shadow-sm transition-[width] duration-200"
-        style={{ width: DEVICE_WIDTH[device], maxWidth: '100%' }}
+        className="zs-canvas zs-theme mx-auto border border-border bg-white shadow-sm transition-[width] duration-200"
+        // zs-page container: per-device Style values (container queries) follow this frame's width.
+        style={{ width: DEVICE_WIDTH[device], maxWidth: '100%', ...ZS_PAGE_CONTAINER_STYLE }}
       >
+        <style>{ZS_MOBILE_BASE_CSS}</style>
+        <ThemeDesignStyles settings={design} />
         {sections.length === 0 ? (
           <div className="p-16 text-center text-sm text-neutral-400">
             Add a section from the panel on the left to see it here.
@@ -135,7 +145,7 @@ export default function Canvas({
                     'pointer-events-none absolute inset-0 z-10 border-2 transition-colors',
                     selected
                       ? 'border-link'
-                      : 'border-transparent group-hover/section:border-link/40',
+                      : 'border-transparent group-hover/section:border-link',
                   )}
                 />
                 {selected && (
@@ -218,14 +228,16 @@ export default function Canvas({
                   </div>
                 )}
                 {def ? (
-                  <def.Component
-                    settings={settings}
-                    storeSlug={storeSlug}
-                    onFieldChange={(key, value) => onFieldChange(section.id, key, value)}
-                    blocks={section.blocks}
-                    renderBlocks={(filter) => <>{renderCanvasBlocks(section.id, section.blocks, filter)}</>}
-                    onBlockFieldChange={(blockId, key, value) => onBlockFieldChange(section.id, blockId, key, value)}
-                  />
+                  <div className="zs-root">
+                    <def.Component
+                      settings={settings}
+                      storeSlug={storeSlug}
+                      onFieldChange={(key, value) => onFieldChange(section.id, key, value)}
+                      blocks={section.blocks}
+                      renderBlocks={(filter) => <>{renderCanvasBlocks(section.id, section.blocks, filter)}</>}
+                      onBlockFieldChange={(blockId, key, value) => onBlockFieldChange(section.id, blockId, key, value)}
+                    />
+                  </div>
                 ) : (
                   <FallbackSection type={section.type} />
                 )}

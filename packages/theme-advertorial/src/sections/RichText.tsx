@@ -101,15 +101,14 @@ export function RichText({ settings, blocks, renderBlocks }: SectionComponentPro
   ) : null;
 
   return (
-    <section
-      className={`px-6 py-10 mx-auto ${widthClass(settings.width, 'max-w-5xl')}`}
-      style={{ backgroundColor: settings.backgroundColor }}
-    >
+    <section className="px-6 py-10" style={{ backgroundColor: settings.backgroundColor }}>
+      <div className={`mx-auto ${widthClass(settings.width, 'max-w-5xl')}`}>
       {zoomStyle ? <style>{AMBIENT_ZOOM_KEYFRAMES}</style> : null}
       <div className={`flex flex-col md:flex-row ${rowAlign}`} style={{ gap: settings.gap ?? 40 }}>
         {hasImage && imageFirst ? imageBlock : null}
         {textBlock}
         {hasImage && !imageFirst ? imageBlock : null}
+      </div>
       </div>
     </section>
   );

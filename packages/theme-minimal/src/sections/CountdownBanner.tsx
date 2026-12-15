@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SectionComponentProps, SectionSchema } from '@zetsite/theme-kit';
-import { ALIGN_FIELD, ALIGN_CLASS, type ContentAlign } from '@zetsite/theme-kit';
+import { initialNow, ALIGN_FIELD, ALIGN_CLASS, type ContentAlign } from '@zetsite/theme-kit';
 
 export interface CountdownBannerSettings {
   targetDate: string;
@@ -35,7 +35,7 @@ export const countdownBannerSchema: SectionSchema = {
 };
 
 function useCountdown(targetDate: string) {
-  const [remaining, setRemaining] = useState(() => (targetDate ? new Date(targetDate).getTime() - Date.now() : 0));
+  const [remaining, setRemaining] = useState(() => (targetDate ? new Date(targetDate).getTime() - initialNow() : 0));
 
   useEffect(() => {
     if (!targetDate) return;

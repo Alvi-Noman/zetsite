@@ -34,7 +34,7 @@ interface FaqItemData {
 
 function FaqRow({ item, open, onToggle }: { item: FaqItemData; open: boolean; onToggle: () => void }) {
   return (
-    <div className={`rounded-xl border transition-colors ${open ? 'border-purple-100 bg-purple-50/60' : 'border-neutral-100 bg-white'}`}>
+    <div className={`rounded-xl border transition-colors ${open ? 'border-[color:color-mix(in_srgb,var(--zs-color-primary,#7c3aed)_14%,white)] bg-[color:color-mix(in_srgb,color-mix(in_srgb,var(--zs-color-primary,#7c3aed)_7%,white)_60%,transparent)]' : 'border-neutral-100 bg-white'}`}>
       <button
         type="button"
         onClick={onToggle}
@@ -42,7 +42,7 @@ function FaqRow({ item, open, onToggle }: { item: FaqItemData; open: boolean; on
       >
         {item.question}
         <span
-          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors ${open ? 'bg-gradient-to-br from-[#ff71cd] to-[#9b51e0] text-white' : 'bg-neutral-100 text-neutral-500'}`}
+          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors ${open ? 'bg-gradient-to-br from-[color:var(--zs-color-primary,#3b2416)] to-[color:color-mix(in_srgb,var(--zs-color-primary,#3b2416)_65%,var(--zs-color-accent,#f59e0b))] text-white' : 'bg-neutral-100 text-neutral-500'}`}
         >
           <ChevronDown size={14} className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
         </span>

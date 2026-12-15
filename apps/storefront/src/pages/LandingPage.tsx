@@ -2,14 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   renderSections,
+  mergeGlobalSettings,
+  ThemeDesignStyles,
+  THEME_SCOPE_CLASS,
   fetchStorefrontProduct,
   sendStorefrontPixelEvent,
   trackPixelAddToCart,
+  initMetaPixel,
+  setCurrentLandingPage,
+  whenActivated,
+  currentSearch,
   createIdempotencyKey,
   type StorefrontProduct,
 } from '@zetsite/theme-kit';
 import { LANDING_PAGE_THEME_RENDERERS } from '@zetsite/shared/landingThemes';
-import { fetchLandingPage, fetchLandingPagePreview, trackLandingPageEvent, type PublishedLandingPage } from '../lib/api';
+import { fetchLandingPage, fetchLandingPagePreview, peekLandingPage, trackLandingPageEvent, type PublishedLandingPage } from '../lib/api';
 import { useThemeById } from '../hooks/useThemeById';
 
 // Meta's pixel/CAPI value+currency fields want an ISO 4217 code, not a
@@ -45,7 +52,8 @@ function useAddToCartOnOrderCta(storeSlug: string, page: PublishedLandingPage | 
 
   useEffect(() => {
     if (!page) return;
-    const orderSection = page.sections.find((s) => s.type === 'orderForm');
+    // Theme order forms are `orderForm`; template-built pages use `lpOrder`.
+    const orderSection = page.sections.find((s) => s.type === 'orderForm' || s.type === 'lpOrder');
     const productId = orderSection?.settings?.productId;
     if (typeof productId !== 'string' || !productId) return;
     let cancelled = false;
@@ -74,8 +82,9 @@ function useAddToCartOnOrderCta(storeSlug: string, page: PublishedLandingPage | 
   }, [page]);
 }
 
-function applyContentOverrides(page: PublishedLandingPage): PublishedLandingPage {
-  const params = new URLSearchParams(window.location.search);
+/** `returning: false` applies only what the server can know (the ad link), not the shopper's visit history. */
+function applyContentOverrides(page: PublishedLandingPage, { returning = true } = {}): PublishedLandingPage {
+  const params = new URLSearchParams(currentSearch());
   const utmSource = params.get('utm_source');
   let heroHeadingOverride: string | undefined;
 
@@ -84,7 +93,7 @@ function applyContentOverrides(page: PublishedLandingPage): PublishedLandingPage
     if (match?.heroHeading) heroHeadingOverride = match.heroHeading;
   }
 
-  if (!heroHeadingOverride && page.returningVisitorHeading) {
+  if (returning && !heroHeadingOverride && page.returningVisitorHeading) {
     try {
       const key = `zetsite_visited_${page.slug}`;
       if (localStorage.getItem(key)) heroHeadingOverride = page.returningVisitorHeading;
@@ -159,11 +168,10 @@ function injectHead(page: PublishedLandingPage) {
     scripts.push(s, inline);
   }
   if (page.pixels.facebookPixelId) {
-    const inline = document.createElement('script');
-    inline.setAttribute('data-zetsite-lp', '1');
-    inline.textContent = `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${page.pixels.facebookPixelId}');fbq('track','PageView');`;
-    document.head.appendChild(inline);
-    scripts.push(inline);
+    // Through the shared pixel module (not a separate inline snippet), so
+    // this page's pixel also receives AddToCart / InitiateCheckout /
+    // Purchase, and can't race the store-wide pixel's loader.
+    initMetaPixel(page.pixels.facebookPixelId);
   }
   if (page.pixels.tiktokPixelId) {
     const inline = document.createElement('script');
@@ -190,13 +198,26 @@ function injectHead(page: PublishedLandingPage) {
 export function LandingPage({ storeSlug }: { storeSlug: string }) {
   const { handle } = useParams<{ handle: string }>();
   const navigate = useNavigate();
-  const [page, setPage] = useState<PublishedLandingPage | null | undefined>(undefined);
+  // What the server rendered, when it rendered this page.
+  const [embedded] = useState(() => peekLandingPage(storeSlug, handle));
+  const [embeddedHandle] = useState(handle);
+  const [page, setPage] = useState<PublishedLandingPage | null | undefined>(
+    () => embedded && applyContentOverrides(embedded, { returning: false }),
+  );
   const [passwordRequired, setPasswordRequired] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [passwordError, setPasswordError] = useState(false);
   const tracked = useRef(false);
   const theme = useThemeById(page ? LANDING_PAGE_THEME_RENDERERS[page.themeId] : undefined);
   useAddToCartOnOrderCta(storeSlug, page);
+
+  // Orders and tracking calls made while this page is on screen carry its id
+  // (sale attribution + Conversions API events to this page's own pixel).
+  const pageId = page?.id ?? null;
+  useEffect(() => {
+    setCurrentLandingPage(pageId);
+    return () => setCurrentLandingPage(null);
+  }, [pageId]);
 
   async function load(password?: string) {
     if (!handle) return;
@@ -227,19 +248,29 @@ export function LandingPage({ storeSlug }: { storeSlug: string }) {
   }
 
   useEffect(() => {
+    if (embedded && embeddedHandle === handle) {
+      // Already on screen; only a returning visitor's headline is left to apply.
+      if (embedded.returningVisitorHeading) setPage(applyContentOverrides(embedded));
+      return;
+    }
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeSlug, handle]);
 
   useEffect(() => {
     if (!page) return;
-    const cleanup = injectHead(page);
-    if (!tracked.current) {
-      tracked.current = true;
-      trackLandingPageEvent(storeSlug, page.id, 'view');
-    }
-    return cleanup;
-  }, [page, storeSlug]);
+    // Pixels, analytics and the view count wait until a prerendered page is really shown.
+    return whenActivated(() => {
+      const cleanup = injectHead(page);
+      if (!tracked.current) {
+        tracked.current = true;
+        trackLandingPageEvent(storeSlug, page.id, 'view');
+      }
+      return cleanup;
+    });
+    // By id: swapping in a personalised headline must not load the pixels a second time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageId, storeSlug]);
 
   useEffect(() => {
     if (!page) return;
@@ -290,5 +321,10 @@ export function LandingPage({ storeSlug }: { storeSlug: string }) {
     return <div className="px-6 py-24 text-center text-neutral-400">Loading…</div>;
   }
 
-  return <>{renderSections(page.sections, theme, storeSlug, { ignoreSchedule: !!new URLSearchParams(window.location.search).get('preview') })}</>;
+  return (
+    <div className={THEME_SCOPE_CLASS} style={{ display: 'contents' }}>
+      <ThemeDesignStyles settings={mergeGlobalSettings(theme.defaultGlobalSettings, page.globalSettings)} paintPage />
+      {renderSections(page.sections, theme, storeSlug, { ignoreSchedule: !!new URLSearchParams(currentSearch()).get('preview') })}
+    </div>
+  );
 }

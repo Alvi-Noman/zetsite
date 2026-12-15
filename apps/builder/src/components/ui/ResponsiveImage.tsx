@@ -83,7 +83,7 @@ export default function ResponsiveImage({
           fetchPriority={priority ? 'high' : 'auto'}
           onLoad={() => setLoaded(true)}
           className={clsx(
-            'relative h-full w-full object-cover transition-opacity duration-300',
+            'relative h-full w-full bg-photo object-cover transition-opacity duration-300',
             loaded || !variants?.placeholder ? 'opacity-100' : 'opacity-0',
             className,
           )}

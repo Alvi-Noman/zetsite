@@ -6,6 +6,9 @@ export interface TestimonialsSettings {
   width: ContentWidth;
   autoplay: boolean;
   autoplaySeconds: number;
+  layout: 'grid' | 'spotlight';
+  backgroundColor: string;
+  textColor: string;
 }
 
 export const testimonialsSchema: SectionSchema = {
@@ -17,11 +20,25 @@ export const testimonialsSchema: SectionSchema = {
     { type: 'testimonial', settings: {} },
   ],
   fields: [
+    {
+      key: 'layout',
+      type: 'select',
+      label: 'Layout',
+      default: 'grid',
+      tab: 'style',
+      display: 'buttons',
+      options: [
+        { label: 'Card wall', value: 'grid' },
+        { label: 'One big quote', value: 'spotlight' },
+      ],
+    },
+    { key: 'backgroundColor', type: 'color', label: 'Background', default: '#ffffff', tab: 'style' },
+    { key: 'textColor', type: 'color', label: 'Text color', default: '#000000', tab: 'style' },
     WIDTH_FIELD,
-    { key: 'autoplay', type: 'boolean', label: 'Autoplay', default: false, tab: 'advanced' },
+    { key: 'autoplay', type: 'boolean', label: 'Autoplay (big quote layout)', default: false, tab: 'advanced' },
     { key: 'autoplaySeconds', type: 'number', label: 'Autoplay interval (seconds)', default: 5, tab: 'advanced' },
   ],
-  defaultSettings: { width: 'page', autoplay: false, autoplaySeconds: 5 },
+  defaultSettings: { width: 'page', autoplay: false, autoplaySeconds: 5, layout: 'grid', backgroundColor: '#ffffff', textColor: '#000000' },
 };
 
 interface TestimonialData {
@@ -32,48 +49,79 @@ interface TestimonialData {
 }
 
 function Stars({ rating }: { rating: number }) {
-  return <div className="text-sm mb-2">{'★'.repeat(Math.max(0, Math.min(5, rating))).padEnd(5, '☆')}</div>;
+  const n = Math.max(0, Math.min(5, Math.round(rating)));
+  return (
+    <div className="flex gap-0.5" aria-label={`${n} out of 5 stars`}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <span key={i} className={`flex h-5 w-5 items-center justify-center text-[11px] ${i < n ? 'bg-[var(--zs-color-accent,#D4FF3F)] text-black' : 'border border-current opacity-30'}`}>
+          ★
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Author({ item }: { item: TestimonialData }) {
+  return (
+    <div className="flex items-center gap-3">
+      {item.avatarUrl ? <ResponsiveImage sizes="48px" src={item.avatarUrl} alt="" className="h-10 w-10 border-2 border-current object-cover" /> : null}
+      <div>
+        <p className="text-xs font-extrabold uppercase tracking-widest">{item.author}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-widest opacity-50">Verified buyer</p>
+      </div>
+    </div>
+  );
 }
 
 export function Testimonials({ settings, blocks, renderBlocks }: SectionComponentProps<TestimonialsSettings>) {
   const items = (blocks ?? []).filter((b) => b.type === 'testimonial').map((b) => b.settings as TestimonialData);
   const [index, setIndex] = useState(0);
-  const item = items[index];
+  const item = items[Math.min(index, items.length - 1)];
+  const spotlight = settings.layout === 'spotlight';
 
   useEffect(() => {
-    if (!settings.autoplay || items.length < 2) return;
+    if (!spotlight || !settings.autoplay || items.length < 2) return;
     const timer = setInterval(() => setIndex((i) => (i + 1) % items.length), (settings.autoplaySeconds || 5) * 1000);
     return () => clearInterval(timer);
-  }, [settings.autoplay, settings.autoplaySeconds, items.length]);
+  }, [spotlight, settings.autoplay, settings.autoplaySeconds, items.length]);
 
   return (
-    <section className={`px-6 py-20 mx-auto text-center bg-white ${widthClass(settings.width, 'max-w-3xl')}`}>
-      <div className="mb-12">{renderBlocks?.((b) => b.type === 'heading')}</div>
-      {item ? (
-        <>
-          <Stars rating={item.rating ?? 5} />
-          <p className="text-xl text-neutral-800 font-medium">&ldquo;{item.quote}&rdquo;</p>
-          <div className="mt-6 flex items-center justify-center gap-2">
-            {item.avatarUrl ? <ResponsiveImage src={item.avatarUrl} alt="" className="h-8 w-8 object-cover" /> : null}
-            <span className="text-xs font-bold uppercase tracking-wide text-neutral-900">{item.author}</span>
+    <section className="px-5 py-16 md:px-10 md:py-24" style={{ backgroundColor: settings.backgroundColor || '#ffffff', color: settings.textColor || '#000000' }}>
+      <div className={`mx-auto ${widthClass(settings.width, 'max-w-7xl')}`}>
+        <div className={`mb-10 ${spotlight ? 'text-center' : ''}`}>{renderBlocks?.((b) => b.type === 'heading')}</div>
+        {!item ? (
+          <p className="text-sm opacity-50">Add a testimonial block</p>
+        ) : spotlight ? (
+          <div className="mx-auto flex max-w-4xl flex-col items-center gap-8 text-center">
+            <Stars rating={item.rating ?? 5} />
+            <p className="zs-font-heading uppercase" style={{ fontSize: 'clamp(26px, 3.8cqw, 52px)', lineHeight: 1 }}>
+              “{item.quote}”
+            </p>
+            <Author item={item} />
+            {items.length > 1 ? (
+              <div className="flex gap-2">
+                {items.map((_, i) => (
+                  <button key={i} type="button" onClick={() => setIndex(i)} className="py-2" aria-label={`Show testimonial ${i + 1}`}>
+                    <span className={`block h-[3px] w-10 ${i === index ? 'bg-current' : 'bg-current opacity-25'}`} />
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
-          {items.length > 1 && (
-            <div className="mt-8 flex justify-center gap-2">
-              {items.map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setIndex(i)}
-                  className={`h-1 w-8 transition-colors ${i === index ? 'bg-black' : 'bg-neutral-300'}`}
-                  aria-label={`Show testimonial ${i + 1}`}
-                />
-              ))}
-            </div>
-          )}
-        </>
-      ) : (
-        <p className="text-sm text-neutral-400">Add a testimonial block</p>
-      )}
+        ) : (
+          <div className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+            {items.map((t, i) => (
+              <figure key={i} className="flex w-[82%] shrink-0 snap-start flex-col justify-between gap-8 border-2 border-current p-6 md:w-auto">
+                <div className="space-y-5">
+                  <Stars rating={t.rating ?? 5} />
+                  <blockquote className="text-lg font-bold leading-snug">“{t.quote}”</blockquote>
+                </div>
+                <Author item={t} />
+              </figure>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

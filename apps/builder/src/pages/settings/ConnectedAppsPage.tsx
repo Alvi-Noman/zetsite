@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Button, Card, Badge } from '@/components/ui';
+import { Button, Card, Badge, PageLoading } from '@/components/ui';
 
 interface ConnectionRow {
   id: string;
@@ -35,16 +35,16 @@ export default function ConnectedAppsPage() {
   return (
     <div className="max-w-2xl">
       <div className="mb-6">
-        <h2 className="text-2xl font-semibold text-ink">Connected apps</h2>
+        <h2 className="text-2xl font-semibold tracking-tight text-ink">Connected apps</h2>
         <p className="mt-1 text-sm text-ink-secondary">
           Other apps connected to this store — data stays in sync automatically while connected.
         </p>
       </div>
 
-      {active === null && <p className="text-sm text-ink-secondary">Loading…</p>}
+      {active === null && <PageLoading />}
 
       {active?.length === 0 && (
-        <div className="flex min-h-[160px] flex-col items-center justify-center rounded-md border border-dashed border-border bg-surface text-center">
+        <div className="flex min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface text-center">
           <p className="text-sm font-medium text-ink">No apps connected yet</p>
           <p className="mt-1 max-w-sm text-sm text-ink-secondary">
             Connect from ZetSales' Integrations page to sync your products and orders here.

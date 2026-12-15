@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Phone, Trash2, Copy, Check } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Card, IconButton, Badge } from '@/components/ui';
+import { Card, IconButton, Badge, PageLoading } from '@/components/ui';
+import { money, relativeTime } from '@/lib/format';
+import { useCurrency } from '@/lib/queries';
 
 interface AbandonedCheckoutRow {
   id: string;
@@ -19,17 +21,6 @@ interface AbandonedCheckoutRow {
   total: number;
   createdAt: string;
   updatedAt: string;
-}
-
-function relativeTime(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.round(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  return `${days}d ago`;
 }
 
 function CopyButton({ value }: { value: string }) {
@@ -50,6 +41,7 @@ function CopyButton({ value }: { value: string }) {
 
 export default function AbandonedCheckoutsPage() {
   const [checkouts, setCheckouts] = useState<AbandonedCheckoutRow[] | null>(null);
+  const currency = useCurrency();
 
   function load() {
     api.get('/abandoned-checkouts').then((res) => setCheckouts(res.data.checkouts));
@@ -65,16 +57,16 @@ export default function AbandonedCheckoutsPage() {
   return (
     <div>
       <div className="mb-6">
-        <h2 className="text-2xl font-semibold text-ink">Abandoned checkouts</h2>
+        <h2 className="text-2xl font-semibold tracking-tight text-ink">Abandoned checkouts</h2>
         <p className="mt-1 text-sm text-ink-secondary">
           Shoppers who entered a phone number on checkout but left before placing the order — follow up to recover the sale.
         </p>
       </div>
 
-      {checkouts === null && <p className="text-sm text-ink-secondary">Loading…</p>}
+      {checkouts === null && <PageLoading />}
 
       {checkouts?.length === 0 && (
-        <div className="flex min-h-[240px] flex-col items-center justify-center rounded-md border border-dashed border-border bg-surface text-center">
+        <div className="flex min-h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface text-center">
           <p className="text-sm font-medium text-ink">No abandoned checkouts</p>
           <p className="mt-1 max-w-sm text-sm text-ink-secondary">
             When a shopper starts checkout (enters a phone number) but leaves without ordering, they&apos;ll show up here.
@@ -109,16 +101,16 @@ export default function AbandonedCheckoutsPage() {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       {c.productImage ? (
-                        <img src={c.productImage} alt="" className="h-8 w-8 shrink-0 rounded object-cover" />
+                        <img src={c.productImage} alt="" className="h-8 w-8 shrink-0 rounded bg-photo object-cover" />
                       ) : null}
                       <span className="text-ink-secondary">
                         {c.productTitle ?? '—'}
-                        {c.variantLabel ? <span className="text-ink-muted"> · {c.variantLabel}</span> : null}
+                        {c.variantLabel ? <span className="text-ink-tertiary"> · {c.variantLabel}</span> : null}
                       </span>
                     </div>
                   </td>
                   <td className="px-4 py-3 text-ink-secondary">{c.quantity}</td>
-                  <td className="px-4 py-3 font-medium text-ink">{c.total.toFixed(2)}</td>
+                  <td className="px-4 py-3 font-medium text-ink">{money(c.total ?? 0, currency)}</td>
                   <td className="px-4 py-3">
                     <Badge tone="warning">{relativeTime(c.updatedAt)}</Badge>
                   </td>

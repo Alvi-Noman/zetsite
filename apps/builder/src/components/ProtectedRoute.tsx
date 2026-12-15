@@ -1,4 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom';
+import Logo from '@/components/Logo';
 import { useAuth } from '@/context/AuthContext';
 
 export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -7,8 +8,8 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-ink-secondary">
-        Loading...
+      <div role="status" aria-label="Loading" className="page-loading flex min-h-screen items-center justify-center">
+        <Logo />
       </div>
     );
   }
