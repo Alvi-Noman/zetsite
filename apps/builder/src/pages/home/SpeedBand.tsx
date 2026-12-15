@@ -1,4 +1,5 @@
-import { LIMIT, useSpeedReplay } from '@/components/speed/useSpeedReplay';
+import { SPEED_LIMIT } from '@zetsite/design-system/speed-track';
+import { useSpeedReplay } from '@/components/speed/useSpeedReplay';
 import type { Dashboard } from '@/lib/queries';
 
 /**
@@ -10,7 +11,7 @@ export default function SpeedBand({ speed }: { speed: Dashboard['speed'] }) {
   const open = speed ? speed.ms / 1000 : null;
   const { bandRef, canvasRef, laneRef, numberRef, digitsRef, replay, slow, scale } = useSpeedReplay(open);
 
-  const gap = open === null ? 0 : Math.abs(LIMIT - open);
+  const gap = open === null ? 0 : Math.abs(SPEED_LIMIT - open);
   const openAt = open === null ? 0 : (open / scale) * 100;
 
   return (

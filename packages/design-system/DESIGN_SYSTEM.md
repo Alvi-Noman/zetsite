@@ -88,14 +88,32 @@ Fonts are bundled with the app; don't add Google Fonts links.
 - **Tabs**: segmented filters with optional counts.
 - **StatTiles**: headline figures above a list.
 - **PageLoading**, **IconButton**, **ResponsiveImage**.
-- **Login and signup** share `pages/auth/AuthLayout`: the form on one side, a
-  live stage on the other. The speed track is `components/speed/useSpeedReplay`.
+- **Login and signup** share `pages/auth/AuthLayout`: one open page with the
+  form in the middle and the speed track along the bottom. The track is `components/speed/useSpeedReplay`.
 - Outside `ui`: `OrderStatusBadge`, `Avatar`, `Logo`, `Modal`, and
   `showToast()` from `lib/toast.ts`. Format money and times with
   `lib/format.ts`.
 
 Icons are `lucide-react` only. Panels use borders; shadows are for things that
 float (menus, modals, toasts).
+
+## zetsite.com
+
+`apps/site` is one static page with no framework: `index.html`, repeated parts
+in `content.ts`, and a little TypeScript. It uses the same tokens and fonts,
+with these differences:
+
+- **The page is the proof.** CSS and JavaScript are built into the HTML, photos
+  are AVIF and load as they come near. Don't add libraries, trackers or video.
+- **Headlines are Geist**, very large and tight. `font-speed` is still for the
+  logo and seconds only.
+- **The 11 degree lean** of the track's ticks is the recurring shape (store
+  windows, slider handle, race bars). Use it for things about speed.
+- **Movement follows the visitor's scroll** or a button they pressed, never a
+  timer, and stops for people who prefer reduced motion.
+- **Every figure has a source**: measured on this visit, measured by us (say
+  how), or linked. When themes change, measure `OURS_KB` in `main.ts` again.
+- Pictures in `src/img` are real screenshots; say so when the data is a sample.
 
 ## Store previews stay light
 

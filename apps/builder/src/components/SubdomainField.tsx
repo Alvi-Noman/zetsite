@@ -81,8 +81,8 @@ export default function SubdomainField({
 
   return (
     <div>
-      <div className="flex items-center rounded-md border border-border bg-canvas transition-colors focus-within:border-link focus-within:shadow-focus">
-        <span className={clsx('select-none text-ink-tertiary', large ? 'hidden pl-4 text-[16px] sm:inline' : 'pl-3 text-sm')}>https://</span>
+      <div className={clsx('flex items-center rounded-md border bg-canvas transition-colors focus-within:border-link focus-within:shadow-focus', large ? 'border-border-strong' : 'border-border')}>
+        <span className={clsx('select-none text-ink-tertiary', large ? 'hidden pl-5 text-[17px] sm:inline' : 'pl-3 text-sm')}>https://</span>
         <Input
           id={id}
           value={value}
@@ -91,9 +91,9 @@ export default function SubdomainField({
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          className={clsx('min-w-0 flex-1 border-0 px-1 focus:shadow-none', large && 'max-sm:pl-4 h-[46px] !text-[16px]')}
+          className={clsx('min-w-0 flex-1 border-0 px-1 focus:shadow-none', large && 'max-sm:pl-5 h-[54px] !text-[17px]')}
         />
-        <span className={clsx('select-none pr-2 text-ink-tertiary', large ? 'text-[16px]' : 'text-sm')}>.{root}</span>
+        <span className={clsx('select-none pr-2 text-ink-tertiary', large ? 'text-[17px]' : 'text-sm')}>.{root}</span>
         <span className="flex w-7 shrink-0 items-center justify-center pr-2">
           {status === 'checking' ? <Loader2 size={14} className="animate-spin text-ink-tertiary" /> : null}
           {status === 'available' ? <Check size={14} className="text-success" /> : null}

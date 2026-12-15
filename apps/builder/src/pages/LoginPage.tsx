@@ -2,8 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Input, PasswordInput } from '@/components/ui';
-import AuthLayout, { AUTH_FIELD, Field } from './auth/AuthLayout';
-import SpeedStage from './auth/SpeedStage';
+import AuthLayout, { AUTH_FIELD, AuthError, AuthForm, AuthSubmit, AuthTitle, Field } from './auth/AuthLayout';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -31,29 +30,18 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout
-      title="Welcome back"
-      subtitle="Log in to run your store."
-      error={error}
-      submitLabel={submitting ? 'Logging in' : 'Log in'}
-      submitting={submitting}
-      onSubmit={handleSubmit}
-      stage={<SpeedStage />}
-      footer={
-        <>
-          New to zetsite?{' '}
-          <Link to="/signup" className="font-medium text-link hover:text-link-hover">
-            Create a store
-          </Link>
-        </>
-      }
-    >
-      <Field id="email" label="Email">
-        <Input id="email" name="email" type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className={AUTH_FIELD} />
-      </Field>
-      <Field id="password" label="Password">
-        <PasswordInput id="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={AUTH_FIELD} />
-      </Field>
+    <AuthLayout prompt="New to zetsite?" to="/signup" action="Create a store">
+      <AuthTitle>Welcome back</AuthTitle>
+      <AuthForm onSubmit={handleSubmit}>
+        <Field id="email" label="Email">
+          <Input id="email" name="email" type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className={AUTH_FIELD} />
+        </Field>
+        <Field id="password" label="Password">
+          <PasswordInput id="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={AUTH_FIELD} />
+        </Field>
+        <AuthError>{error}</AuthError>
+        <AuthSubmit busy={submitting}>{submitting ? 'Logging in' : 'Log in'}</AuthSubmit>
+      </AuthForm>
     </AuthLayout>
   );
 }

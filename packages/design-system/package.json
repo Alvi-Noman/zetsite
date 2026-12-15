@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     "./tailwind-preset": "./tailwind-preset.js",
-    "./tokens.css": "./tokens.css"
+    "./tokens.css": "./tokens.css",
+    "./speed-track": "./speed-track.ts",
+    "./archivo-speed.css": "./fonts/archivo-speed.css"
   },
   "dependencies": {
     "@shopify/polaris-tokens": "^9.4.2"

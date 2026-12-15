@@ -4,7 +4,25 @@
   }
 }
 
-zetsite.com, www.zetsite.com, admin.zetsite.com {
+# The public website. The admin used to answer here too, so its old links and
+# API address keep working.
+zetsite.com {
+  encode zstd gzip
+  @admin path /login /signup /home /oauth/* /orders* /products* /customers* /storefront* /settings* /apps*
+  redir @admin https://admin.zetsite.com{uri} 308
+  handle /api/* {
+    reverse_proxy builder:80
+  }
+  handle {
+    reverse_proxy site:80
+  }
+}
+
+www.zetsite.com {
+  redir https://zetsite.com{uri} 308
+}
+
+admin.zetsite.com {
   encode zstd gzip
   reverse_proxy builder:80
 }

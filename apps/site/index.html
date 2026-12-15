@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>zetsite: online stores that open at once</title>
+    <meta name="description" content="Build an online store made for speed. Nine themes, landing pages for your ads, and cash on delivery built in." />
+    <meta name="theme-color" content="#0a0b0b" />
+    <meta property="og:title" content="zetsite: online stores that open at once" />
+    <meta property="og:description" content="Build an online store made for speed. Nine themes, landing pages for your ads, and cash on delivery built in." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://zetsite.com/" />
+    <meta property="og:image" content="https://zetsite.com/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://zetsite.com/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body class="bg-canvas text-ink">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-accent focus:p-3 focus:text-accent-ink">Skip to content</a>
+
+    <header class="sticky top-0 z-40 border-b border-border bg-canvas">
+      <div class="wrap flex h-[72px] items-center justify-between gap-6">
+        <a href="#top" class="inline-flex items-center gap-2.5" aria-label="zetsite, top of page"><svg viewBox="0 0 30 30" class="h-[30px] w-[30px] shrink-0" aria-hidden="true"><rect width="30" height="30" rx="9" fill="var(--accent)"/><path d="M10.5 7.5H23l-1.2 4-8.2 6.7h6.7L19 22.5H6.5l1.2-4 8.2-6.7H9.3z" fill="var(--accent-ink)"/></svg><span class="font-speed text-xl font-extrabold italic leading-none tracking-[-0.035em] text-ink">zetsite</span></a>
+        <nav aria-label="Page" class="hidden items-center gap-8 text-[15px] text-ink-secondary lg:flex">
+          <a class="hover:text-ink" href="#speed">Speed</a>
+          <a class="hover:text-ink" href="#themes">Themes</a>
+          <a class="hover:text-ink" href="#landing">Landing pages</a>
+          <a class="hover:text-ink" href="#orders-demo">Orders</a>
+          <a class="hover:text-ink" href="#questions">Questions</a>
+        </nav>
+        <div class="flex items-center gap-2 text-[15px] font-medium">
+          <a class="rounded-md px-3 py-2.5 text-ink hover:bg-surface-hover sm:px-4" href="%VITE_ADMIN_URL%/login">Log in</a>
+          <a class="rounded-md bg-accent px-4 py-2.5 font-semibold text-accent-ink hover:bg-accent-hover" href="%VITE_ADMIN_URL%/signup">Start<span class="hidden sm:inline"> your store</span></a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section id="top" class="scroll-mt-[72px] overflow-hidden">
+        <div id="hero" class="relative">
+          <canvas id="track" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
+          <div class="wrap relative pt-[clamp(36px,6vh,72px)]">
+            <h1 class="text-[clamp(84px,14.1vw,214px)] font-semibold leading-[0.84] tracking-[-0.07em] text-ink">Already open.</h1>
+            <div class="mt-[clamp(28px,4.5vh,48px)] flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+              <p class="lead max-w-[30em]">zetsite is an online store builder made for speed. Someone taps your ad, and your store is there before they can change their mind.</p>
+              <form action="%VITE_ADMIN_URL%/signup" method="get" class="flex w-full max-w-[540px] flex-col gap-2.5 sm:flex-row">
+                <input name="name" aria-label="Your store’s name" placeholder="Name your store" maxlength="60" autocomplete="off" class="h-14 w-full min-w-0 rounded-md border border-border-strong bg-canvas px-5 text-[17px] text-ink placeholder:text-ink-tertiary" />
+                <button class="btn">Start your store</button>
+              </form>
+            </div>
+            <div id="opened" class="invisible mt-[clamp(24px,5vh,56px)] flex items-end justify-between gap-4 text-[15px] text-ink-secondary">
+              <p class="flex items-baseline gap-3"><span>This page opened in</span><span id="open-number" class="origin-bottom-left whitespace-nowrap font-speed text-[clamp(34px,3.6vw,54px)] font-extrabold italic leading-none tracking-[-0.045em] text-accent"><span id="open-digits">0.00</span><span class="ml-[0.1em] text-[0.5em]">s</span></span></p>
+              <button type="button" id="replay" class="py-1 font-medium hover:text-ink">Replay</button>
+            </div>
+          </div>
+          <div class="wrap"><div id="lane" class="mt-4 h-12 sm:h-16"></div></div>
+          <ul class="windows relative mt-10 flex w-max gap-3 pl-5 sm:gap-5 sm:pl-10" aria-label="Demo stores made with zetsite"><!-- block:windows --></ul>
+        </div>
+      </section>
+
+      <section id="speed" class="wrap pt-[clamp(110px,15vw,220px)]">
+        <h2 class="h2 max-w-[12em]">How long do your customers wait?</h2>
+        <p class="lead mt-7 max-w-[36em]">Pick a connection, then set how big your current store’s home page is. The race runs in real time, so a four-second wait takes four seconds.</p>
+
+        <div class="mt-14 grid gap-10 lg:grid-cols-2 lg:gap-16">
+          <fieldset>
+            <legend class="mb-3 text-[15px] font-medium text-ink">Your customer’s connection</legend>
+            <div class="grid grid-cols-3 gap-2.5">
+              <label class="net"><input type="radio" name="net" value="1.5" class="sr-only" /><span class="font-medium">Weak signal</span><span class="text-sm text-ink-tertiary">1.5 Mbps</span></label>
+              <label class="net"><input type="radio" name="net" value="5" class="sr-only" checked /><span class="font-medium">Busy 4G</span><span class="text-sm text-ink-tertiary">5 Mbps</span></label>
+              <label class="net"><input type="radio" name="net" value="20" class="sr-only" /><span class="font-medium">Good 4G</span><span class="text-sm text-ink-tertiary">20 Mbps</span></label>
+            </div>
+          </fieldset>
+          <div>
+            <div class="flex items-baseline justify-between gap-4"><label for="size" class="text-[15px] font-medium text-ink">Your home page</label><span class="text-[22px] font-semibold tracking-[-0.03em] text-ink"><span id="size-out">2.3</span> MB</span></div>
+            <input id="size" type="range" min="500" max="8192" step="1" value="2362" class="slider mt-2" />
+            <p class="text-sm text-ink-tertiary">It starts at 2.3 MB, the middle mobile home page on the web in July 2025.</p>
+          </div>
+        </div>
+
+        <div id="lanes" class="mt-14 space-y-10">
+          <div>
+            <div class="flex items-end justify-between gap-4"><span class="text-[17px] font-medium text-ink">A zetsite store <span class="block text-sm font-normal text-ink-tertiary sm:ml-2 sm:inline">406 KB</span></span><span class="whitespace-nowrap font-speed text-[clamp(52px,8vw,124px)] font-extrabold italic leading-[0.8] tracking-[-0.05em] text-accent"><span id="ours-time">0.67</span><span class="ml-[0.08em] text-[0.42em]">s</span></span></div>
+            <div id="ours-bar" class="lane-bar" style="--fill: var(--accent)"></div>
+          </div>
+          <div>
+            <div class="flex items-end justify-between gap-4"><span class="text-[17px] font-medium text-ink">Your store today</span><span class="whitespace-nowrap font-speed text-[clamp(52px,8vw,124px)] font-extrabold italic leading-[0.8] tracking-[-0.05em] text-ink"><span id="theirs-time">3.87</span><span class="ml-[0.08em] text-[0.42em]">s</span></span></div>
+            <div id="theirs-bar" class="lane-bar" style="--fill: var(--chart-muted)"></div>
+          </div>
+        </div>
+        <div class="mt-8 flex flex-col items-start gap-6 sm:flex-row sm:justify-between">
+          <button type="button" id="race" class="h-12 shrink-0 rounded-md border border-border-strong px-6 text-[16px] font-medium text-ink hover:bg-surface-hover">Race again</button>
+          <p class="max-w-[58em] text-sm leading-[1.5] text-ink-tertiary">Times show how long the whole page takes to download at that speed; a page can be readable sooner. 406 KB is the middle of our nine themes’ home pages on a phone, demo photos included. Your own photos will change it. The 2.3 MB figure is from the <a class="underline underline-offset-4 hover:text-ink" href="https://almanac.httparchive.org/en/2025/page-weight">HTTP Archive Web Almanac 2025</a>.</p>
+        </div>
+      </section>
+
+      <section class="wrap pt-[clamp(110px,15vw,220px)]">
+        <h2 class="h2 max-w-[9em]">Fast before you touch a thing.</h2>
+        <div class="mt-16 space-y-5">
+          <article class="reason bg-surface" style="--n: 0">
+            <div class="reason-text"><h3>The page arrives finished.</h3><p class="text-ink-secondary">Many stores send an empty page and build it on your customer’s phone. Ours builds it first, then sends it whole: words, prices and layout, ready to read.</p></div>
+            <div class="relative h-[380px] overflow-hidden bg-surface-selected lg:h-auto"><img src="/src/img/phone-minimal.avif" alt="A demo clothing store on a phone" width="440" height="952" loading="lazy" decoding="async" class="absolute left-1/2 top-12 h-auto w-[min(300px,66%)] -translate-x-1/2 rounded-xl border-[6px] border-canvas" /></div>
+          </article>
+          <article class="reason bg-accent text-accent-ink" style="--n: 1; border-color: var(--accent)">
+            <div class="reason-text"><h3>Upload any photo. We’ll make it light.</h3><p>Straight off your phone is fine. zetsite makes smaller copies in several sizes and modern formats, and each customer gets the one that fits their screen.</p></div>
+            <div class="relative h-[380px] overflow-hidden lg:h-auto" aria-hidden="true">
+              <img src="/src/img/knit.avif" alt="" width="640" height="800" loading="lazy" decoding="async" class="absolute left-[8%] top-10 h-[115%] w-auto max-w-none rounded-lg object-cover" />
+              <img src="/src/img/knit.avif" alt="" width="640" height="800" loading="lazy" decoding="async" class="absolute bottom-10 right-[24%] h-[56%] w-auto rounded-md border-4 border-accent" />
+              <img src="/src/img/knit.avif" alt="" width="640" height="800" loading="lazy" decoding="async" class="absolute bottom-10 right-[6%] h-[28%] w-auto rounded-sm border-4 border-accent" />
+            </div>
+          </article>
+          <article class="reason bg-ink text-accent-ink" style="--n: 2; border-color: var(--ink)">
+            <div class="reason-text"><h3>The next page starts before the tap.</h3><p>When a customer moves toward a product, browsers that allow it begin opening that page in the background. By the time they tap, it can already be there.</p></div>
+            <div class="relative h-[380px] overflow-hidden lg:h-auto" aria-hidden="true">
+              <img src="/src/img/phone-editorial.avif" alt="" width="440" height="952" loading="lazy" decoding="async" class="absolute left-[46%] top-24 h-auto w-[min(270px,46%)] rounded-xl border-[6px] border-canvas opacity-35" />
+              <img src="/src/img/phone-ad-funnel.avif" alt="" width="440" height="952" loading="lazy" decoding="async" class="absolute left-[10%] top-12 h-auto w-[min(290px,50%)] rounded-xl border-[6px] border-canvas" />
+            </div>
+          </article>
+          <article class="reason bg-surface" style="--n: 3">
+            <div class="reason-text"><h3>Real customers hold the stopwatch.</h3><p class="text-ink-secondary">We time your home page on real visits and put the number at the top of your admin. It’s the time three out of four visits beat, the same yardstick Google uses.</p></div>
+            <figure class="flex flex-col justify-center gap-4 bg-canvas p-5 sm:p-8"><img src="/src/img/speed-band.avif" alt="The speed panel in the zetsite admin, showing a home page that opens in 0.59 seconds" width="1432" height="355" loading="lazy" decoding="async" class="h-auto w-full" /><figcaption class="text-sm text-ink-tertiary">The admin’s speed panel, with sample data</figcaption></figure>
+          </article>
+        </div>
+      </section>
+
+      <section id="themes" class="pt-[clamp(110px,15vw,220px)]">
+        <div class="wrap">
+          <div class="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+            <h2 class="h2 max-w-[9em]">Nine looks. None of them slow.</h2>
+            <p class="lead max-w-[27em]">Each theme starts as a complete shop. Change the words, photos, colours and fonts, and drag sections where you want them.</p>
+          </div>
+          <div class="mt-14 grid gap-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-14">
+            <ul class="-mx-5 flex gap-6 overflow-x-auto px-5 pb-2 sm:-mx-10 sm:px-10 lg:mx-0 lg:block lg:overflow-visible lg:px-0"><!-- block:themeTabs --></ul>
+            <div class="min-w-0 lg:sticky lg:top-28 lg:self-start"><!-- block:themeStage --><p class="text-sm text-ink-tertiary">Demo stores. The words, prices, offers and ratings in them are samples.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="landing" class="wrap pt-[clamp(110px,15vw,220px)]">
+        <div class="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-20">
+          <div class="lg:sticky lg:top-28 lg:self-start">
+            <h2 class="h2">Give every ad its own page.</h2>
+            <p class="lead mt-7 max-w-[32em]">Pick a product and one of 20 ready designs. You get a page that sells that one thing, with the order form at the bottom.</p>
+            <dl class="mt-12">
+              <div class="border-t border-border-strong py-6"><dt class="text-[19px] font-medium tracking-[-0.02em] text-ink">Test two versions</dt><dd class="mt-2 max-w-[38em] text-[16px] leading-[1.5] text-ink-secondary">Split your visitors between them and see which one brings more orders.</dd></div>
+              <div class="border-t border-border-strong py-6"><dt class="text-[19px] font-medium tracking-[-0.02em] text-ink">Open and close on time</dt><dd class="mt-2 max-w-[38em] text-[16px] leading-[1.5] text-ink-secondary">Set when an offer goes live and when it ends.</dd></div>
+              <div class="border-t border-border-strong py-6"><dt class="text-[19px] font-medium tracking-[-0.02em] text-ink">See what each page earns</dt><dd class="mt-2 max-w-[38em] text-[16px] leading-[1.5] text-ink-secondary">Visits and orders are counted for every page.</dd></div>
+              <div class="border-t border-border-strong py-6"><dt class="text-[19px] font-medium tracking-[-0.02em] text-ink">Keep it private</dt><dd class="mt-2 max-w-[38em] text-[16px] leading-[1.5] text-ink-secondary">Lock a page with a password until you’re ready.</dd></div>
+            </dl>
+          </div>
+          <div class="h-[560px] overflow-hidden rounded-xl bg-surface px-3 sm:px-5 lg:h-[860px]" role="img" aria-label="Twelve of the landing page designs"><div class="flex gap-3 sm:gap-5"><!-- block:landing --></div></div>
+        </div>
+      </section>
+
+      <section id="orders-demo" class="wrap pt-[clamp(110px,15vw,220px)]">
+        <h2 class="h2 max-w-[11em]">Three boxes to fill. Pay at the door.</h2>
+        <p class="lead mt-7 max-w-[36em]">Cash on delivery is built in, with your own delivery areas and prices. Place an order here and see what you’d see.</p>
+        <div class="mt-14 grid items-start gap-5 lg:grid-cols-2">
+          <form id="order" class="paper rounded-xl bg-ink p-6 text-accent-ink sm:p-9">
+            <div class="flex items-center gap-4">
+              <img src="/src/img/knit.avif" alt="A cream knit top on a hanger" width="640" height="800" loading="lazy" decoding="async" class="h-24 w-20 rounded-sm object-cover" />
+              <div class="min-w-0 flex-1"><p class="text-[19px] font-semibold tracking-[-0.02em]">Knit top</p><p class="text-[17px]">৳1,850</p></div>
+              <div class="flex items-center gap-1 text-[17px]"><button type="button" id="less" aria-label="One fewer" class="h-11 w-11 rounded-sm text-[22px] disabled:opacity-30">−</button><span id="qty" class="w-5 text-center font-medium" aria-live="polite">1</span><button type="button" id="more" aria-label="One more" class="h-11 w-11 rounded-sm text-[22px]">+</button></div>
+            </div>
+            <div class="mt-6 grid gap-4 sm:grid-cols-2">
+              <label class="text-sm font-medium">Name<input name="name" class="paper-field" value="Farzana Haque" autocomplete="off" required maxlength="40" /></label>
+              <label class="text-sm font-medium">Phone<input name="phone" class="paper-field" value="01700 000000" autocomplete="off" inputmode="tel" /></label>
+              <label class="text-sm font-medium sm:col-span-2">Address<input name="address" class="paper-field" value="Road 5, Dhanmondi, Dhaka" autocomplete="off" /></label>
+            </div>
+            <fieldset class="mt-4"><legend class="mb-1.5 text-sm font-medium">Delivery</legend><div class="grid gap-2.5 sm:grid-cols-2">
+              <label class="area"><input type="radio" name="area" value="60" class="sr-only" checked />Inside Dhaka<span>৳60</span></label>
+              <label class="area"><input type="radio" name="area" value="120" class="sr-only" />Outside Dhaka<span>৳120</span></label>
+            </div></fieldset>
+            <button class="mt-6 flex h-14 w-full items-center justify-between rounded-md bg-canvas px-6 text-[17px] font-semibold text-ink"><span>Place order</span><span id="total">৳1,910</span></button>
+            <p class="mt-3 text-sm">A demo. Nothing you type here is sent or saved.</p>
+          </form>
+          <div class="rounded-xl border border-border-strong bg-surface p-6 sm:p-9">
+            <h3 class="text-[19px] font-semibold tracking-[-0.02em] text-ink">Your orders</h3>
+            <p id="order-said" role="status" class="sr-only"></p>
+            <div id="orders" class="mt-5 min-h-[320px]"><p id="no-orders" class="flex min-h-[320px] items-center justify-center rounded-md bg-canvas px-8 text-center text-[16px] text-ink-secondary">Place the order and it shows up here.</p></div>
+            <template id="order-row"><div class="order-row flex items-center gap-4 border-t border-border py-5"><div class="min-w-0 flex-1"><p data-name class="truncate text-[17px] font-medium text-ink"></p><p data-detail class="mt-0.5 text-sm text-ink-tertiary"></p></div><div class="text-right"><p data-total class="text-[17px] font-medium text-ink"></p><p data-status class="text-sm text-ink-secondary">New</p></div><button type="button" class="h-11 w-[92px] shrink-0 rounded-md bg-accent text-[15px] font-semibold text-accent-ink">Confirm</button></div></template>
+          </div>
+        </div>
+      </section>
+
+      <section class="pt-[clamp(110px,15vw,220px)]">
+        <div class="wrap flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+          <h2 class="h2 max-w-[10.5em]">You shouldn’t have to wait either.</h2>
+          <p class="lead max-w-[30em]">Confirm a morning’s orders without a loading screen. In our tests, moving between admin pages took less than a twentieth of a second. Press Ctrl K to jump anywhere, and undo anything you confirm by mistake.</p>
+        </div>
+        <figure class="mx-auto mt-14 w-full max-w-[1600px] px-0 sm:px-10"><img src="/src/img/admin-orders.avif" alt="The orders page in the zetsite admin: sales, orders to confirm and their totals" width="1600" height="1000" loading="lazy" decoding="async" class="h-auto min-h-[380px] w-full border-y border-border-strong object-cover object-[27%_0] sm:object-left-top sm:rounded-xl sm:border" /><figcaption class="px-5 pt-4 text-sm text-ink-tertiary sm:px-0">The orders page, with sample data</figcaption></figure>
+      </section>
+
+      <section class="wrap pt-[clamp(110px,15vw,220px)]">
+        <h2 class="h2">Also in the box</h2>
+        <dl class="mt-12 grid gap-x-16 md:grid-cols-2">
+          <div class="border-t border-border-strong py-6"><dt class="text-[19px] font-medium tracking-[-0.02em] text-ink">Your own domain</dt><dd class="mt-2 max-w-[38em] text-[16px] leading-[1.5] text-ink-secondary">Start on yourname.zetsite.com, then connect a domain you own. The security certificate is taken care of.</dd></div>
+          <div class="border-t border-border-strong py-6"><dt class="text-[19px] font-medium tracking-[-0.02em] text-ink">Facebook pixel and Conversions API</dt><dd class="mt-2 max-w-[38em] text-[16px] leading-[1.5] text-ink-secondary">Follow a customer from the first view to the order, from the browser and from our servers.</dd></div>
+          <div class="border-t border-border-strong py-6"><dt class="text-[19px] font-medium tracking-[-0.02em] text-ink">A product feed for Facebook and Instagram</dt><dd class="mt-2 max-w-[38em] text-[16px] leading-[1.5] text-ink-secondary">One link that keeps your catalogue there up to date.</dd></div>
+          <div class="border-t border-border-strong py-6"><dt class="text-[19px] font-medium tracking-[-0.02em] text-ink">Unfinished orders</dt><dd class="mt-2 max-w-[38em] text-[16px] leading-[1.5] text-ink-secondary">Someone typed a number and left? It’s saved, so you can call them back.</dd></div>
+          <div class="border-t border-border-strong py-6"><dt class="text-[19px] font-medium tracking-[-0.02em] text-ink">Customer list</dt><dd class="mt-2 max-w-[38em] text-[16px] leading-[1.5] text-ink-secondary">Who bought, what and how often. Add tags, or export it whenever you like.</dd></div>
+          <div class="border-t border-border-strong py-6"><dt class="text-[19px] font-medium tracking-[-0.02em] text-ink">Bangla and English</dt><dd class="mt-2 max-w-[38em] text-[16px] leading-[1.5] text-ink-secondary">Write your store in either, or both. বাংলা লেখাও সুন্দর দেখায়।</dd></div>
+        </dl>
+      </section>
+
+      <section id="questions" class="wrap pt-[clamp(110px,15vw,220px)]">
+        <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-20">
+          <h2 class="h2">Good questions</h2>
+          <div class="border-b border-border-strong">
+            <details class="faq border-t border-border-strong" name="faq"><summary>Do I need to know how to code?</summary><p class="lead max-w-[42em] pb-8">No. You pick a theme, then click on the words and photos to change them. Sections can be dragged up and down.</p></details>
+            <details class="faq border-t border-border-strong" name="faq"><summary>How do my customers pay?</summary><p class="lead max-w-[42em] pb-8">Cash on delivery. They leave a name, phone number and address, and pay when the parcel arrives. Online payment isn’t available yet.</p></details>
+            <details class="faq border-t border-border-strong" name="faq"><summary>Can I use a domain I already own?</summary><p class="lead max-w-[42em] pb-8">Yes. You add it in Settings, make the change we show you where you bought it, and keep your zetsite.com address as well.</p></details>
+            <details class="faq border-t border-border-strong" name="faq"><summary>Will my store stay fast with my own photos?</summary><p class="lead max-w-[42em] pb-8">Photos are the heaviest part of most stores, so zetsite shrinks every one you upload. And your admin shows the real opening time, so you’ll know.</p></details>
+            <details class="faq border-t border-border-strong" name="faq"><summary>Can I change theme later?</summary><p class="lead max-w-[42em] pb-8">Yes. Switch whenever you like. Your products, orders and customers stay where they are.</p></details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mt-[clamp(110px,15vw,220px)] bg-accent text-accent-ink">
+      <div class="wrap pb-10 pt-[clamp(64px,9vw,140px)]">
+        <form action="%VITE_ADMIN_URL%/signup" method="get" class="paper">
+          <label for="last-name" class="block text-[clamp(20px,2vw,28px)] font-medium tracking-[-0.025em]">What will you call it?</label>
+          <div class="mt-3 flex flex-col gap-7 lg:flex-row lg:items-end lg:gap-10">
+            <input id="last-name" name="name" placeholder="Your store" maxlength="60" autocomplete="off" class="w-full min-w-0 flex-1 rounded-none border-0 border-b-[3px] border-accent-ink bg-transparent pb-2 text-[clamp(52px,10.5vw,164px)] font-semibold leading-[1.05] tracking-[-0.065em] text-accent-ink placeholder:text-accent-ink placeholder:opacity-30" />
+            <button class="h-16 shrink-0 rounded-md bg-canvas px-9 text-[19px] font-semibold text-ink">Open it</button>
+          </div>
+        </form>
+        <p id="weight" class="mt-16 max-w-[34em] text-[17px] leading-[1.5]">You’ve just scrolled a whole website. That’s how opening a store should feel.</p>
+        <div class="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 text-[15px]" style="border-top: 1px solid var(--accent-ink); padding-top: 24px">
+          <span>© 2026 zetsite</span>
+          <nav aria-label="Footer" class="flex flex-wrap gap-x-7 gap-y-2 font-medium"><a class="hover:underline" href="#speed">Speed</a><a class="hover:underline" href="#themes">Themes</a><a class="hover:underline" href="#landing">Landing pages</a><a class="hover:underline" href="#questions">Questions</a><a class="hover:underline" href="%VITE_ADMIN_URL%/login">Log in</a></nav>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

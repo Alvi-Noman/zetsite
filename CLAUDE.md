@@ -3,7 +3,7 @@
 A monorepo (pnpm + turbo) building toward a Shopify-style multi-tenant
 e-commerce platform. Structure: `services/*` (Express + MongoDB backends:
 `auth-service`, `api-service`), `apps/*` (frontends: `builder`, the admin
-app), `packages/*` (shared code/config).
+app; `storefront`, the stores; `site`, the zetsite.com page), `packages/*` (shared code/config).
 
 ## Design system — required for all UI work
 

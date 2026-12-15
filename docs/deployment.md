@@ -10,7 +10,8 @@ One VPS runs `docker compose up -d --build` from this repo:
 | Service       | Port (host:container) | Serves                                   |
 | ------------- | --------------------- | ---------------------------------------- |
 | caddy         | 80, 443               | TLS and routing for every hostname       |
-| builder       | 3100:80               | Admin app: `admin.zetsite.com`, `zetsite.com`, `www` (`app` redirects to `admin`) |
+| site          | none                  | The public page at `zetsite.com` (`www` redirects to it) |
+| builder       | 3100:80               | Admin app: `admin.zetsite.com` (`app` redirects to it; so do the admin's old paths on `zetsite.com`) |
 | storefront    | 3200:80               | Every store, on any other hostname       |
 | storefront-ssr | none                 | Renders store pages to HTML for storefront |
 | auth-service  | 4012:4002             | Accounts, stores, domains, TLS `ask` check |

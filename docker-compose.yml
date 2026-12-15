@@ -92,6 +92,15 @@ services:
       - api-service
     restart: unless-stopped
 
+  # zetsite.com itself: one static page. Only Caddy talks to it.
+  site:
+    build:
+      context: .
+      dockerfile: apps/site/Dockerfile
+      args:
+        VITE_ADMIN_URL: ${PUBLIC_APP_URL:-http://localhost:3100}
+    restart: unless-stopped
+
   storefront:
     build:
       context: .
@@ -142,6 +151,7 @@ services:
       - caddy_config:/config
     depends_on:
       - builder
+      - site
       - storefront
     restart: unless-stopped
 

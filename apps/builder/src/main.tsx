@@ -12,7 +12,7 @@ import '@fontsource/noto-sans-bengali/800.css';
 // previews need it too (it only downloads when a preview renders).
 import '@fontsource-variable/geist';
 import '@fontsource-variable/inter';
-import './fonts/archivo-speed.css';
+import '@zetsite/design-system/archivo-speed.css';
 import './index.css';
 import App from './App';
 

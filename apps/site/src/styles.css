@@ -1,0 +1,269 @@
+@import '@zetsite/design-system/tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* zetsite.com. Colours come from the design system; see its "zetsite.com" section. */
+
+html {
+  scroll-padding-top: 88px;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  overflow-x: clip;
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-[1440px] px-5 sm:px-10;
+  }
+  .h2 {
+    @apply text-balance text-[clamp(40px,6.2vw,96px)] font-semibold leading-[0.98] tracking-[-0.055em] text-ink;
+  }
+  .lead {
+    @apply text-pretty text-[clamp(17px,1.35vw,20px)] leading-[1.5] text-ink-secondary;
+  }
+  .btn {
+    @apply inline-flex h-14 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-accent px-7 text-[17px] font-semibold text-accent-ink hover:bg-accent-hover;
+  }
+
+  /* The row of stores, leaning at the same angle as the track's ticks. */
+  .window {
+    @apply relative w-[clamp(128px,15.5vw,250px)] shrink-0 overflow-hidden rounded-md bg-surface;
+    transform: skewX(-11deg);
+    aspect-ratio: 5 / 9;
+  }
+  .window-photo {
+    @apply absolute left-1/2 top-0 h-full w-auto max-w-none;
+    transform: translateX(-50%) skewX(11deg) scale(1.42);
+    transform-origin: top;
+  }
+
+  .lane-bar {
+    @apply relative mt-3 h-12 overflow-hidden rounded-sm bg-surface sm:h-16;
+    width: calc(var(--long, 1) * 100%);
+    min-width: 12px;
+  }
+  .lane-bar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--fill);
+    clip-path: polygon(0 0, calc(var(--done, 1) * 100%) 0, calc(var(--done, 1) * 100% - 12px) 100%, 0 100%);
+  }
+
+  .net {
+    @apply flex cursor-pointer flex-col rounded-md border border-border-strong px-4 py-3 text-[15px] text-ink-secondary;
+  }
+  .net:hover {
+    @apply bg-surface-hover;
+  }
+  .net:has(:checked) {
+    @apply border-accent bg-link-subtle text-ink;
+  }
+  .net:has(:focus-visible) {
+    outline: 2px solid var(--link);
+    outline-offset: 3px;
+  }
+
+  .slider {
+    @apply h-10 w-full cursor-pointer appearance-none bg-transparent;
+  }
+  .slider::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--ink) calc(var(--at, 0.2) * 100%), var(--surface-selected) 0);
+  }
+  .slider::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--ink) calc(var(--at, 0.2) * 100%), var(--surface-selected) 0);
+  }
+  .slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 36px;
+    margin-top: -15px;
+    border-radius: 5px;
+    background: var(--ink);
+    transform: skewX(-11deg);
+  }
+  .slider::-moz-range-thumb {
+    width: 18px;
+    height: 36px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--ink);
+    transform: skewX(-11deg);
+  }
+
+  /* Reasons: each panel slides over the one before it. */
+  .reason {
+    @apply grid overflow-hidden rounded-xl border border-border-strong;
+  }
+  .reason-text {
+    @apply flex flex-col justify-between gap-10 p-7 sm:p-12;
+  }
+  .reason h3 {
+    @apply text-balance text-[clamp(30px,3.6vw,56px)] font-semibold leading-[1.02] tracking-[-0.045em];
+  }
+  .reason p {
+    @apply max-w-[34em] text-pretty text-[17px] leading-[1.5];
+  }
+  @media (min-width: 1024px) {
+    .reason {
+      position: sticky;
+      top: calc(96px + var(--n) * 14px);
+      height: min(620px, calc(100dvh - 170px));
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .theme-tab {
+    @apply block w-full shrink-0 text-left;
+  }
+  .theme-name {
+    @apply block whitespace-nowrap text-[clamp(26px,3vw,46px)] font-semibold leading-[1.16] tracking-[-0.045em] text-ink-tertiary;
+  }
+  .theme-tab:hover .theme-name {
+    @apply text-ink;
+  }
+  .theme-tab[aria-pressed='true'] .theme-name {
+    @apply text-accent;
+  }
+  .theme-blurb {
+    @apply hidden pb-3 pt-1 text-[15px] leading-snug text-ink-secondary;
+  }
+  @media (min-width: 1024px) {
+    .theme-tab[aria-pressed='true'] .theme-blurb {
+      display: block;
+    }
+  }
+  .theme-desk {
+    @apply block h-auto w-full rounded-lg border border-border-strong;
+  }
+  .theme-phone {
+    @apply absolute bottom-0 right-4 h-auto w-[22%] rounded-lg border-4 border-canvas shadow-lg sm:right-8 sm:w-[19%];
+  }
+  [data-stage] {
+    @apply relative pb-10;
+  }
+
+  .landing-col {
+    @apply flex w-1/3 flex-col gap-3 sm:gap-5;
+  }
+  .landing-photo {
+    @apply block h-auto w-full rounded-md;
+  }
+  .landing-col-2 {
+    margin-top: -220px;
+  }
+  .landing-col-3 {
+    margin-top: -90px;
+  }
+
+  .paper-field {
+    @apply mt-1.5 h-12 w-full rounded-sm border bg-transparent px-3.5 text-[16px] text-accent-ink;
+    border-color: rgb(0 0 0 / 0.28);
+  }
+  .paper :focus-visible {
+    outline-color: var(--canvas);
+  }
+  .area {
+    @apply flex cursor-pointer items-center justify-between gap-2 rounded-sm border px-3.5 py-3 text-[15px];
+    border-color: rgb(0 0 0 / 0.28);
+  }
+  .area:has(:checked) {
+    border-color: var(--canvas);
+    box-shadow: inset 0 0 0 1px var(--canvas);
+  }
+  .area:has(:focus-visible) {
+    outline: 2px solid var(--canvas);
+    outline-offset: 3px;
+  }
+  .order-undo {
+    @apply !bg-surface-selected !text-ink;
+  }
+
+  .faq summary {
+    @apply flex cursor-pointer list-none items-center justify-between gap-6 py-6 text-[clamp(19px,1.8vw,26px)] font-medium tracking-[-0.025em] text-ink hover:text-link;
+  }
+  .faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .faq summary::after {
+    content: '';
+    flex: none;
+    width: 14px;
+    height: 14px;
+    background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+  }
+  .faq[open] summary::after {
+    background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+  }
+}
+
+/* Movement that follows the visitor's own scrolling, and only where supported. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .windows {
+      animation: drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 130vh;
+    }
+    .landing-col {
+      animation: climb linear both;
+      animation-timeline: view(block);
+    }
+    .landing-col-2 {
+      animation-name: sink;
+    }
+  }
+  .order-row {
+    animation: arrive 260ms ease-out;
+  }
+}
+@keyframes drift {
+  to {
+    transform: translateX(-16%);
+  }
+}
+@keyframes climb {
+  from {
+    transform: translateY(60px);
+  }
+  to {
+    transform: translateY(-220px);
+  }
+}
+@keyframes sink {
+  from {
+    transform: translateY(-160px);
+  }
+  to {
+    transform: translateY(120px);
+  }
+}
+@keyframes arrive {
+  from {
+    transform: translateX(-28px) skewX(-6deg);
+    opacity: 0;
+  }
+}
