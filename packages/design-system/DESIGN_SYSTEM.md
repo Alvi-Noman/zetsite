@@ -80,12 +80,16 @@ Fonts are bundled with the app; don't add Google Fonts links.
 - **Button**: `primary` (lime, one per view or per row's next step),
   `secondary`, `ghost`, `danger`; sizes `md` and `sm`.
 - **Input / Textarea / Select**: `canvas` inside, lime border and ring on focus.
+- **PasswordInput**: every password field. Adds the show/hide eye and a Caps Lock
+  warning.
 - **Card**: `surface`, 1px border, `rounded-xl`.
 - **Badge**: tinted chip; `dot` gives a quiet chip with a coloured dot for
   statuses repeated down a table.
 - **Tabs**: segmented filters with optional counts.
 - **StatTiles**: headline figures above a list.
 - **PageLoading**, **IconButton**, **ResponsiveImage**.
+- **Login and signup** share `pages/auth/AuthLayout`: the form on one side, a
+  live stage on the other. The speed track is `components/speed/useSpeedReplay`.
 - Outside `ui`: `OrderStatusBadge`, `Avatar`, `Logo`, `Modal`, and
   `showToast()` from `lib/toast.ts`. Format money and times with
   `lib/format.ts`.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
+import clsx from 'clsx';
 import { api } from '@/lib/api';
 import { Input } from '@/components/ui';
 
@@ -33,6 +34,7 @@ export default function SubdomainField({
   onStatus,
   current,
   id,
+  large = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -40,6 +42,8 @@ export default function SubdomainField({
   /** The store's existing subdomain — counts as available (no change). */
   current?: string;
   id?: string;
+  /** Matches the bigger fields on the signup page. */
+  large?: boolean;
 }) {
   const [status, setStatus] = useState<SubdomainStatus>('idle');
   const [reason, setReason] = useState('');
@@ -78,7 +82,7 @@ export default function SubdomainField({
   return (
     <div>
       <div className="flex items-center rounded-md border border-border bg-canvas transition-colors focus-within:border-link focus-within:shadow-focus">
-        <span className="select-none pl-3 text-sm text-ink-tertiary">https://</span>
+        <span className={clsx('select-none text-ink-tertiary', large ? 'hidden pl-4 text-[16px] sm:inline' : 'pl-3 text-sm')}>https://</span>
         <Input
           id={id}
           value={value}
@@ -87,9 +91,9 @@ export default function SubdomainField({
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          className="min-w-0 flex-1 border-0 px-1 focus:shadow-none"
+          className={clsx('min-w-0 flex-1 border-0 px-1 focus:shadow-none', large && 'max-sm:pl-4 h-[46px] !text-[16px]')}
         />
-        <span className="select-none pr-2 text-sm text-ink-tertiary">.{root}</span>
+        <span className={clsx('select-none pr-2 text-ink-tertiary', large ? 'text-[16px]' : 'text-sm')}>.{root}</span>
         <span className="flex w-7 shrink-0 items-center justify-center pr-2">
           {status === 'checking' ? <Loader2 size={14} className="animate-spin text-ink-tertiary" /> : null}
           {status === 'available' ? <Check size={14} className="text-success" /> : null}

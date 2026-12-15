@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Plus, Trash2, X } from 'lucide-react';
 import type { AudienceVariant, LandingPagePixels, LandingPageSchedule, LandingPageSeo } from '@zetsite/shared';
 import { api } from '@/lib/api';
-import { Input, Textarea, Button, Badge } from '@/components/ui';
+import { Input, PasswordInput, Textarea, Button, Badge } from '@/components/ui';
 
 interface ChecklistItem {
   key: string;
@@ -294,7 +294,7 @@ export default function LandingPageSettingsPanel({
                 </div>
               ) : null}
               <div className="flex gap-1.5">
-                <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Set a password" />
+                <PasswordInput autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Set a password" />
                 <Button variant="secondary" size="sm" onClick={savePassword} disabled={!newPassword || savingPassword}>
                   <Check size={14} />
                 </Button>

@@ -1,9 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Logo from '@/components/Logo';
+import { Check } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Input } from '@/components/ui';
-import SubdomainField, { toSubdomain, type SubdomainStatus } from '@/components/SubdomainField';
+import { Input, PasswordInput } from '@/components/ui';
+import SubdomainField, { platformRootDomain, toSubdomain, type SubdomainStatus } from '@/components/SubdomainField';
+import AuthLayout, { AUTH_FIELD, Field } from './auth/AuthLayout';
+import StoreStage from './auth/StoreStage';
+
+const MIN_PASSWORD = 8;
 
 export default function SignupPage() {
   const { signup } = useAuth();
@@ -17,56 +21,63 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const address = subdomain.replace(/-+$/, '');
+  const longEnough = password.length >= MIN_PASSWORD;
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      await signup(email, password, storeName, subdomain.replace(/-+$/, '') || undefined);
+      await signup(email, password, storeName, address || undefined);
       navigate('/home');
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Sign up failed');
+      setError(err?.response?.data?.message ?? 'We couldn’t create your store. Check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas bg-[radial-gradient(60%_50%_at_50%_110%,rgb(var(--accent-rgb)_/_0.14),transparent)] px-4 py-8">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-sm rounded-xl border border-border bg-surface p-7"
-      >
-        <div className="mb-7">
-          <Logo />
-        </div>
-        <h1 className="mb-6 text-xl font-semibold text-ink">Create your ZetSite account</h1>
-
-        {error && (
-          <div className="mb-4 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger">
-            {error}
-          </div>
-        )}
-
-        <label className="mb-1 block text-sm font-medium text-ink-secondary">Store name</label>
+    <AuthLayout
+      title="Create your store"
+      subtitle="Pick a name and an address to get started."
+      error={error}
+      submitLabel={submitting ? 'Creating your store' : 'Create store'}
+      submitting={submitting}
+      disabled={subdomainStatus === 'unavailable' || subdomainStatus === 'checking'}
+      onSubmit={handleSubmit}
+      stage={<StoreStage name={storeName} host={`${address || 'your-store'}.${platformRootDomain()}`} ready={subdomainStatus === 'available'} />}
+      footer={
+        <>
+          Already have a store?{' '}
+          <Link to="/login" className="font-medium text-link hover:text-link-hover">
+            Log in
+          </Link>
+        </>
+      }
+    >
+      <Field id="store-name" label="Store name">
         <Input
-          type="text"
+          id="store-name"
+          name="organization"
+          autoComplete="organization"
           required
+          autoFocus
           minLength={2}
           value={storeName}
           onChange={(e) => {
             setStoreName(e.target.value);
             if (!subdomainEdited) setSubdomain(toSubdomain(e.target.value).replace(/-+$/, ''));
           }}
-          placeholder="My Store"
-          className="mb-4"
+          placeholder="Dhaka Threads"
+          className={AUTH_FIELD}
         />
-
-        <label htmlFor="store-address" className="mb-1 block text-sm font-medium text-ink-secondary">
-          Store address
-        </label>
+      </Field>
+      <Field id="store-address" label="Store address" hint="Free, and you can connect your own domain later.">
         <SubdomainField
           id="store-address"
+          large
           value={subdomain}
           onChange={(v) => {
             setSubdomain(v);
@@ -74,38 +85,31 @@ export default function SignupPage() {
           }}
           onStatus={setSubdomainStatus}
         />
-        <p className="mb-4 mt-1.5 text-xs text-ink-tertiary">Your free store address. You can connect your own domain later.</p>
-
-        <label className="mb-1 block text-sm font-medium text-ink-secondary">Email</label>
-        <Input
-          type="email"
+      </Field>
+      <Field id="email" label="Email">
+        <Input id="email" name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={AUTH_FIELD} />
+      </Field>
+      <Field
+        id="password"
+        label="Password"
+        hint={
+          <span className={longEnough ? 'flex items-center gap-1.5 text-success' : 'flex items-center gap-1.5'}>
+            {longEnough ? <Check size={13} /> : null}
+            At least {MIN_PASSWORD} characters
+          </span>
+        }
+      >
+        <PasswordInput
+          id="password"
+          name="password"
+          autoComplete="new-password"
           required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="mb-4"
-        />
-
-        <label className="mb-1 block text-sm font-medium text-ink-secondary">Password</label>
-        <Input
-          type="password"
-          required
-          minLength={8}
+          minLength={MIN_PASSWORD}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="mb-6"
+          className={AUTH_FIELD}
         />
-
-        <Button type="submit" variant="primary" disabled={submitting || subdomainStatus === 'unavailable' || subdomainStatus === 'checking'} className="w-full">
-          {submitting ? 'Creating account...' : 'Sign up'}
-        </Button>
-
-        <p className="mt-4 text-center text-sm text-ink-secondary">
-          Already have an account?{' '}
-          <Link to="/login" className="text-link hover:text-link-hover">
-            Log in
-          </Link>
-        </p>
-      </form>
-    </div>
+      </Field>
+    </AuthLayout>
   );
 }

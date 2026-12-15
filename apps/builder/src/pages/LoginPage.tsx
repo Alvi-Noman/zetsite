@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import Logo from '@/components/Logo';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Input } from '@/components/ui';
+import { Input, PasswordInput } from '@/components/ui';
+import AuthLayout, { AUTH_FIELD, Field } from './auth/AuthLayout';
+import SpeedStage from './auth/SpeedStage';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -20,60 +21,39 @@ export default function LoginPage() {
     try {
       await login(email, password);
       const returnTo = searchParams.get('returnTo');
-      navigate(returnTo && returnTo.startsWith('/') ? returnTo : '/home');
+      // "//other-site" is an address elsewhere, not a path here.
+      navigate(returnTo && /^\/(?![/\\])/.test(returnTo) ? returnTo : '/home');
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Login failed');
+      setError(err?.response?.data?.message ?? 'We couldn’t log you in. Check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas bg-[radial-gradient(60%_50%_at_50%_110%,rgb(var(--accent-rgb)_/_0.14),transparent)] px-4 py-8">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-sm rounded-xl border border-border bg-surface p-7"
-      >
-        <div className="mb-7">
-          <Logo />
-        </div>
-        <h1 className="mb-6 text-xl font-semibold text-ink">Log in to ZetSite</h1>
-
-        {error && (
-          <div className="mb-4 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger">
-            {error}
-          </div>
-        )}
-
-        <label className="mb-1 block text-sm font-medium text-ink-secondary">Email</label>
-        <Input
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="mb-4"
-        />
-
-        <label className="mb-1 block text-sm font-medium text-ink-secondary">Password</label>
-        <Input
-          type="password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="mb-6"
-        />
-
-        <Button type="submit" variant="primary" disabled={submitting} className="w-full">
-          {submitting ? 'Logging in...' : 'Log in'}
-        </Button>
-
-        <p className="mt-4 text-center text-sm text-ink-secondary">
-          No account?{' '}
-          <Link to="/signup" className="text-link hover:text-link-hover">
-            Sign up
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Log in to run your store."
+      error={error}
+      submitLabel={submitting ? 'Logging in' : 'Log in'}
+      submitting={submitting}
+      onSubmit={handleSubmit}
+      stage={<SpeedStage />}
+      footer={
+        <>
+          New to zetsite?{' '}
+          <Link to="/signup" className="font-medium text-link hover:text-link-hover">
+            Create a store
           </Link>
-        </p>
-      </form>
-    </div>
+        </>
+      }
+    >
+      <Field id="email" label="Email">
+        <Input id="email" name="email" type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className={AUTH_FIELD} />
+      </Field>
+      <Field id="password" label="Password">
+        <PasswordInput id="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={AUTH_FIELD} />
+      </Field>
+    </AuthLayout>
   );
 }
