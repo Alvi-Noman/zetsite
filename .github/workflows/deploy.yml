@@ -18,8 +18,11 @@ jobs:
             set -e
             cd zetsite
             git fetch origin main
+            caddy_before=$(git hash-object Caddyfile)
             git reset --hard origin/main
             docker compose up -d --build
+            # Caddy only reads its file at start, so restart it when the file changed.
+            if [ "$caddy_before" != "$(git hash-object Caddyfile)" ]; then docker compose restart caddy; fi
             # Fail the deploy (with logs) if a service doesn't come up healthy —
             # e.g. a production .env still using the placeholder JWT_SECRET.
             for svc in auth-service api-service storefront-ssr; do

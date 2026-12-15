@@ -8,7 +8,7 @@ export function platformRootDomain(): string {
   const { hostname } = window.location;
   const local = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost');
   if (local) return (import.meta.env.VITE_SITE_ROOT_DOMAIN as string | undefined) || 'zetsite.com';
-  return hostname.replace(/^(www|app)\./, '');
+  return hostname.replace(/^(www|admin|app)\./, '');
 }
 
 /** Same rules as the server: lowercase letters, digits and single hyphens. */

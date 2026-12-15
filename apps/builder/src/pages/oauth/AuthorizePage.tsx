@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { Button, Card } from '@/components/ui';
 
 // The OAuth consent screen zetsales redirects a merchant's browser to —
-// "https://app.zetsite.com/oauth/authorize?redirect_uri=...&state=...".
+// "https://admin.zetsite.com/oauth/authorize?redirect_uri=...&state=...".
 // Approving mints a single-use code (integrationController.ts's `authorize`)
 // that zetsales' backend then exchanges server-to-server for a real access
 // token, the same shape as Shopify's own OAuth apps.

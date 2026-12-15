@@ -4,9 +4,14 @@
   }
 }
 
-zetsite.com, www.zetsite.com, app.zetsite.com {
+zetsite.com, www.zetsite.com, admin.zetsite.com {
   encode zstd gzip
   reverse_proxy builder:80
+}
+
+# The admin's previous address; 308 so API calls keep their method and body.
+app.zetsite.com {
+  redir https://admin.zetsite.com{uri} 308
 }
 
 # Every other hostname that reaches here is either a *.zetsite.com tenant

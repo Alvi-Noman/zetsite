@@ -34,10 +34,10 @@ export function buildStorefrontUrl(storeSlug: string, path = '/', extraParams?: 
   }
 
   // Production: the builder itself is served from zetsite.com / www.zetsite.com
-  // / app.zetsite.com (see Caddyfile) — strip a leading www./app. label to
+  // / admin.zetsite.com (see Caddyfile) — strip a leading www./admin. label to
   // recover the bare root domain, then this store's real, working public URL
   // is its own subdomain under that root.
-  const rootDomain = hostname.replace(/^(www|app)\./, '');
+  const rootDomain = hostname.replace(/^(www|admin|app)\./, '');
   const qs = params.toString();
   const host = primaryHosts.get(storeSlug) ?? `${storeSlug}.${rootDomain}`;
   return `https://${host}${path}${qs ? `?${qs}` : ''}`;

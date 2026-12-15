@@ -10,7 +10,7 @@ One VPS runs `docker compose up -d --build` from this repo:
 | Service       | Port (host:container) | Serves                                   |
 | ------------- | --------------------- | ---------------------------------------- |
 | caddy         | 80, 443               | TLS and routing for every hostname       |
-| builder       | 3100:80               | Admin app: `zetsite.com`, `www`, `app`   |
+| builder       | 3100:80               | Admin app: `admin.zetsite.com`, `zetsite.com`, `www` (`app` redirects to `admin`) |
 | storefront    | 3200:80               | Every store, on any other hostname       |
 | storefront-ssr | none                 | Renders store pages to HTML for storefront |
 | auth-service  | 4012:4002             | Accounts, stores, domains, TLS `ask` check |
@@ -56,7 +56,7 @@ At the registrar for `zetsite.com`, point all of these at the VPS IP:
 | A    | `@`   | VPS IP      | Marketing site, and the target merchants' A records copy |
 | A    | `*`   | VPS IP      | Every store address (`brownbazar.zetsite.com`) |
 | A    | `www` | VPS IP      | Not needed if `*` exists, harmless to add    |
-| A    | `app` | VPS IP      | Not needed if `*` exists, harmless to add    |
+| A    | `admin` | VPS IP      | Not needed if `*` exists, harmless to add    |
 
 The wildcard record is what makes a new store's address work the moment it
 signs up, with no DNS change per store.
@@ -134,7 +134,7 @@ itself) needs a Meta developer app owned by zetsite:
 1. developers.facebook.com > Create app > type **Business**, then add the
    **Facebook Login for Business** and **Marketing API** products.
 2. Facebook Login for Business > Settings > Valid OAuth Redirect URIs:
-   `https://app.zetsite.com/api/v1/meta/callback`.
+   `https://admin.zetsite.com/api/v1/meta/callback`.
 3. Optional but recommended: create a Login configuration (system-user
    token, permissions `business_management`, `catalog_management`,
    `ads_management`) and put its id in `META_LOGIN_CONFIG_ID`. Tokens from
@@ -165,6 +165,6 @@ plus a privacy policy URL on the app.
 
 ```sh
 docker compose ps                              # all services "healthy" / "running"
-curl -s https://app.zetsite.com/api/v1/auth/health
+curl -s https://admin.zetsite.com/api/v1/auth/health
 docker compose logs --tail=80 auth-service api-service storefront-ssr caddy
 ```

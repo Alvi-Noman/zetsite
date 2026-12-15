@@ -28,7 +28,7 @@
     }
   ],
   "host_permissions": [
-    "https://app.zetsite.com/*",
+    "https://admin.zetsite.com/*",
     "https://*.zetsite.com/*",
     "http://localhost:4001/*"
   ],

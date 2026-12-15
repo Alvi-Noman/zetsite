@@ -9,8 +9,8 @@ export interface ExtensionSession {
 
 const STORAGE_KEY = 'zetsiteSession';
 
-export const DEFAULT_API_BASE_URL = 'https://app.zetsite.com/api/v1';
-export const DEFAULT_APP_BASE_URL = 'https://app.zetsite.com';
+export const DEFAULT_API_BASE_URL = 'https://admin.zetsite.com/api/v1';
+export const DEFAULT_APP_BASE_URL = 'https://admin.zetsite.com';
 
 export async function getSession(): Promise<ExtensionSession | null> {
   const result = await chrome.storage.local.get(STORAGE_KEY);
