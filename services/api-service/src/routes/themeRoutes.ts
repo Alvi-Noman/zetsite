@@ -20,6 +20,8 @@ const AVAILABLE_THEMES: { id: ThemeId; name: string }[] = [
   { id: 'conversion-pro', name: 'Conversion Pro' },
   { id: 'classic', name: 'Classic' },
   { id: 'gym', name: 'Gym' },
+  { id: 'organic', name: 'Organic' },
+  { id: 'gadget', name: 'Gadget' },
 ];
 const AVAILABLE_THEME_IDS = new Set(AVAILABLE_THEMES.map((t) => t.id));
 

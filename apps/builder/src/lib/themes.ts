@@ -11,6 +11,8 @@ import { productLaunchTheme, starterTemplates as productLaunchTemplates } from '
 import { lookbookTheme, starterTemplates as lookbookTemplates } from '@zetsite/theme-lookbook';
 import { classicTheme, starterTemplates as classicTemplates } from '@zetsite/theme-classic';
 import { gymTheme, starterTemplates as gymTemplates } from '@zetsite/theme-gym';
+import { organicTheme, starterTemplates as organicTemplates } from '@zetsite/theme-organic';
+import { gadgetTheme, starterTemplates as gadgetTemplates } from '@zetsite/theme-gadget';
 
 /** Every theme the builder can render, keyed by id. */
 export const THEMES: Record<ThemeId, Theme> = {
@@ -25,6 +27,8 @@ export const THEMES: Record<ThemeId, Theme> = {
   lookbook: lookbookTheme,
   classic: classicTheme,
   gym: gymTheme,
+  organic: organicTheme,
+  gadget: gadgetTheme,
 };
 
 /** Each theme's starter homepages; the first is its recommended default. */
@@ -40,6 +44,8 @@ export const STARTER_TEMPLATES: Record<ThemeId, StarterTemplate[]> = {
   lookbook: lookbookTemplates,
   classic: classicTemplates,
   gym: gymTemplates,
+  organic: organicTemplates,
+  gadget: gadgetTemplates,
 };
 
 export type { StarterTemplate };
@@ -53,6 +59,7 @@ export function templateSections(template: StarterTemplate, key: string, storeNa
   return template.sections.map((s, i) => {
     const settings = { ...s.settings };
     if (storeName && s.type === 'header' && 'storeName' in settings) settings.storeName = storeName;
+    if (storeName && s.type === 'footer' && settings.wordmark) settings.wordmark = storeName;
     return {
       id: `tp-${key}-${i}`,
       type: s.type,

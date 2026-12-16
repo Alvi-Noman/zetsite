@@ -96,6 +96,9 @@ importers:
       '@zetsite/theme-funnel':
         specifier: workspace:*
         version: link:../../packages/theme-funnel
+      '@zetsite/theme-gadget':
+        specifier: workspace:*
+        version: link:../../packages/theme-gadget
       '@zetsite/theme-gym':
         specifier: workspace:*
         version: link:../../packages/theme-gym
@@ -108,6 +111,9 @@ importers:
       '@zetsite/theme-minimal':
         specifier: workspace:*
         version: link:../../packages/theme-minimal
+      '@zetsite/theme-organic':
+        specifier: workspace:*
+        version: link:../../packages/theme-organic
       '@zetsite/theme-product-launch':
         specifier: workspace:*
         version: link:../../packages/theme-product-launch
@@ -257,6 +263,9 @@ importers:
       '@zetsite/theme-funnel':
         specifier: workspace:*
         version: link:../../packages/theme-funnel
+      '@zetsite/theme-gadget':
+        specifier: workspace:*
+        version: link:../../packages/theme-gadget
       '@zetsite/theme-gym':
         specifier: workspace:*
         version: link:../../packages/theme-gym
@@ -269,6 +278,9 @@ importers:
       '@zetsite/theme-minimal':
         specifier: workspace:*
         version: link:../../packages/theme-minimal
+      '@zetsite/theme-organic':
+        specifier: workspace:*
+        version: link:../../packages/theme-organic
       '@zetsite/theme-product-launch':
         specifier: workspace:*
         version: link:../../packages/theme-product-launch
@@ -580,6 +592,31 @@ importers:
         specifier: ^5.4.5
         version: 5.9.3
 
+  packages/theme-gadget:
+    dependencies:
+      '@zetsite/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@zetsite/theme-classic':
+        specifier: workspace:*
+        version: link:../theme-classic
+      '@zetsite/theme-kit':
+        specifier: workspace:*
+        version: link:../theme-kit
+      react:
+        specifier: '18'
+        version: 18.3.1
+    devDependencies:
+      '@types/react':
+        specifier: '18'
+        version: 18.3.31
+      '@zetsite/config':
+        specifier: workspace:*
+        version: link:../config
+      typescript:
+        specifier: ^5.4.5
+        version: 5.9.3
+
   packages/theme-gym:
     dependencies:
       '@zetsite/shared':
@@ -663,6 +700,31 @@ importers:
       lucide-react:
         specifier: ^0.454.0
         version: 0.454.0(react@18.3.1)
+      react:
+        specifier: '18'
+        version: 18.3.1
+    devDependencies:
+      '@types/react':
+        specifier: '18'
+        version: 18.3.31
+      '@zetsite/config':
+        specifier: workspace:*
+        version: link:../config
+      typescript:
+        specifier: ^5.4.5
+        version: 5.9.3
+
+  packages/theme-organic:
+    dependencies:
+      '@zetsite/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@zetsite/theme-classic':
+        specifier: workspace:*
+        version: link:../theme-classic
+      '@zetsite/theme-kit':
+        specifier: workspace:*
+        version: link:../theme-kit
       react:
         specifier: '18'
         version: 18.3.1

@@ -44,8 +44,9 @@ const GRID_SECTION_PATTERN =
   /collection|column|gallery|testimonial|logo|comparison|trust|feature|spec|proof|howItWorks|steps|swatch|faqGrid|checklist|rating/i;
 
 export function sectionSupportsGrid(type: string): boolean {
-  // Collection list has its own per-device columns/gap/carousel controls.
-  if (type === 'collectionList') return false;
+  // Collection list has its own per-device columns/gap/carousel controls; a
+  // spec sheet is a table, so rearranging its columns would break the rows.
+  if (type === 'collectionList' || type === 'specSheet') return false;
   return GRID_SECTION_PATTERN.test(type);
 }
 

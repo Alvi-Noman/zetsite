@@ -16,6 +16,8 @@ export interface StoreFooterSkin {
   showBorder: boolean;
   /** Extra classes on the footer root (e.g. uppercase tracking for Bold). */
   className?: string;
+  /** Size of the giant wordmark; lower it for wide heading fonts so long names fit. */
+  wordmarkScale?: number;
 }
 
 interface FooterLink {
@@ -274,7 +276,7 @@ function createFooterComponent(skin: StoreFooterSkin) {
           </div>
         </div>
         {settings.wordmark?.trim() ? (
-          <div aria-hidden className="zs-font-heading -mb-8 mt-10 select-none overflow-hidden whitespace-nowrap text-center uppercase" style={{ fontSize: `min(${Math.round(150 / Math.max(4, settings.wordmark.trim().length))}cqw, 360px)`, lineHeight: 0.8, letterSpacing: '-0.02em', fontWeight: 900 }}>
+          <div aria-hidden className="zs-font-heading -mb-8 mt-10 select-none overflow-hidden whitespace-nowrap text-center uppercase" style={{ fontSize: `min(${Math.round((skin.wordmarkScale ?? 150) / Math.max(4, settings.wordmark.trim().length))}cqw, 360px)`, lineHeight: 0.8, letterSpacing: '-0.02em', fontWeight: 900 }}>
             {settings.wordmark.trim()}
           </div>
         ) : null}

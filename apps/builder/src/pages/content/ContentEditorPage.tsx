@@ -85,6 +85,8 @@ const THEME_OPTIONS: { id: ThemeId; name: string }[] = [
   { id: 'conversion-pro', name: 'Conversion Pro' },
   { id: 'classic', name: 'Classic' },
   { id: 'gym', name: 'Gym' },
+  { id: 'organic', name: 'Organic' },
+  { id: 'gadget', name: 'Gadget' },
 ];
 const PAGES: { id: 'home' | 'popup'; label: string }[] = [
   { id: 'home', label: 'Homepage' },

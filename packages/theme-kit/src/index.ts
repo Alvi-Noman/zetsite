@@ -33,3 +33,9 @@ export * from './kit/content.js';
 export * from './landing/styles.js';
 export * from './landing/sections.js';
 export * from './landing/templates.js';
+
+export * from './shop/shared.js';
+export * from './shop/card.js';
+export * from './shop/productTabs.js';
+export * from './shop/collectionPage.js';
+export * from './shop/sections.js';

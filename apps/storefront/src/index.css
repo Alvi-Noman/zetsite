@@ -9,6 +9,8 @@
    needed. */
 body {
   font-family: 'Inter Variable', 'Noto Sans Bengali', sans-serif;
+  /* Not a utility class: the theme's own page colour (ThemeDesignStyles) has to win. */
+  background-color: #ffffff;
 }
 
 /* Section Style panel: per-device values are container queries against

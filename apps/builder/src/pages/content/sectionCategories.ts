@@ -6,12 +6,12 @@ export const SECTION_CATEGORIES: { label: string; types: string[] }[] = [
     label: 'Modern landing',
     types: ['lpHero', 'lpTicker', 'lpLookGrid', 'lpChapters', 'lpCallouts', 'lpBenefits', 'lpPainPoints', 'lpSteps', 'lpStats', 'lpCompare', 'lpReviews', 'lpGuarantee', 'lpFaq', 'lpFinalCta', 'lpOrder', 'lpFooter'],
   },
-  { label: 'Banners', types: ['hero', 'heroSlideshow', 'heroVideo', 'announcementBar', 'marquee'] },
-  { label: 'Products', types: ['featuredCollection', 'collectionList', 'productSpecs', 'variantSwatches'] },
-  { label: 'Content', types: ['richText', 'multiColumn', 'gallery', 'videoBlock', 'beforeAfter', 'customHtml'] },
-  { label: 'Social proof', types: ['testimonials', 'faq', 'logoBar', 'socialProofBar', 'comparisonTable', 'ratingBadge', 'trustBadges'] },
+  { label: 'Banners', types: ['hero', 'heroSlideshow', 'heroVideo', 'announcementBar', 'marquee', 'tileGrid'] },
+  { label: 'Products', types: ['featuredCollection', 'collectionList', 'productSpecs', 'variantSwatches', 'productTabs', 'specSheet', 'hotspots'] },
+  { label: 'Content', types: ['richText', 'multiColumn', 'gallery', 'videoBlock', 'beforeAfter', 'customHtml', 'seasonCalendar', 'harvestTimeline'] },
+  { label: 'Social proof', types: ['testimonials', 'faq', 'logoBar', 'socialProofBar', 'comparisonTable', 'ratingBadge', 'trustBadges', 'promises'] },
   { label: 'Conversion', types: ['problemSolution', 'howItWorks', 'finalCta', 'orderForm'] },
-  { label: 'Marketing', types: ['newsletter', 'countdownBanner', 'contactForm'] },
+  { label: 'Marketing', types: ['newsletter', 'countdownBanner', 'deal', 'contactForm'] },
 ];
 
 export function categoryForType(type: string): string {

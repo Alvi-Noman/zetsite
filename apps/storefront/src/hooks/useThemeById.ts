@@ -16,6 +16,8 @@ const THEME_LOADERS: Record<ThemeId, () => Promise<Theme>> = {
   lookbook: () => import('@zetsite/theme-lookbook').then((m) => m.lookbookTheme),
   classic: () => import('@zetsite/theme-classic').then((m) => m.classicTheme),
   gym: () => import('@zetsite/theme-gym').then((m) => m.gymTheme),
+  organic: () => import('@zetsite/theme-organic').then((m) => m.organicTheme),
+  gadget: () => import('@zetsite/theme-gadget').then((m) => m.gadgetTheme),
 };
 
 const loaded: Partial<Record<ThemeId, Theme>> = {};

@@ -1,4 +1,4 @@
-export type ThemeId = 'minimal' | 'bold' | 'advertorial' | 'funnel' | 'editorial' | 'ad-funnel' | 'conversion-pro' | 'product-launch' | 'lookbook' | 'classic' | 'gym';
+export type ThemeId = 'minimal' | 'bold' | 'advertorial' | 'funnel' | 'editorial' | 'ad-funnel' | 'conversion-pro' | 'product-launch' | 'lookbook' | 'classic' | 'gym' | 'organic' | 'gadget';
 export type LandingPageThemeId = 'product-launch' | 'lookbook';
 export interface SectionVisibility {
     desktop: boolean;

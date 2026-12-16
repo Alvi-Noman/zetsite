@@ -5,6 +5,7 @@ import { ALIGN_CLASS, ALIGN_FIELD, WIDTH_FIELD, widthClass, type ContentAlign, t
 import { CARD_SHAPE_OPTIONS, SQUARE_ONLY_SHAPES, cardShapeStyle, shapeDefaultAspect, type CardShape } from './shapes.js';
 import { DEMO_PHOTOS, demoImage } from './defaultHomepage.js';
 import { storeHref } from './cart.js';
+import { ResponsiveImage } from './ResponsiveImage.js';
 
 /**
  * Collection list ("Shop by category") shared by every theme. Each theme
@@ -397,6 +398,7 @@ export function createCollectionList(skin: CollectionListSkin) {
     const colsD = clampInt(s.columnsDesktop ?? (s.columns ? Number(s.columns) : undefined), 1, 8, columnsDesktop);
     const colsT = clampInt(s.columnsTablet, 1, 6, Math.min(colsD, 3));
     const colsM = clampInt(s.columnsMobile, 1, 4, 2);
+    const tileSizes = `(max-width: 767px) ${Math.round(100 / colsM)}vw, (max-width: 1023px) ${Math.round(100 / colsT)}vw, ${Math.round(100 / colsD)}vw`;
     const gapD = clampInt(s.gapDesktop ?? s.gap, 0, 120, gapDesktop);
     const gapM = clampInt(s.gapMobile, 0, 80, 12);
     const aspectKey: Aspect = s.aspect ?? (s.imageAspect ? LEGACY_ASPECT[s.imageAspect] : undefined) ?? aspect;
@@ -511,7 +513,7 @@ ${s.hover === 'lift' ? `.${scope} .zcl-tile{transition:transform .25s ease,filte
                     <div style={frameStyle} className="relative">
                       <div className={`zcl-media relative h-full w-full overflow-hidden ${skin.placeholderClass}`} style={shapeStyle}>
                         {t.image ? (
-                          <img src={t.image} alt={t.name} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                          <ResponsiveImage src={t.image} alt={t.name} sizes={tileSizes} className="absolute inset-0 h-full w-full object-cover" />
                         ) : (
                           <span className="absolute inset-0 flex items-center justify-center text-4xl font-semibold text-neutral-400">
                             {t.name.charAt(0).toUpperCase()}

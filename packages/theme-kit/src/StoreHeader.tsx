@@ -179,6 +179,8 @@ function createHeaderComponent(skin: StoreHeaderSkin) {
         .zs-hdr .zs-hdr-tagline{display:none}
         .zs-hdr .zs-hdr-grid{grid-template-columns:auto 1fr auto!important}
         .zs-hdr .zs-hdr-brand{justify-self:center}
+        /* With the menu hidden the cart would land in the middle column. */
+        .zs-hdr .zs-hdr-grid>:last-child{grid-column:-2/-1}
       }`;
 
     let row;

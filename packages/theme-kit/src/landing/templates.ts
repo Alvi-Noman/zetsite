@@ -52,6 +52,8 @@ export const STORE_THEME_LANDING_STYLE: Record<ThemeId, LandingStyle> = {
   bold: 'bold',
   classic: 'classic',
   gym: 'athletic',
+  organic: 'playful',
+  gadget: 'minimal',
   lookbook: 'editorial',
   'product-launch': 'clinical',
 };

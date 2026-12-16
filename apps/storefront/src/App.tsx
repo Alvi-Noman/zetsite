@@ -147,13 +147,16 @@ export default function App({ initialSlug, onLive }: { initialSlug?: string; onL
           path="/cart"
           element={
             <StoreLayout storeSlug={storeSlug}>
-              <CartPage storeSlug={storeSlug} />
+              {/* Dark text: stays readable whatever the theme's page colour. */}
+              <div className="bg-white">
+                <CartPage storeSlug={storeSlug} />
+              </div>
             </StoreLayout>
           }
         />
         <Route path="/checkout" element={<CheckoutPage storeSlug={storeSlug} />} />
         <Route path="/pages/:handle" element={<LandingPage storeSlug={storeSlug} />} />
-        <Route path="/order-confirmed/:orderId" element={<OrderConfirmationPage storeSlug={storeSlug} />} />
+        <Route path="/order-confirmed/:orderId" element={<div className="min-h-screen bg-white"><OrderConfirmationPage storeSlug={storeSlug} /></div>} />
       </Routes>
       <PopupRenderer storeSlug={storeSlug} />
     </StoreShellProvider>

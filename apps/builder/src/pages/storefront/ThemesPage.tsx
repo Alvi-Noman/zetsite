@@ -19,6 +19,8 @@ export interface ThemeLibraryEntry {
 
 const THEME_LIBRARY: ThemeLibraryEntry[] = [
   { id: 'classic', name: 'Classic', blurb: 'General-purpose store: a familiar layout, solid square buttons, clean product grids and room for every kind of catalogue.' },
+  { id: 'organic', name: 'Organic', blurb: 'Organic food and groceries: add to cart from the product grid, a month-by-month season calendar and a field-to-door timeline.' },
+  { id: 'gadget', name: 'Gadget', blurb: 'Electronics store: a photo mosaic, white product panels with spec labels, numbered hotspots and a side-by-side spec comparison.' },
   { id: 'gym', name: 'Gym', blurb: 'Dark athletic club: class timetable, membership plans with a yearly switch, coach profiles, live stats and a BMI calculator.' },
   { id: 'minimal', name: 'Minimal', blurb: 'Clean Scandinavian look: a split-screen hero, airy product grids and quiet square buttons. Built for fashion and lifestyle brands.' },
   { id: 'bold', name: 'Bold', blurb: 'Streetwear poster style: huge condensed headlines, an electric-lime accent, scrolling tickers and offset-shadow buttons.' },

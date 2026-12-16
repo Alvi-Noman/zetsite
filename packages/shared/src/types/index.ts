@@ -1,4 +1,4 @@
-export type ThemeId = 'minimal' | 'bold' | 'advertorial' | 'funnel' | 'editorial' | 'ad-funnel' | 'conversion-pro' | 'product-launch' | 'lookbook' | 'classic' | 'gym';
+export type ThemeId = 'minimal' | 'bold' | 'advertorial' | 'funnel' | 'editorial' | 'ad-funnel' | 'conversion-pro' | 'product-launch' | 'lookbook' | 'classic' | 'gym' | 'organic' | 'gadget';
 
 /**
  * Landing pages pick their own theme independently of the storefront's
