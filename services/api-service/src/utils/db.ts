@@ -2,6 +2,7 @@ import { MongoClient } from 'mongodb';
 import { env } from '@zetsite/config/validateEnv';
 import { createUniqueHandle } from './slugify.js';
 import { createSpeedIndexes } from './storefrontSpeed.js';
+import { createMediaIndexes } from './media.js';
 import { createRecordingIndexes } from './recordings.js';
 
 export const client = new MongoClient(env.MONGODB_URI);
@@ -80,6 +81,7 @@ export async function connectDb() {
   await db.collection('abandoned_checkouts').createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 });
   await createSpeedIndexes(db);
   await createRecordingIndexes(db);
+  await createMediaIndexes(db);
   await db.collection('store_pixels').createIndex({ storeId: 1 }, { unique: true });
   // Single-use handoff for the browser extension's Alibaba import (see productRoutes.ts's
   // /imports/draft endpoints) — never read twice, so 24h is just a safety net against a draft

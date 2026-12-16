@@ -92,6 +92,8 @@ Fonts are bundled with the app; don't add Google Fonts links.
 - **PageLoading**, **IconButton**, **ResponsiveImage**.
 - **Login and signup** share `pages/auth/AuthLayout`: one open page with the
   form in the middle and the speed track along the bottom. The track is `components/speed/useSpeedReplay`.
+- **Pictures and files**: `ImageField` for one picture, `components/media/MediaPicker`
+  to choose several. Both upload and open the store's Files library.
 - Outside `ui`: `OrderStatusBadge`, `Avatar`, `Logo`, `Modal`, and
   `showToast()` from `lib/toast.ts`. Format money and times with
   `lib/format.ts`.

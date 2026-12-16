@@ -122,6 +122,9 @@ export function SliderField({
   );
 }
 
+/** Changes to a section, or a function that works them out from the section as it is now. */
+export type SectionPatch = Partial<PageSection> | ((current: PageSection) => Partial<PageSection>);
+
 export default function SectionStylePanel({
   section,
   device,
@@ -131,18 +134,21 @@ export default function SectionStylePanel({
   section: PageSection;
   device: DeviceKind;
   onDeviceChange: (device: DeviceKind) => void;
-  onSectionChange: (patch: Partial<PageSection>) => void;
+  onSectionChange: (patch: SectionPatch) => void;
 }) {
   const style = section.style ?? {};
   const DeviceIcon = DEVICES.find((d) => d.id === device)!.Icon;
   const responsiveIcon = <DeviceIcon size={11} className="inline align-[-1px] text-ink-tertiary" aria-label={`${device} value`} />;
 
+  // From the section as it is then, not as drawn: an upload can land later.
   function patch(next: Partial<SectionStyle>) {
-    const merged: SectionStyle = { ...style, ...next };
-    for (const k of Object.keys(merged) as (keyof SectionStyle)[]) {
-      if (merged[k] === undefined || merged[k] === '') delete merged[k];
-    }
-    onSectionChange({ style: Object.keys(merged).length ? merged : undefined });
+    onSectionChange((current) => {
+      const merged: SectionStyle = { ...current.style, ...next };
+      for (const k of Object.keys(merged) as (keyof SectionStyle)[]) {
+        if (merged[k] === undefined || merged[k] === '') delete merged[k];
+      }
+      return { style: Object.keys(merged).length ? merged : undefined };
+    });
   }
 
   function setDevice(key: DeviceKey, value: number | undefined) {
@@ -336,7 +342,7 @@ export default function SectionStylePanel({
 
       <Group title="Background" defaultOpen={false} onReset={() => reset(['backgroundColor', 'backgroundImage', 'backgroundOverlay', 'textColor'])}>
         <ColorField label="Background color" value={style.backgroundColor ?? ''} onChange={(v) => patch({ backgroundColor: v || undefined })} />
-        <ImageField label="Background image" value={style.backgroundImage ?? ''} onChange={(v) => patch({ backgroundImage: v || undefined })} />
+        <ImageField key={section.id} label="Background image" value={style.backgroundImage ?? ''} onChange={(v) => patch({ backgroundImage: v || undefined })} />
         {style.backgroundImage ? (
           <SliderField
             label="Image overlay"

@@ -7,7 +7,7 @@ import { Input, Textarea, Select, Button } from '@/components/ui';
 import ColorField from './fields/ColorField';
 import FieldRow from './fields/FieldRow';
 import FieldList from './fields/FieldList';
-import SectionStylePanel from './SectionStylePanel';
+import SectionStylePanel, { type SectionPatch } from './SectionStylePanel';
 import type { DeviceKind } from './Canvas';
 
 type Tab = 'content' | 'style' | 'advanced';
@@ -18,7 +18,7 @@ export default function SettingsPanel({
   theme,
   section,
   schema,
-  onSettingsChange,
+  onFieldChange,
   onSectionChange,
   onBlockFieldChange,
   onSaveAsGlobal,
@@ -31,8 +31,8 @@ export default function SettingsPanel({
   theme: Theme;
   section: PageSection;
   schema: SectionSchema | undefined;
-  onSettingsChange: (settings: Record<string, unknown>) => void;
-  onSectionChange: (patch: Partial<PageSection>) => void;
+  onFieldChange: (key: string, value: unknown) => void;
+  onSectionChange: (patch: SectionPatch) => void;
   onBlockFieldChange: (blockId: string, key: string, value: unknown) => void;
   onSaveAsGlobal: () => void;
   onOpenThemeSettings: () => void;
@@ -107,10 +107,6 @@ export default function SettingsPanel({
   }
   const contentBlockGroups = blockGroupsForTab('content');
   const styleBlockGroups = blockGroupsForTab('style');
-
-  function setField(key: string, value: unknown) {
-    onSettingsChange({ ...section.settings, [key]: value });
-  }
 
   function setVisibility(patch: Partial<SectionVisibility>) {
     onSectionChange({ visibility: { ...visibility, ...patch } });
@@ -188,7 +184,7 @@ export default function SettingsPanel({
                     : 'This section has no configurable content.'}
               </p>
             ) : (
-              <FieldList fields={contentFields} values={section.settings} onChange={setField} />
+              <FieldList scope={section.id} fields={contentFields} values={section.settings} onChange={onFieldChange} />
             )}
 
             {contentBlockGroups.map(({ block, fields, label }, i) => (
@@ -212,7 +208,7 @@ export default function SettingsPanel({
             {styleFields.length > 0 && !styleFields[0].group ? (
               <p className="text-xs font-medium uppercase tracking-wide text-ink-tertiary">Design</p>
             ) : null}
-            <FieldList fields={styleFields} values={section.settings} onChange={setField} />
+            <FieldList scope={section.id} fields={styleFields} values={section.settings} onChange={onFieldChange} />
 
             {styleBlockGroups.map(({ block, fields, label }, i) => (
               <div key={block.id} className={styleFields.length > 0 || i > 0 ? 'space-y-4 border-t border-border pt-4' : 'space-y-4'}>
@@ -319,7 +315,7 @@ export default function SettingsPanel({
 
             {advancedFields.length > 0 && (
               <div className="space-y-4 border-t border-border pt-4">
-                <FieldList fields={advancedFields} values={section.settings} onChange={setField} />
+                <FieldList scope={section.id} fields={advancedFields} values={section.settings} onChange={onFieldChange} />
               </div>
             )}
 

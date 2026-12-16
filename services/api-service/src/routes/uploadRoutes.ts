@@ -6,11 +6,13 @@ import fs from 'fs';
 import rateLimit from 'express-rate-limit';
 import sharp from 'sharp';
 import { fileTypeFromBuffer } from 'file-type';
+import { ObjectId } from 'mongodb';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddleware.js';
+import { getDb } from '../utils/db.js';
+import { addMedia, serializeMedia, UPLOAD_DIR, type ImageVariants, type MediaDoc } from '../utils/media.js';
 
 const router: RouterType = Router();
 
-export const UPLOAD_DIR = path.resolve(process.cwd(), 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
@@ -50,19 +52,6 @@ async function writeIfMissing(filename: string, buffer: Buffer): Promise<string>
     await fs.promises.writeFile(filePath, buffer);
   }
   return `/api/uploads/${filename}`;
-}
-
-interface ImageVariants {
-  thumbnail: string;
-  medium: string;
-  large: string;
-  original: string;
-  placeholder: string;
-  avif: {
-    thumbnail: string;
-    medium: string;
-    large: string;
-  };
 }
 
 // Re-encodes to WebP (fallback) and AVIF (preferred, ~20-30% smaller) at
@@ -113,6 +102,27 @@ async function processImage(buffer: Buffer): Promise<ImageVariants> {
   };
 }
 
+/**
+ * A moving GIF, kept moving as an animated WebP (far smaller than the GIF).
+ * One size only, named so it's never mistaken for a picture with variants.
+ * Returns null for a GIF with a single frame, which is an ordinary picture.
+ */
+async function processAnimation(buffer: Buffer): Promise<string | null> {
+  const { pages = 1 } = await sharp(buffer).metadata();
+  if (pages < 2) return null;
+  const animated = await sharp(buffer, { animated: true })
+    .resize({ width: IMAGE_WIDTHS.medium, withoutEnlargement: true })
+    .webp({ quality: 75 })
+    .toBuffer();
+  return writeIfMissing(`${sha256(buffer)}-anim.webp`, animated);
+}
+
+/** Width and height as seen, after a phone photo's rotation is applied. */
+async function imageSize(buffer: Buffer): Promise<{ width?: number; height?: number }> {
+  const { width, height, orientation = 1 } = await sharp(buffer).metadata();
+  return orientation >= 5 ? { width: height, height: width } : { width, height };
+}
+
 router.post('/', requireAuth, uploadLimiter, (req: AuthenticatedRequest, res) => {
   upload.single('file')(req, res, async (err) => {
     if (err) {
@@ -125,16 +135,29 @@ router.post('/', requireAuth, uploadLimiter, (req: AuthenticatedRequest, res) =>
       return;
     }
 
+    const { buffer, size } = req.file;
+    // multer reads file names as latin1, which garbles Bangla ones.
+    const name = Buffer.from(req.file.originalname, 'latin1').toString('utf8').slice(0, 200);
+    // Lists the file in the store's library, then hands it back.
+    const respond = async (file: Pick<MediaDoc, 'url' | 'type' | 'variants' | 'width' | 'height'>) => {
+      const doc = await addMedia(getDb(), new ObjectId(req.user!.storeId), { ...file, name, bytes: size });
+      res.status(201).json({ success: true, file: serializeMedia(doc) });
+    };
+
     try {
       // Sniff real bytes rather than trusting the client-supplied Content-Type.
-      const detected = await fileTypeFromBuffer(req.file.buffer);
+      const detected = await fileTypeFromBuffer(buffer);
       const mime = detected?.mime ?? req.file.mimetype;
-      const originalExt = path.extname(req.file.originalname).slice(1).toLowerCase();
+      const originalExt = path.extname(name).slice(1).toLowerCase();
 
       if (ALLOWED_IMAGE_MIME.has(mime)) {
-        let variants: ImageVariants;
+        let variants: ImageVariants | undefined;
+        let animation: string | null = null;
+        let dimensions: { width?: number; height?: number };
         try {
-          variants = await processImage(req.file.buffer);
+          dimensions = await imageSize(buffer);
+          if (mime === 'image/gif') animation = await processAnimation(buffer);
+          if (!animation) variants = await processImage(buffer);
         } catch {
           // sharp rejects anything it can't actually decode, regardless of
           // what the client claimed the content-type was — this is the real
@@ -142,36 +165,19 @@ router.post('/', requireAuth, uploadLimiter, (req: AuthenticatedRequest, res) =>
           res.status(400).json({ success: false, message: 'Invalid or corrupted image file' });
           return;
         }
-        res.status(201).json({
-          success: true,
-          file: {
-            url: variants.medium,
-            type: 'image',
-            name: req.file.originalname,
-            variants,
-          },
-        });
+        await respond({ url: animation ?? variants!.medium, type: 'image', variants, ...dimensions });
         return;
       }
 
       if (ALLOWED_VIDEO_MIME.has(mime)) {
-        const hash = sha256(req.file.buffer);
-        const ext = detected?.ext ?? 'mp4';
-        const url = await writeIfMissing(`${hash}.${ext}`, req.file.buffer);
-        res.status(201).json({
-          success: true,
-          file: { url, type: 'video', name: req.file.originalname },
-        });
+        const url = await writeIfMissing(`${sha256(buffer)}.${detected?.ext ?? 'mp4'}`, buffer);
+        await respond({ url, type: 'video' });
         return;
       }
 
       if (ALLOWED_MODEL_EXT.has(originalExt)) {
-        const hash = sha256(req.file.buffer);
-        const url = await writeIfMissing(`${hash}.${originalExt}`, req.file.buffer);
-        res.status(201).json({
-          success: true,
-          file: { url, type: '3d', name: req.file.originalname },
-        });
+        const url = await writeIfMissing(`${sha256(buffer)}.${originalExt}`, buffer);
+        await respond({ url, type: '3d' });
         return;
       }
 

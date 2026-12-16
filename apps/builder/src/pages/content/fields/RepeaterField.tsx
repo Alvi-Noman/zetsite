@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { SettingField } from '@zetsite/theme-kit';
 import { IconButton, Button } from '@/components/ui';
 import FieldRow from './FieldRow';
+import { withSetting, type SettingUpdate } from './settingUpdate';
 
 export default function RepeaterField({
   label,
@@ -15,13 +16,17 @@ export default function RepeaterField({
   itemFields: SettingField[];
   itemDefault?: Record<string, unknown>;
   value: Record<string, unknown>[];
-  onChange: (value: Record<string, unknown>[]) => void;
+  onChange: (value: SettingUpdate) => void;
 }) {
   const items = Array.isArray(value) ? value : [];
   const [openIndex, setOpenIndex] = useState<number | null>(items.length ? 0 : null);
 
-  function updateItem(index: number, patch: Record<string, unknown>) {
-    onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+  // Worked out from the list as it is when the change lands: an upload can
+  // finish after other items were edited, and must not undo those edits.
+  function updateItem(index: number, key: string, value: unknown) {
+    onChange((current: unknown) =>
+      (Array.isArray(current) ? current : items).map((item, i) => (i === index ? withSetting(item, key, value) : item)),
+    );
   }
 
   function addItem() {
@@ -74,7 +79,7 @@ export default function RepeaterField({
                     key={field.key}
                     field={field}
                     value={item[field.key] ?? field.default ?? ''}
-                    onChange={(v) => updateItem(index, { [field.key]: v })}
+                    onChange={(v) => updateItem(index, field.key, v)}
                   />
                 ))}
               </div>

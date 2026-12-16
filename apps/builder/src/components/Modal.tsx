@@ -18,7 +18,12 @@ const SIZE_CLASSES = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-4xl' } as cons
 export default function Modal({ title, onClose, children, description, size = 'sm' }: ModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-      <div className={clsx('flex max-h-[90vh] w-full flex-col rounded-lg border border-border bg-surface p-5 shadow-lg', SIZE_CLASSES[size])}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={clsx('flex max-h-[90vh] w-full flex-col rounded-lg border border-border bg-surface p-5 shadow-lg', SIZE_CLASSES[size])}
+      >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             <h3 className="text-base font-semibold text-ink">{title}</h3>

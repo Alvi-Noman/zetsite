@@ -46,6 +46,8 @@ import { Button, IconButton, Select, Badge, Input, PageLoading } from '@/compone
 import SectionList from './SectionList';
 import SettingsPanel from './SettingsPanel';
 import BlockSettingsPanel from './BlockSettingsPanel';
+import type { SectionPatch } from './SectionStylePanel';
+import { withSetting } from './fields/settingUpdate';
 import DesignPanel from './DesignPanel';
 import Canvas, { type DeviceKind } from './Canvas';
 import RevisionHistory from './RevisionHistory';
@@ -442,7 +444,7 @@ export default function ContentEditorPage() {
 
   function handleFieldChange(sectionId: string, key: string, value: unknown) {
     updateSections((prev) =>
-      prev.map((s) => (s.id === sectionId ? { ...s, settings: { ...s.settings, [key]: value } } : s)),
+      prev.map((s) => (s.id === sectionId ? { ...s, settings: withSetting(s.settings, key, value) } : s)),
     );
   }
 
@@ -452,18 +454,8 @@ export default function ContentEditorPage() {
         s.id === sectionId
           ? {
               ...s,
-              blocks: (s.blocks ?? []).map((b) => (b.id === blockId ? { ...b, settings: { ...b.settings, [key]: value } } : b)),
+              blocks: (s.blocks ?? []).map((b) => (b.id === blockId ? { ...b, settings: withSetting(b.settings, key, value) } : b)),
             }
-          : s,
-      ),
-    );
-  }
-
-  function handleBlockFieldChangeAll(sectionId: string, blockId: string, settings: Record<string, unknown>) {
-    updateSections((prev) =>
-      prev.map((s) =>
-        s.id === sectionId
-          ? { ...s, blocks: (s.blocks ?? []).map((b) => (b.id === blockId ? { ...b, settings } : b)) }
           : s,
       ),
     );
@@ -486,12 +478,8 @@ export default function ContentEditorPage() {
     );
   }
 
-  function handleSettingsChange(sectionId: string, settings: Record<string, unknown>) {
-    updateSections((prev) => prev.map((s) => (s.id === sectionId ? { ...s, settings } : s)));
-  }
-
-  function handleSectionPatch(sectionId: string, patch: Partial<PageSection>) {
-    updateSections((prev) => prev.map((s) => (s.id === sectionId ? { ...s, ...patch } : s)));
+  function handleSectionPatch(sectionId: string, patch: SectionPatch) {
+    updateSections((prev) => prev.map((s) => (s.id === sectionId ? { ...s, ...(typeof patch === 'function' ? patch(s) : patch) } : s)));
   }
 
   function duplicateSections(ids: string[]) {
@@ -618,7 +606,8 @@ export default function ContentEditorPage() {
   // --- Keyboard shortcuts -----------------------------------------------------
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (isTypingTarget(e.target)) return;
+      // An open dialog, such as the file picker, has the keyboard to itself.
+      if (isTypingTarget(e.target) || document.querySelector('[role=dialog]')) return;
       const mod = e.ctrlKey || e.metaKey;
 
       if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
@@ -948,7 +937,7 @@ export default function ContentEditorPage() {
               <BlockSettingsPanel
                 block={selectedBlockData}
                 schema={theme.blocks[selectedBlockData.type]?.schema}
-                onChange={(settings) => handleBlockFieldChangeAll(selectedBlock.sectionId, selectedBlock.blockId, settings)}
+                onFieldChange={(key, value) => handleBlockFieldChange(selectedBlock.sectionId, selectedBlock.blockId, key, value)}
                 onStyleChange={(style) => handleBlockStyleChange(selectedBlock.sectionId, selectedBlock.blockId, style)}
                 device={device}
                 onDeviceChange={setDevice}
@@ -958,7 +947,7 @@ export default function ContentEditorPage() {
                 theme={theme}
                 section={selectedSection}
                 schema={theme.sections[selectedSection.type]?.schema}
-                onSettingsChange={(settings) => handleSettingsChange(selectedSection.id, settings)}
+                onFieldChange={(key, value) => handleFieldChange(selectedSection.id, key, value)}
                 onSectionChange={(patch) => handleSectionPatch(selectedSection.id, patch)}
                 onBlockFieldChange={(blockId, key, value) => handleBlockFieldChange(selectedSection.id, blockId, key, value)}
                 onSaveAsGlobal={saveSelectedAsGlobal}

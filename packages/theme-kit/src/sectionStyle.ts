@@ -1,4 +1,5 @@
 import type { BlockStyle, DeviceValues, PageBlock, PageSection, SectionContentWidth, SectionStyle } from '@zetsite/shared';
+import { deriveImageVariants } from './media.js';
 import { fontStack } from './themeDesign.js';
 
 /**
@@ -159,9 +160,11 @@ export function sectionStyleCss(section: PageSection): string {
   if (style.backgroundImage) {
     const o = isNum(style.backgroundOverlay) ? Math.max(0, Math.min(1, style.backgroundOverlay)) : 0;
     const overlay = o > 0 ? `linear-gradient(rgba(0,0,0,${o}),rgba(0,0,0,${o})),` : '';
-    base.push(
-      `${root}{background-image:${overlay}url("${style.backgroundImage.replace(/"/g, '%22')}")!important;background-size:cover!important;background-position:center!important}`,
-    );
+    const image = (url: string) => `background-image:${overlay}url("${url.replace(/"/g, '%22')}")!important`;
+    base.push(`${root}{${image(style.backgroundImage)};background-size:cover!important;background-position:center!important}`);
+    // The saved address is the 800px copy, which looks soft across a computer screen.
+    const large = deriveImageVariants(style.backgroundImage)?.large;
+    if (large) base.push(`@media(min-width:801px){${root}{${image(large)}}}`);
   }
   if (style.textColor) {
     base.push(`${root}{color:${style.textColor}!important}`);

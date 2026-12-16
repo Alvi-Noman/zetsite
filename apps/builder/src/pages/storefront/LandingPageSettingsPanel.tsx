@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { Check, Plus, Trash2, X } from 'lucide-react';
 import type { AudienceVariant, LandingPagePixels, LandingPageSchedule, LandingPageSeo } from '@zetsite/shared';
 import { api } from '@/lib/api';
+import ImageField from '@/pages/content/fields/ImageField';
 import { Input, PasswordInput, Textarea, Button, Badge } from '@/components/ui';
 
 interface ChecklistItem {
@@ -99,7 +100,7 @@ export default function LandingPageSettingsPanel({
 }: {
   landingPageId: string;
   seo: LandingPageSeo;
-  onSeoChange: (seo: LandingPageSeo) => void;
+  onSeoChange: Dispatch<SetStateAction<LandingPageSeo>>;
   pixels: LandingPagePixels;
   onPixelsChange: (pixels: LandingPagePixels) => void;
   headCode: string;
@@ -193,10 +194,10 @@ export default function LandingPageSettingsPanel({
               <span className="mb-1 block text-xs font-medium text-ink-secondary">Meta description</span>
               <Textarea rows={3} value={seo.metaDescription} onChange={(e) => onSeoChange({ ...seo, metaDescription: e.target.value })} />
             </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-secondary">Social share image URL</span>
-              <Input value={seo.ogImage} onChange={(e) => onSeoChange({ ...seo, ogImage: e.target.value })} />
-            </label>
+            <div>
+              <ImageField label="Social share image" value={seo.ogImage} onChange={(ogImage) => onSeoChange((current) => ({ ...current, ogImage }))} />
+              <p className="mt-1 text-xs text-ink-tertiary">Shown when this page is shared on Facebook, Messenger or WhatsApp. 1200 × 630 fits best.</p>
+            </div>
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-ink-secondary">Canonical URL</span>
               <Input value={seo.canonicalUrl} onChange={(e) => onSeoChange({ ...seo, canonicalUrl: e.target.value })} placeholder="https://..." />

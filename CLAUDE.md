@@ -62,6 +62,11 @@ In short:
   [`docs/image-storage-cdn.md`](docs/image-storage-cdn.md) before doing
   that migration or touching `services/api-service/src/routes/uploadRoutes.ts`'s
   storage layer.
+- File library: every upload is listed per store in the `media` collection
+  (`services/api-service/src/utils/media.ts`) and shown on the admin's Files
+  page. Any new image setting uses `ImageField`, or `MediaPicker` for several
+  files; don't post to `/uploads` directly. Deleting a library entry never
+  deletes the file, since pages and other stores may share it.
 - Production deploy: zetsite shares one VPS and one Caddy instance with a
   separate product (zetsales) — see
   [`infra/edge-ask-gateway/README.md`](infra/edge-ask-gateway/README.md)

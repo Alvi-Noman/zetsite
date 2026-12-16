@@ -7,7 +7,7 @@ import { Router, type Router as RouterType } from 'express';
 import rateLimit from 'express-rate-limit';
 import sharp from 'sharp';
 import { getDb } from '../utils/db.js';
-import { UPLOAD_DIR } from './uploadRoutes.js';
+import { UPLOAD_DIR } from '../utils/media.js';
 import { buildFeed, feedCsv, fetchStoreInfo, publicAppUrl, type MetaCatalogDoc } from '../utils/metaCatalog.js';
 
 const router: RouterType = Router();

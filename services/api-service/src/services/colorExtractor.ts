@@ -1,6 +1,6 @@
 import path from 'path';
 import sharp from 'sharp';
-import { UPLOAD_DIR } from '../routes/uploadRoutes.js';
+import { UPLOAD_DIR } from '../utils/media.js';
 
 /**
  * Extracts an approximate dominant color from an image URL by downsampling

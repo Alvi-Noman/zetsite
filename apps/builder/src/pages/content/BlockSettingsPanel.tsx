@@ -11,14 +11,14 @@ type Tab = 'content' | 'style';
 export default function BlockSettingsPanel({
   block,
   schema,
-  onChange,
+  onFieldChange,
   onStyleChange,
   device,
   onDeviceChange,
 }: {
   block: PageBlock;
   schema: SectionSchema | undefined;
-  onChange: (settings: Record<string, unknown>) => void;
+  onFieldChange: (key: string, value: unknown) => void;
   onStyleChange: (style: BlockStyle | undefined) => void;
   device: DeviceKind;
   onDeviceChange: (device: DeviceKind) => void;
@@ -31,10 +31,6 @@ export default function BlockSettingsPanel({
 
   const contentFields = schema.fields.filter((f) => (f.tab ?? 'content') === 'content');
   const styleFields = schema.fields.filter((f) => f.tab === 'style');
-
-  function setField(key: string, value: unknown) {
-    onChange({ ...block.settings, [key]: value });
-  }
 
   const TABS: { id: Tab; label: string }[] = [
     { id: 'content', label: 'Content' },
@@ -69,10 +65,10 @@ export default function BlockSettingsPanel({
         ) : (
           fields.map((field) => (
             <FieldRow
-              key={field.key}
+              key={`${block.id}:${field.key}`}
               field={field}
               value={block.settings[field.key] ?? field.default ?? ''}
-              onChange={(v) => setField(field.key, v)}
+              onChange={(v) => onFieldChange(field.key, v)}
             />
           ))
         )}
