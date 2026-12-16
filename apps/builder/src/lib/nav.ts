@@ -10,6 +10,7 @@ import {
   Store,
   Tag,
   Users,
+  Video,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -59,6 +60,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
           { label: 'Landing pages', to: '/storefront/landing-pages' },
         ],
       },
+      { label: 'Recordings', to: '/recordings', icon: Video },
       { label: 'Marketing', to: '/marketing', icon: Megaphone, children: [{ label: 'Discounts', to: '/discounts' }] },
       { label: 'Analytics', to: '/analytics', icon: BarChart3 },
     ],

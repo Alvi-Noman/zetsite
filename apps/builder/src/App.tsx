@@ -50,6 +50,8 @@ const CustomerDetailPage = page(() => import('@/pages/customers/CustomerDetailPa
 const AppsPage = page(() => import('@/pages/apps/AppsPage'));
 const FacebookInstagramPage = page(() => import('@/pages/apps/FacebookInstagramPage'));
 const AbandonedCheckoutsPage = page(() => import('@/pages/storefront/AbandonedCheckoutsPage'));
+const RecordingsPage = page(() => import('@/pages/recordings/RecordingsPage'));
+const RecordingPage = page(() => import('@/pages/recordings/RecordingPage'));
 const ContentEditorPage = page(() => import('@/pages/content/ContentEditorPage'));
 const AuthorizePage = page(() => import('@/pages/oauth/AuthorizePage'));
 
@@ -130,6 +132,8 @@ export default function App() {
           <Route path="/customers/:id" element={<CustomerDetailPage />} />
           <Route path="/storefront" element={<ThemesPage />} />
           <Route path="/storefront/landing-pages" element={<LandingPagesPage />} />
+          <Route path="/recordings" element={<RecordingsPage />} />
+          <Route path="/recordings/:id" element={<RecordingPage />} />
           <Route path="/marketing" element={<PlaceholderPage title="Marketing" />} />
           <Route path="/discounts" element={<PlaceholderPage title="Discounts" />} />
           <Route path="/analytics" element={<PlaceholderPage title="Analytics" />} />

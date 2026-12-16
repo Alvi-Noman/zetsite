@@ -1,4 +1,4 @@
-import { Router, type Router as RouterType } from 'express';
+import express, { Router, type Router as RouterType } from 'express';
 import rateLimit from 'express-rate-limit';
 import { ObjectId } from 'mongodb';
 import bcrypt from 'bcryptjs';
@@ -14,6 +14,7 @@ import { customisedGlobalSettings } from '../utils/themeSettings.js';
 import { dispatchIntegrationWebhook } from '../utils/integrationWebhooks.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 import { recordHomepageSpeed } from '../utils/storefrontSpeed.js';
+import { isRecordingFull, isRecordingOn, saveRecordingChunk } from '../utils/recordings.js';
 
 const router: RouterType = Router({ mergeParams: true });
 
@@ -63,6 +64,15 @@ const pixelEventLimiter = rateLimit({
 const speedLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// A visit being recorded sends a piece every few seconds. Counted apart from
+// storefrontLimiter, so recording can never use up the requests shoppers need.
+const recordingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3000,
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -125,6 +135,25 @@ router.get('/resolve-domain', domainResolveLimiter, async (req, res) => {
   }
   res.json({ success: true, slug });
 });
+
+// Recordings of shoppers' visits (utils/recordings.ts). Before the line below
+// on purpose: see recordingLimiter.
+router.get('/:slug/recordings', recordingLimiter, resolveStoreBySlug, async (req: StoreScopedRequest, res) => {
+  const storeId = new ObjectId(req.store!.id);
+  const on = (await isRecordingOn(getDb(), storeId)) && !(await isRecordingFull(getDb(), storeId));
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ on });
+});
+router.post(
+  '/:slug/recordings/:id',
+  recordingLimiter,
+  resolveStoreBySlug,
+  express.raw({ type: 'application/octet-stream', limit: '1mb' }),
+  async (req: StoreScopedRequest, res) => {
+    const result = await saveRecordingChunk(getDb(), new ObjectId(req.store!.id), req.params.id, req.body, req.get('user-agent') ?? '');
+    res.status(result === 'saved' ? 204 : result === 'stop' ? 410 : 400).end();
+  },
+);
 
 router.use('/:slug', storefrontLimiter, resolveStoreBySlug);
 

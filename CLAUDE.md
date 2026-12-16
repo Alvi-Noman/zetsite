@@ -44,6 +44,13 @@ In short:
   (products, collections, etc. in `api-service`) is filtered by
   `storeId` from the authenticated request — never trust a client-supplied
   tenant id.
+- Shopper recordings: stores record visits (`apps/storefront/src/lib/recorder.ts`)
+  for the admin's Recordings page, and the database deletes them after 7 days
+  (`services/api-service/src/utils/recordings.ts`). Form fields are always
+  masked. Any storefront UI that shows a shopper's name, phone, address or
+  note back as text **must** put `data-private` on that element, or it ends up
+  in the recording. `recordings` and `recording_chunks` must stay out of
+  server backups, which are kept for longer than 7 days.
 - Local dev: `docker compose up -d --build` runs the full stack (mongo,
   auth-service, api-service, builder, caddy). `apps/builder`'s nginx
   proxies `/api/v1/auth/*` to `auth-service` and `/api/*` to

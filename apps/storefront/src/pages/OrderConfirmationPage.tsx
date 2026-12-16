@@ -158,7 +158,7 @@ export function OrderConfirmationPage({ storeSlug }: { storeSlug: string }) {
         {order.note ? (
           <p className="border-t border-neutral-200 px-5 py-3 text-sm text-neutral-600">
             <span className="font-medium text-neutral-900">Your note: </span>
-            {order.note}
+            <span data-private>{order.note}</span>
           </p>
         ) : null}
         <dl className="space-y-2 border-t border-neutral-200 px-5 py-4 text-sm">
@@ -180,10 +180,13 @@ export function OrderConfirmationPage({ storeSlug }: { storeSlug: string }) {
       <div className="mt-6 grid gap-6 sm:grid-cols-2">
         <div className="rounded-lg border border-neutral-200 px-5 py-4">
           <h3 className="text-xs font-bold uppercase tracking-wide text-neutral-500">Delivery details</h3>
-          <p className="mt-2 text-sm font-semibold text-neutral-900">{order.customer.name}</p>
-          <p className="text-sm text-neutral-600">{order.customer.phone}</p>
-          {order.customer.email ? <p className="text-sm text-neutral-600">{order.customer.email}</p> : null}
-          <p className="mt-1 text-sm text-neutral-600">{order.customer.address}</p>
+          {/* data-private: hidden in the merchant's shopper recordings (see lib/recorder.ts). */}
+          <div data-private>
+            <p className="mt-2 text-sm font-semibold text-neutral-900">{order.customer.name}</p>
+            <p className="text-sm text-neutral-600">{order.customer.phone}</p>
+            {order.customer.email ? <p className="text-sm text-neutral-600">{order.customer.email}</p> : null}
+            <p className="mt-1 text-sm text-neutral-600">{order.customer.address}</p>
+          </div>
         </div>
         <div className="rounded-lg border border-neutral-200 px-5 py-4">
           <h3 className="text-xs font-bold uppercase tracking-wide text-neutral-500">Payment method</h3>
@@ -194,7 +197,7 @@ export function OrderConfirmationPage({ storeSlug }: { storeSlug: string }) {
 
       <div className="mt-8 rounded-lg bg-neutral-50 px-5 py-4 text-sm text-neutral-600">
         <span className="font-semibold text-neutral-900">What happens next: </span>
-        we'll call {order.customer.phone} to confirm your order before it ships. Keep an eye on your phone.
+        we'll call <span data-private>{order.customer.phone}</span> to confirm your order before it ships. Keep an eye on your phone.
       </div>
 
       <div className="mt-8 text-center">

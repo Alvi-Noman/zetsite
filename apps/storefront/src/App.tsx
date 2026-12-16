@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { fetchStoreSlugByHost, fetchStorefrontPixelSettings, initMetaPixel, registerSelfHostedFont, releasePageData, trackPixelPageView } from '@zetsite/theme-kit';
 import { resolveStoreSlug } from './lib/resolveSlug';
+import { recordVisit } from './lib/recordVisit';
 import { redirectToPrimaryHost } from './lib/primaryRedirect';
 import { HomePage } from './pages/HomePage';
 import { ProductPage } from './pages/ProductPage';
@@ -94,6 +95,7 @@ export default function App({ initialSlug, onLive }: { initialSlug?: string; onL
   useEffect(() => {
     if (resolvedSlug) void redirectToPrimaryHost(resolvedSlug);
   }, [resolvedSlug]);
+  useEffect(() => (resolvedSlug ? recordVisit(resolvedSlug) : undefined), [resolvedSlug]);
   useStorePixel(resolution.status === 'ready' ? resolution.slug : '');
   // Runs after every page component's first effects: they've picked up the
   // data embedded by the server, and anything later should ask the API.
