@@ -76,7 +76,57 @@ export function setPicture(img: Element, url: string) {
     if (!img.hasAttribute('sizes')) img.setAttribute('sizes', '(max-width: 800px) 100vw, 800px');
   }
   if (img.parentElement?.tagName === 'PICTURE') img.parentElement.querySelectorAll('source').forEach((s) => s.remove());
+  img.removeAttribute(AI_PICTURE);
 }
+
+/** Where the AI wanted a picture it didn't have, it describes it here (see the prompt). */
+export const AI_PICTURE = 'data-ai-picture';
+
+/** A picture on the page: an <img>, or a background in the page's CSS or an element's style. */
+export interface PagePicture {
+  key: string;
+  /** The <img>'s or styled element's number in the working copy; none for the page's CSS. */
+  id?: string;
+  where: 'img' | 'style' | 'css';
+  url: string;
+  missing: boolean;
+  /** What the AI said the picture should show, for a missing one. */
+  describe: string;
+  alt: string;
+}
+
+const CSS_URL = /url\(\s*(['"]?)([^'")]+?)\1\s*\)/g;
+const NOT_PICTURE = /\.(woff2?|ttf|otf|eot)(\?|#|$)|^#|^data:image\/svg/i;
+
+function cssPictures(css: string): string[] {
+  return [...css.matchAll(CSS_URL)].map((m) => m[2].trim()).filter((url) => !NOT_PICTURE.test(url));
+}
+
+/** Every picture on the page, missing ones first, each once. */
+export function pagePictures(root: ParentNode, css: string, idAttr: string): PagePicture[] {
+  const all: PagePicture[] = [];
+  root.querySelectorAll('img').forEach((img, i) => {
+    const url = img.getAttribute('src') ?? '';
+    all.push({ key: `img${i}`, id: img.getAttribute(idAttr) ?? undefined, where: 'img', url, missing: isMissingPicture(url), describe: img.getAttribute(AI_PICTURE) ?? '', alt: img.getAttribute('alt') ?? '' });
+  });
+  root.querySelectorAll('[style*="url("]').forEach((el) => {
+    for (const url of cssPictures(el.getAttribute('style') ?? '')) {
+      all.push({ key: `style${all.length}`, id: el.getAttribute(idAttr) ?? undefined, where: 'style', url, missing: isMissingPicture(url), describe: '', alt: '' });
+    }
+  });
+  for (const url of new Set(cssPictures(css))) all.push({ key: `css:${url}`, where: 'css', url, missing: isMissingPicture(url), describe: '', alt: '' });
+  return [...all.filter((p) => p.missing), ...all.filter((p) => !p.missing)];
+}
+
+/** `images/Hero.JPG` and `hero.png` are both "hero": what a dropped file is matched on. */
+export const pictureStem = (url: string) =>
+  decodeURIComponent(url.split(/[?#]/)[0].split('/').pop() ?? '')
+    .replace(/\.[a-z0-9]+$/i, '')
+    .toLowerCase();
+
+/** Puts `next` in place of `url` in CSS text. */
+export const swapCssPicture = (css: string, url: string, next: string) =>
+  css.replace(CSS_URL, (whole, _q, found: string) => (found.trim() === url ? `url("${next}")` : whole));
 
 const PHOTO_DATA = /data:image\/(png|jpe?g|webp|gif|avif);base64,[a-z0-9+/=\s]+/gi;
 
@@ -261,7 +311,7 @@ export async function importCode(input: string, onPhoto: (done: number, total: n
 
 // ----------------------------------------------------------------- Checks
 
-const isMissingPicture = (src: string | null) =>
+export const isMissingPicture = (src: string | null) =>
   !src || !(/^(https?:)?\/\//.test(src) || src.startsWith('/api/uploads/') || src.startsWith('data:')) || PLACEHOLDER_HOSTS.test(src);
 
 /** What still needs the merchant's attention. */
@@ -270,7 +320,7 @@ export function checkPage(code: PageCode, root: ParentNode): Check[] {
   const missing = [...root.querySelectorAll('img')].filter((img) => isMissingPicture(img.getAttribute('src'))).length;
   if (missing) {
     checks.push({
-      text: missing === 1 ? '1 picture is missing. Click it to choose yours.' : `${missing} pictures are missing. Click each one to choose yours.`,
+      text: missing === 1 ? '1 picture is missing. Add it under Pictures.' : `${missing} pictures are missing. Add them under Pictures.`,
       ask: 'Use only the picture links I gave you. Some pictures point to files that don’t exist.',
     });
   }

@@ -21,6 +21,7 @@ export type ToFrame =
   | { type: 'set'; id: string; attrs: Record<string, string | null> }
   | { type: 'button'; background: string; color: string }
   | { type: 'wider' }
+  | { type: 'show'; id: string }
   | { type: 'deselect' };
 
 export interface SampleForm {
@@ -221,6 +222,12 @@ function frameScript(START: Start) {
       around(null, hoverBox);
     } else if (m.type === 'deselect') select(null);
     else if (m.type === 'button') paint(m.background, m.color);
+    else if (m.type === 'show') {
+      const el = document.querySelector(`[${START.ID}="${m.id}"]`) as HTMLElement | null;
+      if (!el) return;
+      el.scrollIntoView({ block: 'center' });
+      if (edit) select(el, el.tagName === 'IMG' ? 'image' : 'part');
+    }
     else if (m.type === 'wider') {
       const up = selected ? selected.parentElement : null;
       if (up && up.hasAttribute(START.ID)) select(up);

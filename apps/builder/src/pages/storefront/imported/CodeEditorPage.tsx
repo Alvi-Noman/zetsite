@@ -8,6 +8,7 @@ import Modal from '@/components/Modal';
 import { Badge, Button, IconButton, Input, PageLoading, Select, Tabs, Textarea } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { uploadFile } from '@/lib/media';
 import { buildStorefrontUrl } from '@/lib/storefrontLink';
 import { showToast } from '@/lib/toast';
 import ColorField from '@/pages/content/fields/ColorField';
@@ -17,7 +18,8 @@ import LandingPageAnalyticsModal from '../LandingPageAnalyticsModal';
 import LandingPageSettingsPanel from '../LandingPageSettingsPanel';
 import LandingPageShareModal from '../LandingPageShareModal';
 import CodeInput, { copyText } from './CodeInput';
-import { checkPage, setPicture, type Imported } from './parse';
+import { checkPage, pagePictures, pictureStem, setPicture, swapCssPicture, type Imported, type PagePicture } from './parse';
+import PicturesPanel from './PicturesPanel';
 import { frameDocument, ID, type FromFrame, type PartKind, type ToFrame } from './preview';
 import type { PromptProduct } from './prompt';
 
@@ -96,11 +98,12 @@ function Editor({ id }: { id: string }) {
   const [publishing, setPublishing] = useState(false);
   const [frameHtml, setFrameHtml] = useState('');
   const [address, setAddress] = useState<{ value: string; error: string } | null>(null);
+  const [adding, setAdding] = useState<{ done: number; total: number } | null>(null);
 
   const doc = useRef<Document>(document.implementation.createHTMLDocument());
   const frame = useRef<HTMLIFrameElement>(null);
   const scrollY = useRef(0);
-  const undo = useRef<{ html: string; of: string }[]>([]);
+  const undo = useRef<{ html: string; css: string; of: string }[]>([]);
   const [canUndo, setCanUndo] = useState(false);
 
   const { data: products } = useQuery({ queryKey: ['products'], queryFn: (): Promise<PromptProduct[]> => api.get('/products').then((r) => r.data.products) });
@@ -213,7 +216,7 @@ function Editor({ id }: { id: string }) {
   function remember(of: string) {
     const last = undo.current[undo.current.length - 1];
     if (of && last?.of === of) return;
-    undo.current = [...undo.current.slice(1 - MAX_UNDO), { html: latest.current.page.html, of }];
+    undo.current = [...undo.current.slice(1 - MAX_UNDO), { html: latest.current.page.html, css: latest.current.page.css, of }];
     setCanUndo(true);
   }
 
@@ -221,8 +224,8 @@ function Editor({ id }: { id: string }) {
     const last = undo.current.pop();
     if (!last) return;
     setCanUndo(undo.current.length > 0);
-    change({ html: last.html });
-    draw({ ...latest.current.page, html: last.html });
+    change({ html: last.html, css: last.css });
+    draw({ ...latest.current.page, html: last.html, css: last.css });
   }
 
   const find = (partId: string) => doc.current.querySelector(`[${ID}="${partId}"]`);
@@ -280,6 +283,72 @@ function Editor({ id }: { id: string }) {
     showToast({ message: 'Removed', onUndo: undoLast });
   }
 
+  // ------------------------------------------------------------ Pictures
+
+  /** Puts `url` in the working copy (or `css`, returned) in place of the picture; nothing is saved yet. */
+  function putPicture(picture: PagePicture, url: string, css: string): string {
+    const el = picture.id ? find(picture.id) : null;
+    if (picture.where === 'img' && el) setPicture(el, url);
+    else if (picture.where === 'style' && el) el.setAttribute('style', swapCssPicture(el.getAttribute('style') ?? '', picture.url, url));
+    else if (picture.where === 'css') return swapCssPicture(css, picture.url, url);
+    return css;
+  }
+
+  function replacePicture(picture: PagePicture, url: string) {
+    if (picture.where === 'img' && picture.id) {
+      editPart(picture.id, '', (el) => setPicture(el, url));
+      return;
+    }
+    remember('');
+    const css = putPicture(picture, url, latest.current.page.css);
+    change({ html: codeOf(doc.current), css });
+    draw(latest.current.page);
+  }
+
+  /** Files named like a missing picture go in its place; the rest fill the other gaps from the top. */
+  async function addMissing(files: File[]) {
+    const gaps = pagePictures(doc.current.body, latest.current.page.css, ID).filter((p) => p.missing);
+    const plan: [PagePicture, File][] = [];
+    const left = [...files];
+    for (const gap of gaps) {
+      const i = left.findIndex((f) => pictureStem(f.name) === pictureStem(gap.url));
+      if (i >= 0) plan.push([gap, left.splice(i, 1)[0]]);
+    }
+    const byName = plan.length;
+    for (const gap of gaps) {
+      if (!left.length) break;
+      if (!plan.some(([g]) => g === gap)) plan.push([gap, left.shift()!]);
+    }
+    if (!plan.length) return;
+
+    const done: [PagePicture, string][] = [];
+    let failed = 0;
+    for (const [gap, file] of plan) {
+      setAdding({ done: done.length + failed, total: plan.length });
+      try {
+        done.push([gap, (await uploadFile(file)).url]);
+      } catch {
+        failed += 1;
+      }
+    }
+    setAdding(null);
+    if (done.length) {
+      remember('');
+      let css = latest.current.page.css;
+      for (const [gap, url] of done) css = putPicture(gap, url, css);
+      change({ html: codeOf(doc.current), css });
+      draw(latest.current.page);
+    }
+    const inOrder = done.length - Math.min(byName, done.length);
+    const parts = [
+      `${done.length} ${done.length === 1 ? 'picture' : 'pictures'} added`,
+      inOrder ? `${inOrder} placed from the top, so check ${inOrder === 1 ? 'it' : 'them'}` : '',
+      failed ? `${failed} couldn’t upload` : '',
+      left.length ? `${left.length} more than the page needs, left out` : '',
+    ].filter(Boolean);
+    showToast({ message: `${parts.join('. ')}.`, tone: failed ? 'danger' : undefined, onUndo: done.length ? undoLast : undefined });
+  }
+
   async function replaceCode(next: Imported) {
     remember('');
     scrollY.current = 0;
@@ -332,6 +401,8 @@ function Editor({ id }: { id: string }) {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const checks = useMemo(() => checkPage(page, doc.current), [page.html, frameHtml]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pictures = useMemo(() => pagePictures(doc.current.body, page.css, ID), [page.html, page.css, frameHtml]);
 
   if (failed) {
     return (
@@ -536,6 +607,14 @@ function Editor({ id }: { id: string }) {
                   ) : null}
                 </section>
               ) : null}
+
+              <PicturesPanel
+                pictures={pictures}
+                adding={adding}
+                onShow={(p) => p.id && tell({ type: 'show', id: p.id })}
+                onReplace={replacePicture}
+                onAddMissing={(files) => void addMissing(files)}
+              />
 
               <section>
                 <label className="block">
