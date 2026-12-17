@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchStorefrontProduct, peekStorefrontProduct, ProductOrderCard, type StorefrontProduct } from '@zetsite/theme-kit';
+import { fetchStorefrontProduct, peekStorefrontProduct, type StorefrontProduct } from '@zetsite/theme-kit';
 import type { ImportedPageSettings } from '@zetsite/shared';
 import { pageAttrs } from '../lib/importedPage';
 import { InShadow, leaveStylesToPage } from './Isolated';
+import { CHECKOUT_CSS, ImportedCheckout } from './ImportedCheckout';
 
 /** Scripts put in the page by React never run by themselves; the server's HTML runs them natively. */
 async function runScripts(root: HTMLElement) {
@@ -55,16 +56,12 @@ const COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%/]+\)|[a-z]{3,20})$/i;
 
 function OrderForm({ page, storeSlug }: { page: ImportedPageSettings; storeSlug: string }) {
   const product = useProduct(storeSlug, page.productId);
-  const [variantIndex, setVariantIndex] = useState(0);
+  const lang = page.htmlAttrs.lang ?? '';
   if (!product) {
-    return product === null ? <p className="p-6 text-center text-sm text-neutral-500">This product isn’t available right now.</p> : null;
+    if (product !== null) return null;
+    return <p className="p-6 text-center text-sm text-neutral-500">{/^bn/i.test(lang) ? 'এই পণ্যটি এখন পাওয়া যাচ্ছে না।' : 'This product isn’t available right now.'}</p>;
   }
-  return (
-    <div className="mx-auto w-full max-w-lg rounded-2xl border border-black/10 bg-white p-5 text-left text-neutral-900 sm:p-7">
-      <h2 className="text-xl font-bold leading-tight sm:text-2xl">{product.title}</h2>
-      <ProductOrderCard storeSlug={storeSlug} product={product} variantIndex={variantIndex} onVariant={setVariantIndex} button="zs-buy" />
-    </div>
-  );
+  return <ImportedCheckout storeSlug={storeSlug} product={product} lang={lang} />;
 }
 
 const SLIDE = '@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth!important}}';
@@ -117,7 +114,7 @@ export function ImportedPage({ page, storeSlug }: { page: ImportedPageSettings; 
       <style dangerouslySetInnerHTML={{ __html: `[data-zetsite-order]{display:block;min-height:420px}${page.css.replace(/<\/style/gi, '')}\n${SLIDE}` }} />
       <div ref={ref} data-zs-page="" style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: page.html }} />
       {slot ? (
-        <InShadow host={slot} css={`.zs-buy{background:${background};color:${color}}.zs-buy:hover{filter:brightness(.93)}`}>
+        <InShadow host={slot} css={`.zs-in{--a:${background};--af:${color}}${CHECKOUT_CSS}`}>
           <OrderForm page={page} storeSlug={storeSlug} />
         </InShadow>
       ) : null}

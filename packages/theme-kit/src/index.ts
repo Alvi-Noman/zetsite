@@ -11,6 +11,7 @@ export * from './seo.js';
 export * from './video.js';
 export * from './icons.js';
 export * from './ProductOrderPanel.js';
+export * from './useProductOrder.js';
 export * from './useAbandonedCheckoutDraft.js';
 export * from './metaPixel.js';
 export * from './prerender.js';

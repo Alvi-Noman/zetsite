@@ -8,7 +8,6 @@ import Modal from '@/components/Modal';
 import { Badge, Button, IconButton, Input, PageLoading, Select, Tabs, Textarea } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
-import { money } from '@/lib/format';
 import { buildStorefrontUrl } from '@/lib/storefrontLink';
 import { showToast } from '@/lib/toast';
 import ColorField from '@/pages/content/fields/ColorField';
@@ -114,7 +113,9 @@ function Editor({ id }: { id: string }) {
   const draw = useCallback((next: ImportedPageSettings) => {
     doc.current = openCode(next.html);
     const { product: p, mode: m } = latest.current;
-    const sample = { title: p?.title ?? 'Your product', price: p?.price ? money(p.price, '৳') : '' };
+    const bangla = /^bn/i.test(next.htmlAttrs.lang ?? '');
+    const price = p?.price ? `৳${p.price.toLocaleString(bangla ? 'bn-BD' : 'en-US')}` : '';
+    const sample = { title: p?.title ?? 'Your product', price, image: p?.media?.[0]?.url ?? '', bangla };
     setFrameHtml(frameDocument(next, doc.current.body.innerHTML, sample, m === 'edit', scrollY.current));
     setPicked(null);
   }, []);
