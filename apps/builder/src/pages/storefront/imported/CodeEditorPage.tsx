@@ -528,9 +528,9 @@ function Editor({ id }: { id: string }) {
                     ))}
                   </ul>
                   {checks.length ? (
-                    <Button size="sm" className="mt-3" onClick={() => void copyText(`Please change these things in the page and give me the complete HTML file again:\n${checks.map((c) => `- ${c.ask}`).join('\n')}`, 'Copied. Paste it to Claude.')}>
+                    <Button size="sm" className="mt-3" onClick={() => void copyText(`Please change these things in the page and give me the complete HTML file again:\n${checks.map((c) => `- ${c.ask}`).join('\n')}`, 'Copied. Paste it to the AI that made the page.')}>
                       <Copy size={14} aria-hidden />
-                      Copy fixes for Claude
+                      Copy fixes for AI
                     </Button>
                   ) : null}
                 </section>
@@ -583,7 +583,7 @@ function Editor({ id }: { id: string }) {
                   <Code2 size={15} aria-hidden />
                   Code
                 </h3>
-                <p className="mb-3 text-sm text-ink-secondary">For bigger changes, get new code from Claude. The page’s link stays the same.</p>
+                <p className="mb-3 text-sm text-ink-secondary">For bigger changes, get new code from Claude or Gemini. The page’s link stays the same.</p>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => setDialog('replace')}>
                     <FileCode size={14} aria-hidden />
@@ -619,7 +619,7 @@ function Editor({ id }: { id: string }) {
   );
 }
 
-/** The page as one HTML file again, to carry on with in Claude. Imports back as it is. */
+/** The page as one HTML file again, to carry on with in the AI. Without our checkout, which the import adds back. */
 function wholeFile(page: ImportedPageSettings, details: Details): string {
   const doc = document.implementation.createHTMLDocument(details.seo.metaTitle || details.title);
   const apply = (el: Element, attrs: Record<string, string>) => Object.entries(attrs).forEach(([name, value]) => el.setAttribute(name, value));
@@ -644,5 +644,6 @@ function wholeFile(page: ImportedPageSettings, details: Details): string {
   style.textContent = `\n${page.css.replace(/\[data-zs-page\]>/g, 'body > ')}\n`;
   doc.head.append(style);
   doc.body.innerHTML = page.html.replace(/(["\s,])\/api\/uploads\//g, `$1${window.location.origin}/api/uploads/`);
+  doc.body.querySelectorAll('[data-zetsite-checkout], [data-zetsite-order]').forEach((el) => el.remove());
   return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
 }

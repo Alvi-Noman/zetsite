@@ -67,6 +67,8 @@ function OrderForm({ page, storeSlug }: { page: ImportedPageSettings; storeSlug:
   );
 }
 
+const SLIDE = '@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth!important}}';
+
 /** A landing page imported as code, with our order form where the code asks for it. */
 export function ImportedPage({ page, storeSlug }: { page: ImportedPageSettings; storeSlug: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -111,8 +113,8 @@ export function ImportedPage({ page, storeSlug }: { page: ImportedPageSettings; 
       {page.stylesheets.map((href) => (
         <link key={href} rel="stylesheet" href={href} />
       ))}
-      {/* Room for the form, so the page doesn't jump when it appears. */}
-      <style dangerouslySetInnerHTML={{ __html: `[data-zetsite-order]{display:block;min-height:420px}${page.css.replace(/<\/style/gi, '')}` }} />
+      {/* Room for the form, so the page doesn't jump when it appears; order buttons slide down to it, whatever the page's CSS says. */}
+      <style dangerouslySetInnerHTML={{ __html: `[data-zetsite-order]{display:block;min-height:420px}${page.css.replace(/<\/style/gi, '')}\n${SLIDE}` }} />
       <div ref={ref} data-zs-page="" style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: page.html }} />
       {slot ? (
         <InShadow host={slot} css={`.zs-buy{background:${background};color:${color}}.zs-buy:hover{filter:brightness(.93)}`}>

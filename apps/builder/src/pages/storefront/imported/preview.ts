@@ -275,7 +275,7 @@ export function frameDocument(page: ImportedPageSettings, bodyHtml: string, samp
     `<!doctype html><html${attrs(page.htmlAttrs)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`,
     `<script>${script}</script>`,
     ...page.stylesheets.map((href) => `<link rel="stylesheet" href="${escape(href)}">`),
-    `<style>[data-zetsite-order]{display:block}${page.css.replace(/<\/style/gi, '')}</style></head>`,
+    `<style>[data-zetsite-order]{display:block}${page.css.replace(/<\/style/gi, '')}\n@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth!important}}</style></head>`,
     `<body${attrs(page.bodyAttrs)}><div data-zs-page style="display:contents">${bodyHtml}</div></body></html>`,
   ].join('');
 }

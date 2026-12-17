@@ -44,7 +44,7 @@ export default function ImportCodePage() {
     <div className="max-w-3xl">
       <div className="mb-6">
         <h2 className="text-2xl font-semibold tracking-tight text-ink">Import a page from code</h2>
-        <p className="mt-1 text-sm text-ink-secondary">Design a landing page with Claude, then bring it here. Your real order form is added for you.</p>
+        <p className="mt-1 text-sm text-ink-secondary">Have Claude or Gemini design the selling part of the page, then bring it here. Your checkout is added at the end.</p>
       </div>
 
       <Step n={1} title="Choose the product and copy the prompt">
@@ -89,26 +89,32 @@ export default function ImportCodePage() {
                   product &&
                   void copyText(
                     buildPrompt({ product, storeName: user?.store?.name ?? 'My store', language, wishes, origin: window.location.origin }),
-                    'Prompt copied. Paste it into Claude.',
+                    'Prompt copied. Paste it into Claude or Gemini.',
                   )
                 }
               >
                 <Copy size={15} aria-hidden />
-                Copy prompt for Claude
+                Copy prompt for AI
               </Button>
             </div>
           </>
         )}
       </Step>
 
-      <Step n={2} title="Make the page in Claude">
+      <Step n={2} title="Make the page with AI">
         <p className="max-w-xl text-sm text-ink-secondary">
-          Paste the prompt, then ask for changes until you like it. Your pictures may not show inside Claude, but they will here. When it’s ready, copy the code or download the HTML file.
+          Paste the prompt, then ask for changes until you like it. Your pictures may not show there, but they will here. When it’s ready, copy the code or download the HTML file.
         </p>
-        <a href="https://claude.ai/new" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-link hover:text-link-hover">
-          Open Claude
-          <ExternalLink size={14} aria-hidden />
-        </a>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+          <a href="https://claude.ai/new" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-link hover:text-link-hover">
+            Open Claude
+            <ExternalLink size={14} aria-hidden />
+          </a>
+          <a href="https://gemini.google.com/app" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-link hover:text-link-hover">
+            Open Gemini
+            <ExternalLink size={14} aria-hidden />
+          </a>
+        </div>
       </Step>
 
       <Step n={3} title="Bring the code here">

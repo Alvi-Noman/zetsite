@@ -111,7 +111,7 @@ export default function LandingPagesPage() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-ink">Landing pages</h2>
-          <p className="mt-1 text-sm text-ink-secondary">Start from a template, generate a page from a product, or import one you made with Claude.</p>
+          <p className="mt-1 text-sm text-ink-secondary">Start from a template, generate a page from a product, or import one you made with Claude or Gemini.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" onClick={() => setShowGenerateModal(true)}>

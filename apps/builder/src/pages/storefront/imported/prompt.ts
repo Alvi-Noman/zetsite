@@ -19,7 +19,7 @@ export type PageLanguage = (typeof LANGUAGES)[number];
 
 const plain = (html: string) => (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-/** Everything Claude needs to write a page that imports without changes. */
+/** Everything an AI (Claude, Gemini...) needs to write a page that imports without changes. */
 export function buildPrompt({
   product,
   storeName,
@@ -55,8 +55,8 @@ export function buildPrompt({
     '',
     'RULES',
     '1. Give me one complete HTML file, from <!DOCTYPE html> to </html>. CSS goes in one <style> tag. If you need JavaScript, use a short plain <script> tag. No React, JSX, Tailwind, icon packs or other libraries. Google Fonts are fine.',
-    '2. Do not build an order form. Where it belongs, put exactly this and leave it empty: <div data-zetsite-order></div> My store puts its real order form there, about 500px wide, on a white card.',
-    '3. Every order button is a link to it: <a href="#order">. Do not add any other form, cart, or phone and address fields.',
+    '2. Make only the selling part of the page. My store adds its own checkout at the end, below everything you make: a white card with the order form, cash on delivery and delivery charges. So do not build an order form, cart, checkout, price summary or phone and address fields.',
+    '3. Every order button is a link to the checkout: <a href="#order">. Do not use id="order" yourself.',
     '4. Design for a 390px wide phone first, then make it look good on a computer. Nothing may scroll sideways.',
     '5. Keep it fast: no slider libraries, no pictures written into the code, and icons as small inline SVG.',
     '6. Be honest. Do not invent reviews, ratings, customer numbers, discounts, countdowns, certificates or guarantees. If something is missing, tell me after the code.',

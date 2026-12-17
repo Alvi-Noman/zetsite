@@ -43,7 +43,7 @@ export default function CodeInput({ action, disabled, onImport }: { action: stri
   async function open(file: File | undefined) {
     if (!file) return;
     if (!/\.(html?|txt)$/i.test(file.name)) {
-      setError({ message: 'Choose one .html file. For a .zip, ask Claude for the page as one HTML file.', ask: '' });
+      setError({ message: 'Choose one .html file. For a .zip, ask the AI for the page as one HTML file.', ask: '' });
       return;
     }
     setError(null);
@@ -65,8 +65,8 @@ export default function CodeInput({ action, disabled, onImport }: { action: stri
         <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md bg-danger-subtle px-4 py-3 text-sm text-danger">
           <span className="min-w-0 flex-1 break-words">{error.message}</span>
           {error.ask ? (
-            <Button size="sm" onClick={() => void copyText(error.ask, 'Copied. Paste it to Claude.')}>
-              Copy message for Claude
+            <Button size="sm" onClick={() => void copyText(error.ask, 'Copied. Paste it to the AI.')}>
+              Copy message for AI
             </Button>
           ) : null}
         </div>

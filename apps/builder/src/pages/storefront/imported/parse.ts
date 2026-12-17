@@ -1,10 +1,10 @@
-// Turns a page's code, as Claude or a developer hands it over, into what the
+// Turns a page's code, as Claude, Gemini or a developer hands it over, into what the
 // store keeps (ImportedPageSettings): one HTML body, one stylesheet, pictures
 // in the store's own files, and one place for the real order form.
 import type { ImportedPageSettings } from '@zetsite/shared';
 import { uploadFile } from '@/lib/media';
 
-/** The code can't be used. The message is for the merchant; `ask` is what to tell Claude. */
+/** The code can't be used. The message is for the merchant; `ask` is what to tell the AI. */
 export class CodeError extends Error {
   constructor(
     message: string,
@@ -34,6 +34,8 @@ const ONE_FILE =
   'Give me the whole page as one plain HTML file: CSS in a <style> tag, small plain JavaScript in a <script> tag if needed. No React, JSX, Tailwind or other files.';
 
 export const ORDER_SLOT = '[data-zetsite-order]';
+/** The section the store adds around its order form. */
+export const CHECKOUT = '[data-zetsite-checkout]';
 const ORDER_WORDS = /order|buy|cart|checkout|অর্ডার|কিনুন|কিনতে/i;
 const CONTACT_FIELDS = /phone|mobile|address|মোবাইল|ফোন|ঠিকানা/i;
 const PLACEHOLDER_HOSTS =
@@ -49,7 +51,7 @@ function codeOnly(input: string): string {
   if (end >= 0) code = code.slice(0, end + 7);
   if (!code) throw new CodeError('There’s no code here yet.');
   const isReact = /\bclassName=|^\s*import\s.+from\s+['"]|export\s+default\s|['"]use client['"]/m.test(code) && !/<html[\s>]/i.test(code);
-  if (isReact) throw new CodeError('This is React code, and your store needs plain HTML. Ask Claude to convert it.', ONE_FILE);
+  if (isReact) throw new CodeError('This is React code, and your store needs plain HTML. Ask the AI to convert it.', ONE_FILE);
   if (!/<[a-z][^>]*>/i.test(code)) throw new CodeError('This doesn’t look like HTML. Copy the whole code, from <!DOCTYPE html> to </html>.');
   return code;
 }
@@ -133,53 +135,51 @@ const takesOrders = (form: Element) =>
   !!form.querySelector('input[type="tel"]') ||
   [...form.querySelectorAll('input, textarea')].some((f) => CONTACT_FIELDS.test(`${f.getAttribute('name')} ${f.id} ${f.getAttribute('placeholder')}`));
 
-/** Leaves exactly one place for our order form, called #order, and points the page's order links at it. */
+/** Text a part has besides `inner`, to tell a section that only holds a form from one that says more. */
+const textBeside = (part: Element, inner: Element) => (part.textContent ?? '').length - (inner.textContent ?? '').length;
+
+/**
+ * The checkout is the same on every page: the AI writes only the selling part,
+ * and the store's order form always goes at the end of it, above any footer.
+ * A form the AI made anyway is taken out, since it can't send orders.
+ */
 function placeOrderForm(doc: Document, fixes: string[]) {
   const { body } = doc;
-  const slots = [...body.querySelectorAll(ORDER_SLOT)];
-  let slot = slots[0] as HTMLElement | undefined;
-  slots.slice(1).forEach((s) => s.remove());
+  body.querySelectorAll(`${CHECKOUT}, ${ORDER_SLOT}`).forEach((el) => el.remove());
 
-  const own = [...body.querySelectorAll('form')].find(takesOrders);
-  if (!slot) {
-    slot = doc.createElement('div');
-    slot.setAttribute('data-zetsite-order', '');
-    if (own) {
-      own.replaceWith(slot);
-      fixes.push('The code had its own order form, which can’t send you orders. Your real one is in its place.');
-    } else {
-      const section = doc.createElement('section');
-      section.setAttribute('style', 'padding:48px 16px');
-      section.append(slot);
-      const footer = [...body.querySelectorAll('footer')].pop();
-      const lastPart = [...body.children].filter((el) => !/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(el.tagName)).pop();
-      if (footer) footer.before(section);
-      else if (lastPart) lastPart.after(section);
-      else body.append(section);
-      fixes.push('The code had no place for the order form, so it’s at the bottom of the page.');
-    }
-  } else {
-    const form = slot.closest('form');
-    form?.replaceWith(...form.childNodes);
+  const own = [...body.querySelectorAll('form')].filter(takesOrders);
+  for (const form of own) {
+    const part = form.closest('section');
+    // A section that is only the form and a heading goes with it.
+    if (part && part !== body && textBeside(part, form) < 160 && !part.querySelector('img')) part.remove();
+    else form.remove();
   }
-  slot.textContent = '';
+  if (own.length) fixes.push('The code had its own order form, which can’t send you orders. It’s taken out; your checkout is at the end of the page.');
 
-  const named = doc.getElementById('order');
-  if (!named?.contains(slot)) {
-    named?.removeAttribute('id');
-    slot.id = 'order';
-  }
+  doc.getElementById('order')?.removeAttribute('id');
+  const section = doc.createElement('section');
+  section.setAttribute('data-zetsite-checkout', '');
+  section.setAttribute('style', 'padding:48px 16px');
+  const slot = doc.createElement('div');
+  slot.setAttribute('data-zetsite-order', '');
+  slot.id = 'order';
+  section.append(slot);
+  const footer = [...body.querySelectorAll('footer')].pop();
+  const lastPart = [...body.children].filter((el) => !/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(el.tagName)).pop();
+  if (footer && footer.parentElement) footer.before(section);
+  else if (lastPart) lastPart.after(section);
+  else body.append(section);
+
   let redirected = 0;
   for (const link of body.querySelectorAll('a[href^="#"]')) {
     const id = link.getAttribute('href')!.slice(1);
     if (id === 'order') continue;
     const target = id ? doc.getElementById(id) : null;
-    const isOrder = target ? target.contains(slot) && target !== body : ORDER_WORDS.test(`${id} ${link.textContent}`);
-    if (!isOrder) continue;
+    if (target || !ORDER_WORDS.test(`${id} ${link.textContent}`)) continue;
     link.setAttribute('href', '#order');
     redirected += 1;
   }
-  if (redirected) fixes.push(`${redirected === 1 ? '1 button now goes' : `${redirected} buttons now go`} to the order form.`);
+  if (redirected) fixes.push(`${redirected === 1 ? '1 button now goes' : `${redirected} buttons now go`} to the checkout.`);
 }
 
 // ----------------------------------------------------------------- Import
@@ -215,7 +215,7 @@ export async function importCode(input: string, onPhoto: (done: number, total: n
     }
   }
   if (missing.length) {
-    throw new CodeError(`This page needs other files that aren’t in the code: ${missing.slice(0, 3).join(', ')}. Ask Claude for one file.`, ONE_FILE);
+    throw new CodeError(`This page needs other files that aren’t in the code: ${missing.slice(0, 3).join(', ')}. Ask the AI for one file.`, ONE_FILE);
   }
 
   // Scripts in <head> come first in the body instead.
@@ -276,14 +276,14 @@ export function checkPage(code: PageCode, root: ParentNode): Check[] {
   }
   if (!root.querySelector('a[href="#order"]')) {
     checks.push({
-      text: 'No button leads to the order form.',
-      ask: 'Make every order button a link to the order form: <a href="#order">.',
+      text: 'No button leads to the checkout.',
+      ask: 'Make every order button a link to the checkout: <a href="#order">.',
     });
   }
   if ([...root.querySelectorAll('form')].some(takesOrders)) {
     checks.push({
       text: 'The page has another form asking for a phone or address. What shoppers type there won’t reach you.',
-      ask: 'Remove your own order form. Only keep the empty <div data-zetsite-order></div>; the store puts the real form there.',
+      ask: 'Remove your own order form. My store adds its own checkout at the end of the page.',
     });
   }
   const scripts = [...root.querySelectorAll('script[src]')].map((s) => s.getAttribute('src')!);
