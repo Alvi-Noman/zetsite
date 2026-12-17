@@ -12,7 +12,7 @@ export interface ImageVariants {
 const MD_WEBP = /-md\.webp$/;
 
 // Upload URLs are content-hashed and follow a fixed naming convention
-// (uploadRoutes.ts's processImage: {hash}-thumb/md/lg.webp + {hash}-thumb/md/lg.avif).
+// (fileService.ts's processImage: {hash}-thumb/md/lg.webp + {hash}-thumb/md/lg.avif).
 // Only the flat medium WebP URL is ever persisted into section/block settings,
 // so the sibling variant URLs are derived here rather than stored — no
 // backend or schema change needed. Legacy/external URLs that don't match the

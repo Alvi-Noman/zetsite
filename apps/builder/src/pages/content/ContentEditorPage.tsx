@@ -180,6 +180,11 @@ export default function ContentEditorPage() {
     setLoaded(false);
     if (pageContext.kind === 'landing') {
       Promise.all([api.get(`${basePath}/draft`), api.get('/themes/active')]).then(([draftRes, themeRes]) => {
+        // Pages imported as code have their own editor.
+        if (draftRes.data.sections[0]?.type === 'importedPage') {
+          navigate(`/storefront/code-editor?id=${landingId}`, { replace: true });
+          return;
+        }
         history.reset(draftRes.data.sections);
         setLandingTitle(draftRes.data.title ?? '');
         setLandingSlug(draftRes.data.slug ?? '');

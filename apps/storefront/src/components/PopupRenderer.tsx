@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { renderSections } from '@zetsite/theme-kit';
 import { fetchPublishedPage, type PublishedPage } from '../lib/api';
 import { useThemeById } from '../hooks/useThemeById';
+import { Isolated } from './Isolated';
 
 const DISMISSED_KEY = 'zetsite:popup-dismissed';
 
@@ -54,6 +55,7 @@ export function PopupRenderer({ storeSlug }: { storeSlug: string }) {
   if (!popup || !visible || !theme) return null;
 
   return (
+    <Isolated>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={dismiss}>
       <div className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
         <button
@@ -67,5 +69,6 @@ export function PopupRenderer({ storeSlug }: { storeSlug: string }) {
         {renderSections(popup.sections, theme, storeSlug)}
       </div>
     </div>
+    </Isolated>
   );
 }

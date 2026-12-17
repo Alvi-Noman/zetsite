@@ -42,6 +42,9 @@ function countImages(sections: any[]): number {
   return count;
 }
 
+/** Brought in as code: one `importedPage` section, so advice about sections doesn't apply. */
+const isImported = (doc: any) => doc.draft?.sections?.[0]?.type === 'importedPage';
+
 function serializeSummary(doc: any) {
   return {
     id: doc._id.toString(),
@@ -61,6 +64,7 @@ function serializeSummary(doc: any) {
     analytics: { views: doc.analyticsTotals?.views ?? 0, conversions: doc.analyticsTotals?.conversions ?? 0 },
     sectionCount: Array.isArray(doc.draft?.sections) ? doc.draft.sections.length : 0,
     imageCount: countImages(doc.draft?.sections ?? []),
+    imported: isImported(doc),
   };
 }
 
@@ -116,7 +120,8 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res) => {
 
   const docs = await db
     .collection('landing_pages')
-    .find(query)
+    // Old versions of every page would be megabytes nobody looks at here.
+    .find(query, { projection: { revisions: 0, 'published.sections': 0 } })
     .sort({ pinned: -1, ...sort })
     .toArray();
 
@@ -582,8 +587,9 @@ router.get('/:id/draft', requireAuth, async (req: AuthenticatedRequest, res) => 
     unavailableRedirect: !!doc.unavailableRedirect,
     productOutOfStock,
     sourceProductHandle,
-    orderWarnings: orderLint.warnings,
-    checklist,
+    orderWarnings: isImported(doc) ? [] : orderLint.warnings,
+    checklist: isImported(doc) ? [] : checklist,
+    sourceProductId: doc.sourceProductId?.toString() ?? null,
     analytics: { views: doc.analyticsTotals?.views ?? 0, conversions: doc.analyticsTotals?.conversions ?? 0 },
   });
 });

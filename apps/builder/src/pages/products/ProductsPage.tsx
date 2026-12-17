@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { LayoutGrid, List, Package, Plus, Search } from 'lucide-react';
+import { Download, LayoutGrid, List, Package, Plus, Search, Upload } from 'lucide-react';
 import clsx from 'clsx';
 import { Button, Card, IconButton, Input, PageLoading, ResponsiveImage, Tabs } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
+import { api } from '@/lib/api';
 import { money } from '@/lib/format';
+import { showToast } from '@/lib/toast';
 import { useCurrency, useProducts, type ProductRow } from '@/lib/queries';
 
 const LOW_STOCK = 10;
@@ -47,6 +50,8 @@ function Stock({ product, bar }: { product: ProductRow; bar: string }) {
 
 export default function ProductsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [exporting, setExporting] = useState(false);
   const { data: products, isError, refetch } = useProducts();
   const currency = useCurrency();
   const [params, setParams] = useSearchParams();
@@ -79,6 +84,23 @@ export default function ProductsPage() {
     );
   }, [products, query, low, category]);
 
+  async function exportAll() {
+    setExporting(true);
+    try {
+      const [{ exportProducts }, fresh, collections] = await Promise.all([
+        import('./sheet'),
+        api.get('/products').then((r) => r.data.products),
+        api.get('/collections').then((r) => r.data.collections),
+      ]);
+      const { tooLong } = await exportProducts(fresh, collections, user?.store?.name ?? '');
+      if (tooLong) showToast({ message: `Some long descriptions don’t fit in Excel, so ${tooLong} ${tooLong === 1 ? 'was' : 'were'} left empty.` });
+    } catch {
+      showToast({ message: 'Couldn’t export your products. Try again.', tone: 'danger' });
+    } finally {
+      setExporting(false);
+    }
+  }
+
   function chooseLayout(next: 'grid' | 'list') {
     setLayout(next);
     localStorage.setItem(LAYOUT_KEY, next);
@@ -98,10 +120,22 @@ export default function ProductsPage() {
             </p>
           ) : null}
         </div>
-        <Button variant="primary" onClick={() => navigate('/products/new')}>
-          <Plus size={16} />
-          Add product
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {products?.length ? (
+            <Button onClick={() => void exportAll()} disabled={exporting}>
+              <Download size={15} aria-hidden />
+              Export
+            </Button>
+          ) : null}
+          <Button onClick={() => navigate('/products/import')}>
+            <Upload size={15} aria-hidden />
+            Import
+          </Button>
+          <Button variant="primary" onClick={() => navigate('/products/new')}>
+            <Plus size={16} />
+            Add product
+          </Button>
+        </div>
       </div>
 
       {!products && !isError && <PageLoading />}

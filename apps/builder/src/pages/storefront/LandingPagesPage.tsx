@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Sparkles, MoreHorizontal, Copy, Trash2, ExternalLink, Search, Pin, Archive, ArchiveRestore, EyeOff } from 'lucide-react';
+import { Code2, Plus, Sparkles, MoreHorizontal, Copy, Trash2, ExternalLink, Search, Pin, Archive, ArchiveRestore, EyeOff } from 'lucide-react';
 import type { LandingPageSummary } from '@zetsite/shared';
 import { api } from '@/lib/api';
 import { buildStorefrontUrl } from '@/lib/storefrontLink';
@@ -111,12 +111,16 @@ export default function LandingPagesPage() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-ink">Landing pages</h2>
-          <p className="mt-1 text-sm text-ink-secondary">Start from a Problem Solver or Lookbook template, or generate a page from any product.</p>
+          <p className="mt-1 text-sm text-ink-secondary">Start from a template, generate a page from a product, or import one you made with Claude.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" onClick={() => setShowGenerateModal(true)}>
             <Sparkles size={16} />
             Generate with AI
+          </Button>
+          <Button variant="secondary" onClick={() => navigate('/storefront/landing-pages/import')}>
+            <Code2 size={16} />
+            Import code
           </Button>
           <Button variant="secondary" onClick={() => setShowPicker(true)}>
             <Plus size={16} />
@@ -216,7 +220,7 @@ export default function LandingPagesPage() {
                 <Card key={lp.id} className="flex items-center justify-between p-4">
                   <div className="flex flex-1 items-center gap-3">
                     <input type="checkbox" checked={selected.has(lp.id)} onChange={() => toggleSelected(lp.id)} className="rounded border-border" />
-                    <button type="button" onClick={() => navigate(`/storefront/editor?type=landing&id=${lp.id}`)} className="flex flex-1 items-center gap-3 text-left">
+                    <button type="button" onClick={() => navigate(lp.imported ? `/storefront/code-editor?id=${lp.id}` : `/storefront/editor?type=landing&id=${lp.id}`)} className="flex flex-1 items-center gap-3 text-left">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           {lp.pinned && <Pin size={12} className="text-ink-tertiary" />}
@@ -225,6 +229,7 @@ export default function LandingPagesPage() {
                             {lp.status === 'published' ? 'Published' : lp.status === 'archived' ? 'Archived' : 'Draft'}
                           </Badge>
                           {lp.generation ? <Badge tone="accent">{GENERATION_LABEL[lp.generation.status] ?? lp.generation.status}</Badge> : null}
+                          {lp.imported ? <Badge tone="neutral">Imported code</Badge> : null}
                           {lp.passwordProtected && <EyeOff size={12} className="text-ink-tertiary" aria-label="Password protected" />}
                           {lp.abTest?.variantOfId && <Badge tone="warning">A/B</Badge>}
                           {lp.tags.map((t) => (
@@ -232,7 +237,7 @@ export default function LandingPagesPage() {
                           ))}
                         </div>
                         <p className="mt-1 text-xs text-ink-tertiary">
-                          /pages/{lp.slug} · {lp.sectionCount} sections · Updated {relativeTime(lp.updatedAt)}
+                          /pages/{lp.slug} · {lp.imported ? '' : `${lp.sectionCount} sections · `}Updated {relativeTime(lp.updatedAt)}
                           {lp.analytics.views > 0 && ` · ${lp.analytics.views} views · ${lp.analytics.conversions} conversions`}
                         </p>
                       </div>

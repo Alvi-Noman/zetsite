@@ -36,7 +36,15 @@ export default function LoginPage() {
         <Field id="email" label="Email">
           <Input id="email" name="email" type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className={AUTH_FIELD} />
         </Field>
-        <Field id="password" label="Password">
+        <Field
+          id="password"
+          label="Password"
+          aside={
+            <Link to="/forgot-password" state={{ email }} className="font-medium text-link hover:text-link-hover">
+              Forgot password?
+            </Link>
+          }
+        >
           <PasswordInput id="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={AUTH_FIELD} />
         </Field>
         <AuthError>{error}</AuthError>

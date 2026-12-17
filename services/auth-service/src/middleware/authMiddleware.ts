@@ -26,12 +26,18 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
       return;
     }
 
-    const payload = jwt.verify(token, env.JWT_SECRET) as { id: string; email: string };
+    const payload = jwt.verify(token, env.JWT_SECRET) as { id: string; email: string; iat: number };
     const db = getDb();
     const user = await db.collection('users').findOne({ _id: new ObjectId(payload.id) });
 
     if (!user) {
       res.status(401).json({ success: false, message: 'Unauthorized: User not found' });
+      return;
+    }
+
+    // Logged in before the password was last reset.
+    if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+      res.status(401).json({ success: false, message: 'Your password was changed. Log in again.' });
       return;
     }
 

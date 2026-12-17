@@ -8,7 +8,10 @@ import type { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { isDomainConnected } from './domainController.js';
 import { findStoreBySubdomain, isSubdomainTaken, serializeStore, slugify, subdomainProblem, uniqueSubdomain } from '../utils/storeHosts.js';
 
-function signToken(id: string, email: string, storeId: string, expiresIn: '7d' | '60d' = '7d') {
+/** Shortest password accepted, at signup and when resetting. */
+export const MIN_PASSWORD = 8;
+
+export function signToken(id: string, email: string, storeId: string, expiresIn: '7d' | '60d' = '7d') {
   return jwt.sign({ id, email, storeId }, env.JWT_SECRET, { expiresIn });
 }
 
@@ -142,7 +145,7 @@ export async function changeSubdomain(req: AuthenticatedRequest, res: Response) 
   res.json({ success: true, store: serializeStore(updated) });
 }
 
-function setAuthCookie(res: Response, token: string) {
+export function setAuthCookie(res: Response, token: string) {
   const cookieDomain = process.env.COOKIE_DOMAIN?.trim();
   res.cookie('token', token, {
     httpOnly: true,
@@ -168,8 +171,8 @@ export async function signup(req: Request, res: Response) {
         .json({ success: false, message: 'Email, password, and store name are required' });
       return;
     }
-    if (typeof password !== 'string' || password.length < 8) {
-      res.status(400).json({ success: false, message: 'Password must be at least 8 characters' });
+    if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
+      res.status(400).json({ success: false, message: `Password must be at least ${MIN_PASSWORD} characters` });
       return;
     }
     if (typeof storeName !== 'string' || storeName.trim().length < 2) {

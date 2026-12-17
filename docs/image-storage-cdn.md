@@ -1,12 +1,12 @@
 # Image storage: current state and the CDN migration path
 
 This documents a deliberate, deferred decision — not a TODO that was
-forgotten. Read this before touching `services/api-service/src/routes/uploadRoutes.ts`
+forgotten. Read this before touching `services/api-service/src/services/fileService.ts`
 or anything that stores/reads media URLs.
 
 ## Current state (local disk)
 
-`services/api-service`'s upload pipeline (`uploadRoutes.ts`) already does
+`services/api-service`'s upload pipeline (`services/fileService.ts`) already does
 the hard part right:
 
 - Every image is re-encoded server-side with `sharp` into WebP + AVIF at
@@ -62,7 +62,7 @@ is on whoever's doing the migration, not something to automate.
 The upload pipeline was deliberately structured so the CDN migration is a
 localized change, not a rewrite:
 
-- `writeIfMissing(filename, buffer)` in `uploadRoutes.ts` is the *only*
+- `writeIfMissing(filename, buffer)` in `fileService.ts` is the *only*
   function that touches storage. Swapping it for an R2 `PutObjectCommand`
   (with a `HeadObjectCommand` check first, same dedup logic) is the whole
   backend change — the `sharp` variant-generation code above it doesn't

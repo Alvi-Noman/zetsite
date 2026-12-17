@@ -1,9 +1,11 @@
 import { Router, type Router as RouterType } from 'express';
 import { ObjectId } from 'mongodb';
+import rateLimit from 'express-rate-limit';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { getDb } from '../utils/db.js';
 import { createUniqueHandle } from '../utils/slugify.js';
 import { buildProductFields, serializeProduct } from '../services/productService.js';
+import { importProduct, ImportError, MAX_PRODUCTS } from '../services/productImport.js';
 import { scheduleCatalogSync } from '../utils/metaCatalog.js';
 import { dispatchIntegrationWebhook } from '../utils/integrationWebhooks.js';
 
@@ -94,6 +96,40 @@ router.get('/imports/draft/:id', requireAuth, async (req: AuthenticatedRequest, 
 
   const { _id, storeId, createdAt, ...rest } = draft;
   res.json({ success: true, draft: rest });
+});
+
+const importLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 1000,
+  keyGenerator: (req) => (req as AuthenticatedRequest).user!.storeId,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'That’s a lot of importing at once. Wait a few minutes, then import the file again.' },
+});
+
+// A few products from a spreadsheet at a time, with an answer for each, so one
+// bad product doesn't hold up the rest.
+router.post('/import', requireAuth, importLimiter, async (req: AuthenticatedRequest, res) => {
+  const items: unknown[] = Array.isArray(req.body?.products) ? req.body.products : [];
+  if (!items.length || items.length > MAX_PRODUCTS) {
+    res.status(400).json({ success: false, message: `Send 1 to ${MAX_PRODUCTS} products at a time` });
+    return;
+  }
+  const db = getDb();
+  const storeId = new ObjectId(req.user!.storeId);
+  const results = [];
+  for (const item of items) {
+    try {
+      const { created, product, warnings } = await importProduct(db, storeId, item);
+      dispatchIntegrationWebhook(storeId, created ? 'products/create' : 'products/update', serializeProduct(product));
+      results.push({ ok: true, created, warnings });
+    } catch (error) {
+      if (!(error instanceof ImportError)) console.error('Product import failed:', error);
+      results.push({ ok: false, message: error instanceof ImportError ? error.message : 'Something went wrong. Try this one again' });
+    }
+  }
+  if (results.some((r) => r.ok)) scheduleCatalogSync(storeId);
+  res.json({ success: true, results });
 });
 
 router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {

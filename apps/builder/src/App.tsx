@@ -33,8 +33,11 @@ function page<P extends object>(load: () => Promise<{ default: ComponentType<P> 
 }
 
 const SignupPage = page(() => import('@/pages/SignupPage'));
+const ForgotPasswordPage = page(() => import('@/pages/ForgotPasswordPage'));
+const ResetPasswordPage = page(() => import('@/pages/ResetPasswordPage'));
 const HomePage = page(() => import('@/pages/HomePage'));
 const ProductsPage = page(() => import('@/pages/products/ProductsPage'));
+const ImportProductsPage = page(() => import('@/pages/products/ImportProductsPage'));
 const ProductFormPage = page(() => import('@/pages/products/ProductFormPage'));
 const CollectionsPage = page(() => import('@/pages/products/CollectionsPage'));
 const ThemesPage = page(() => import('@/pages/storefront/ThemesPage'));
@@ -54,6 +57,8 @@ const FilesPage = page(() => import('@/pages/files/FilesPage'));
 const RecordingsPage = page(() => import('@/pages/recordings/RecordingsPage'));
 const RecordingPage = page(() => import('@/pages/recordings/RecordingPage'));
 const ContentEditorPage = page(() => import('@/pages/content/ContentEditorPage'));
+const CodeEditorPage = page(() => import('@/pages/storefront/imported/CodeEditorPage'));
+const ImportCodePage = page(() => import('@/pages/storefront/imported/ImportCodePage'));
 const AuthorizePage = page(() => import('@/pages/oauth/AuthorizePage'));
 
 function usePreloadPages() {
@@ -90,6 +95,8 @@ export default function App() {
         <Route path="/" element={<Navigate to="/home" replace />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         {/* Full-screen theme editor — deliberately outside AdminLayout so it
             renders with none of the admin chrome (sidebar/topbar), matching
@@ -99,6 +106,15 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ContentEditorPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/storefront/code-editor"
+          element={
+            <ProtectedRoute>
+              <CodeEditorPage />
             </ProtectedRoute>
           }
         />
@@ -126,6 +142,7 @@ export default function App() {
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/abandoned" element={<AbandonedCheckoutsPage />} />
           <Route path="/products" element={<ProductsPage />} />
+          <Route path="/products/import" element={<ImportProductsPage />} />
           <Route path="/products/new" element={<ProductFormPage />} />
           <Route path="/products/:id/edit" element={<ProductFormPage />} />
           <Route path="/products/collections" element={<CollectionsPage />} />
@@ -133,6 +150,7 @@ export default function App() {
           <Route path="/customers/:id" element={<CustomerDetailPage />} />
           <Route path="/storefront" element={<ThemesPage />} />
           <Route path="/storefront/landing-pages" element={<LandingPagesPage />} />
+          <Route path="/storefront/landing-pages/import" element={<ImportCodePage />} />
           <Route path="/files" element={<FilesPage />} />
           <Route path="/recordings" element={<RecordingsPage />} />
           <Route path="/recordings/:id" element={<RecordingPage />} />

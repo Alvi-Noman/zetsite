@@ -293,6 +293,29 @@ export interface LandingPageSummary {
   analytics: { views: number; conversions: number };
   sectionCount: number;
   imageCount: number;
+  /** Made by importing code; opens in its own editor. */
+  imported: boolean;
+}
+
+/**
+ * A whole page brought in as code (from Claude, a developer...). It is stored
+ * as the page's only section, so drafts, publishing, history and tracking work
+ * as for any landing page. The real order form goes into the element marked
+ * `data-zetsite-order`.
+ */
+export interface ImportedPageSettings {
+  productId: string;
+  /** What was inside <body>, scripts included. */
+  html: string;
+  css: string;
+  /** Style files on other sites, mostly Google Fonts. */
+  stylesheets: string[];
+  /** class, lang, dir and data-* of <html> and <body>. */
+  htmlAttrs: Record<string, string>;
+  bodyAttrs: Record<string, string>;
+  /** The order form's button. Empty: black. */
+  buttonColor: string;
+  buttonTextColor: string;
 }
 
 export interface LandingPageDocument {

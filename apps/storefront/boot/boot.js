@@ -187,12 +187,14 @@
       var t = e.target;
       if (!t || !t.closest) return;
       if (e.type === 'submit') {
+        if (t.closest('[data-zs-page]')) return;
         e.preventDefault();
         early.last = { form: t };
         return;
       }
       var b = t.closest('button,[role=button]');
-      if (!b || t.closest('a[href]')) return;
+      // An imported page's own scripts already handle its buttons.
+      if (!b || t.closest('a[href]') || t.closest('[data-zs-page]')) return;
       e.preventDefault();
       early.last = { button: b };
     };
@@ -238,8 +240,9 @@
       var url = base + 'landing/' + parts[1] + '?' + new URLSearchParams({ visitor: visitorId() }).toString();
       return json(url).then(function (page) {
         if (!page || !page.sections) return;
-        boot.page = page;
-        preloadTheme(page.themeId);
+        var imported = page.sections[0] && page.sections[0].type === 'importedPage';
+        if (!imported) boot.page = page;
+        if (!imported) preloadTheme(page.themeId);
         var sections = page.sections.slice(0, 3);
         for (var i = 0; i < sections.length; i++) {
           var s = sections[i].settings || {};
@@ -250,7 +253,7 @@
         }
         for (var j = 0; j < page.sections.length; j++) {
           var t = page.sections[j];
-          if ((t.type === 'lpOrder' || t.type === 'orderForm') && t.settings && t.settings.productId) {
+          if ((t.type === 'lpOrder' || t.type === 'orderForm' || t.type === 'importedPage') && t.settings && t.settings.productId) {
             json(base + 'products/' + t.settings.productId);
             json(base + 'checkout-settings');
             json(base + 'shipping-settings');

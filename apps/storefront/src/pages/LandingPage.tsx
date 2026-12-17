@@ -18,6 +18,8 @@ import {
 import { LANDING_PAGE_THEME_RENDERERS } from '@zetsite/shared/landingThemes';
 import { fetchLandingPage, fetchLandingPagePreview, peekLandingPage, trackLandingPageEvent, type PublishedLandingPage } from '../lib/api';
 import { useThemeById } from '../hooks/useThemeById';
+import { importedPageOf } from '../lib/importedPage';
+import { ImportedPage } from '../components/ImportedPage';
 
 // Meta's pixel/CAPI value+currency fields want an ISO 4217 code, not a
 // display symbol — this storefront only ever prices in Taka today.
@@ -53,7 +55,7 @@ function useAddToCartOnOrderCta(storeSlug: string, page: PublishedLandingPage | 
   useEffect(() => {
     if (!page) return;
     // Theme order forms are `orderForm`; template-built pages use `lpOrder`.
-    const orderSection = page.sections.find((s) => s.type === 'orderForm' || s.type === 'lpOrder');
+    const orderSection = page.sections.find((s) => s.type === 'orderForm' || s.type === 'lpOrder' || s.type === 'importedPage');
     const productId = orderSection?.settings?.productId;
     if (typeof productId !== 'string' || !productId) return;
     let cancelled = false;
@@ -208,7 +210,8 @@ export function LandingPage({ storeSlug }: { storeSlug: string }) {
   const [passwordInput, setPasswordInput] = useState('');
   const [passwordError, setPasswordError] = useState(false);
   const tracked = useRef(false);
-  const theme = useThemeById(page ? LANDING_PAGE_THEME_RENDERERS[page.themeId] : undefined);
+  const imported = page ? importedPageOf(page.sections) : null;
+  const theme = useThemeById(page && !imported ? LANDING_PAGE_THEME_RENDERERS[page.themeId] : undefined);
   useAddToCartOnOrderCta(storeSlug, page);
 
   // Orders and tracking calls made while this page is on screen carry its id
@@ -275,7 +278,8 @@ export function LandingPage({ storeSlug }: { storeSlug: string }) {
   useEffect(() => {
     if (!page) return;
     function handleClick(e: MouseEvent) {
-      const target = (e.target as HTMLElement)?.closest('a,button');
+      // The first element in the path: an imported page's order form is in a shadow root, which hides it from e.target.
+      const target = (e.composedPath()[0] as HTMLElement)?.closest?.('a,button');
       if (target) trackLandingPageEvent(storeSlug, page!.id, 'conversion');
     }
     document.addEventListener('click', handleClick);
@@ -316,6 +320,8 @@ export function LandingPage({ storeSlug }: { storeSlug: string }) {
   if (page === null) {
     return <div className="px-6 py-24 text-center text-neutral-400">This page isn&apos;t available.</div>;
   }
+
+  if (imported) return <ImportedPage key={page.id} page={imported} storeSlug={storeSlug} />;
 
   if (!theme) {
     return <div className="px-6 py-24 text-center text-neutral-400">Loading…</div>;

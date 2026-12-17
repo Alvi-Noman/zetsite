@@ -91,12 +91,15 @@ export function AuthForm({ onSubmit, children }: { onSubmit: (e: FormEvent) => v
   );
 }
 
-export function Field({ id, label, hint, children }: { id: string; label: string; hint?: ReactNode; children: ReactNode }) {
+export function Field({ id, label, hint, aside, children }: { id: string; label: string; hint?: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-2.5 block text-[15px] font-medium text-ink">
-        {label}
-      </label>
+      <div className="mb-2.5 flex items-baseline justify-between gap-4 text-[15px]">
+        <label htmlFor={id} className="font-medium text-ink">
+          {label}
+        </label>
+        {aside}
+      </div>
       {children}
       {hint ? <div className="mt-2.5 text-sm text-ink-tertiary">{hint}</div> : null}
     </div>

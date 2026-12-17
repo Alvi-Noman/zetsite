@@ -36,6 +36,8 @@ export interface MediaDoc {
   width?: number;
   height?: number;
   bytes?: number;
+  /** Where a product import downloaded it from, so importing again doesn't. */
+  sourceUrl?: string;
   createdAt: Date;
   deletedAt?: Date;
 }
@@ -45,6 +47,7 @@ export const media = (db: Db) => db.collection<MediaDoc>('media');
 export async function createMediaIndexes(db: Db) {
   await media(db).createIndex({ storeId: 1, url: 1 }, { unique: true });
   await media(db).createIndex({ storeId: 1, createdAt: -1, _id: -1 });
+  await media(db).createIndex({ storeId: 1, sourceUrl: 1 }, { partialFilterExpression: { sourceUrl: { $type: 'string' } } });
   await media(db).createIndex({ deletedAt: 1 }, { expireAfterSeconds: UNDO_SECONDS });
   await db.collection('media_sync').createIndex({ storeId: 1 }, { unique: true });
 }

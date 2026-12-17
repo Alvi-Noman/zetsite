@@ -28,10 +28,10 @@
     "@zetsite/theme-funnel": "workspace:*",
     "@zetsite/theme-gadget": "workspace:*",
     "@zetsite/theme-gym": "workspace:*",
-    "@zetsite/theme-organic": "workspace:*",
     "@zetsite/theme-kit": "workspace:*",
     "@zetsite/theme-lookbook": "workspace:*",
     "@zetsite/theme-minimal": "workspace:*",
+    "@zetsite/theme-organic": "workspace:*",
     "@zetsite/theme-product-launch": "workspace:*",
     "axios": "^1.11.0",
     "clsx": "^2.1.1",
@@ -39,7 +39,9 @@
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.1"
+    "react-router-dom": "^6.30.1",
+    "read-excel-file": "^9.3.29",
+    "write-excel-file": "^4.1.17"
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.15",

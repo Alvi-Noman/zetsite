@@ -60,7 +60,7 @@ In short:
   immutable caching). Migrating to R2 + ImageKit (or equivalent CDN) is a
   deliberately deferred decision, not a gap — see
   [`docs/image-storage-cdn.md`](docs/image-storage-cdn.md) before doing
-  that migration or touching `services/api-service/src/routes/uploadRoutes.ts`'s
+  that migration or touching `services/api-service/src/services/fileService.ts`'s
   storage layer.
 - File library: every upload is listed per store in the `media` collection
   (`services/api-service/src/utils/media.ts`) and shown on the admin's Files

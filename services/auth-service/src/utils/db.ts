@@ -18,6 +18,9 @@ export async function connectDb() {
   // Single-use, short-lived codes — TTL cleanup means an expired-but-unused code
   // just disappears rather than needing an explicit sweep.
   await db.collection('integration_auth_codes').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  await db.collection('password_resets').createIndex({ tokenHash: 1 }, { unique: true });
+  await db.collection('password_resets').createIndex({ userId: 1 });
+  await db.collection('password_resets').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 }
 
 export function getDb() {

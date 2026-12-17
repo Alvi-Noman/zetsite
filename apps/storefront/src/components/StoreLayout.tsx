@@ -1,8 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { CartDrawer, mergeGlobalSettings, renderSections, ThemeDesignStyles, THEME_SCOPE_CLASS, type Theme, type ThemeId } from '@zetsite/theme-kit';
 import type { PageSection, ThemeGlobalSettings } from '@zetsite/shared';
-import { fetchPublishedPage, peekPublishedPage } from '../lib/api';
+import { fetchPublishedPage, peekLandingPage, peekPublishedPage } from '../lib/api';
+import { importedPageOf } from '../lib/importedPage';
+import { Isolated } from './Isolated';
 import { useThemeById } from '../hooks/useThemeById';
 
 /**
@@ -34,7 +36,15 @@ export function useStoreShell(): StoreShell | null {
 /** Loads the published homepage once and exposes its chrome; also mounts the cart drawer. */
 export function StoreShellProvider({ storeSlug, children }: { storeSlug: string; children: ReactNode }) {
   // Landing pages don't show any of this, so the server isn't asked for it there.
-  const isLandingPage = useLocation().pathname.startsWith('/pages/');
+  const { pathname } = useLocation();
+  const isLandingPage = pathname.startsWith('/pages/');
+  // An imported page orders straight from its form and has no cart.
+  // Worked out once per address: the server's data is gone after the first render.
+  const imported = useMemo(
+    () => isLandingPage && !!importedPageOf(peekLandingPage(storeSlug, decodeURIComponent(pathname.slice(7).split('/')[0]))?.sections ?? []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [storeSlug, pathname],
+  );
   const [embedded] = useState(() => (isLandingPage ? undefined : peekPublishedPage(storeSlug, 'home')));
   const [themeId, setThemeId] = useState<ThemeId | undefined>(embedded === undefined ? undefined : (embedded?.themeId ?? 'minimal'));
   const [sections, setSections] = useState<PageSection[]>(embedded?.sections ?? []);
@@ -76,7 +86,11 @@ export function StoreShellProvider({ storeSlug, children }: { storeSlug: string;
       {/* display:contents — a pure scope for the theme's fonts/buttons, no layout box. */}
       <div className={isLandingPage ? undefined : THEME_SCOPE_CLASS} style={{ display: 'contents' }}>
         {children}
-        <CartDrawer storeSlug={storeSlug} accentColor={accentColor} />
+        {imported ? null : (
+          <Isolated>
+            <CartDrawer storeSlug={storeSlug} accentColor={accentColor} />
+          </Isolated>
+        )}
       </div>
     </ShellContext.Provider>
   );

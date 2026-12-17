@@ -88,9 +88,9 @@ export default function LandingPageSettingsPanel({
   onScheduleChange,
   passwordProtected,
   onPasswordProtectedChange,
-  audienceVariants,
+  audienceVariants = [],
   onAudienceVariantsChange,
-  returningVisitorHeading,
+  returningVisitorHeading = '',
   onReturningVisitorHeadingChange,
   unavailableRedirect,
   onUnavailableRedirectChange,
@@ -113,10 +113,11 @@ export default function LandingPageSettingsPanel({
   onScheduleChange: (schedule: LandingPageSchedule) => void;
   passwordProtected: boolean;
   onPasswordProtectedChange: (protectedFlag: boolean) => void;
-  audienceVariants: AudienceVariant[];
-  onAudienceVariantsChange: (variants: AudienceVariant[]) => void;
-  returningVisitorHeading: string;
-  onReturningVisitorHeadingChange: (text: string) => void;
+  /** Left out for imported pages: only section headlines can be personalised. */
+  audienceVariants?: AudienceVariant[];
+  onAudienceVariantsChange?: (variants: AudienceVariant[]) => void;
+  returningVisitorHeading?: string;
+  onReturningVisitorHeadingChange?: (text: string) => void;
   unavailableRedirect: boolean;
   onUnavailableRedirectChange: (value: boolean) => void;
   checklist: ChecklistItem[];
@@ -146,14 +147,14 @@ export default function LandingPageSettingsPanel({
   }
 
   function addAudienceVariant() {
-    onAudienceVariantsChange([...audienceVariants, { utmSource: '', heroHeading: '' }]);
+    onAudienceVariantsChange?.([...audienceVariants, { utmSource: '', heroHeading: '' }]);
   }
 
   const TABS: { id: Tab; label: string }[] = [
     { id: 'seo', label: 'SEO' },
     { id: 'tracking', label: 'Tracking' },
     { id: 'lifecycle', label: 'Lifecycle' },
-    { id: 'personalize', label: 'Personalize' },
+    ...(onAudienceVariantsChange ? [{ id: 'personalize' as const, label: 'Personalize' }] : []),
   ];
 
   return (
@@ -317,7 +318,7 @@ export default function LandingPageSettingsPanel({
                       onChange={(e) => {
                         const next = [...audienceVariants];
                         next[i] = { ...v, utmSource: e.target.value };
-                        onAudienceVariantsChange(next);
+                        onAudienceVariantsChange?.(next);
                       }}
                       placeholder="facebook"
                     />
@@ -328,12 +329,12 @@ export default function LandingPageSettingsPanel({
                       onChange={(e) => {
                         const next = [...audienceVariants];
                         next[i] = { ...v, heroHeading: e.target.value };
-                        onAudienceVariantsChange(next);
+                        onAudienceVariantsChange?.(next);
                       }}
                       placeholder="Alternate headline"
                     />
                   </div>
-                  <button type="button" onClick={() => onAudienceVariantsChange(audienceVariants.filter((_, idx) => idx !== i))} className="text-ink-tertiary hover:text-danger">
+                  <button type="button" onClick={() => onAudienceVariantsChange?.(audienceVariants.filter((_, idx) => idx !== i))} className="text-ink-tertiary hover:text-danger">
                     <Trash2 size={14} />
                   </button>
                 </div>
@@ -346,7 +347,7 @@ export default function LandingPageSettingsPanel({
 
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-ink-secondary">Returning-visitor headline</span>
-              <Input value={returningVisitorHeading} onChange={(e) => onReturningVisitorHeadingChange(e.target.value)} placeholder="Welcome back!" />
+              <Input value={returningVisitorHeading} onChange={(e) => onReturningVisitorHeadingChange?.(e.target.value)} placeholder="Welcome back!" />
               <p className="mt-1 text-xs text-ink-tertiary">Shown instead of the default headline on a visitor&apos;s second visit.</p>
             </label>
           </>

@@ -6,6 +6,8 @@ export function slugify(name: string) {
     .replace(/^-+|-+$/g, '');
 }
 
+const FALLBACK: Record<string, string> = { landing_pages: 'page', products: 'product', collections: 'collection' };
+
 export async function createUniqueHandle(
   db: { collection: (name: string) => any },
   collectionName: string,
@@ -14,7 +16,8 @@ export async function createUniqueHandle(
   excludeId?: unknown,
   field: string = 'handle',
 ) {
-  const base = slugify(name) || collectionName;
+  // A name in Bangla has no letters to keep.
+  const base = slugify(name) || (FALLBACK[collectionName] ?? 'item');
   let handle = base;
   let suffix = 1;
   // eslint-disable-next-line no-constant-condition

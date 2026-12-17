@@ -12,6 +12,7 @@ import type { PublishedLandingPage, PublishedPage } from './lib/api';
 import { isLocalHost } from './lib/primaryRedirect';
 import { resolveStoreSlug } from './lib/resolveSlug';
 import { criticalCss, loadStylesheet } from './lib/criticalCss';
+import { attrsHtml, importedPageOf } from './lib/importedPage';
 
 export interface ApiResponse {
   status: number;
@@ -183,7 +184,7 @@ function themesUsed(slug: string, data: Record<string, any>): ThemeId[] {
   const ids = new Set<ThemeId>();
   for (const [path, body] of Object.entries(data)) {
     if (path === `${base}page/home` || path === `${base}theme`) ids.add(body?.themeId ?? 'minimal');
-    else if (path.startsWith(`${base}landing/`) && body) ids.add(LANDING_PAGE_THEME_RENDERERS[(body as PublishedLandingPage).themeId]);
+    else if (path.startsWith(`${base}landing/`) && body && !importedPageOf((body as PublishedLandingPage).sections)) ids.add(LANDING_PAGE_THEME_RENDERERS[(body as PublishedLandingPage).themeId]);
   }
   return [...ids];
 }
@@ -297,20 +298,30 @@ async function render(req: PageRequest, template: string, themeChunks: Record<st
   const [entryTag, entrySrc] = template.match(/<script type="module" crossorigin src="([^"]+)"><\/script>/) ?? [];
   if (!entryTag || !entrySrc) throw new Error('No app script in index.html');
   const embedded = JSON.stringify({ ...state, slug, themes }).replace(/</g, '\\u003c');
-  const html = template
+  const landingPage = landingPath ? (data[landingPath] as PublishedLandingPage | null) : null;
+  const imported = landingPage ? importedPageOf(landingPage.sections) : null;
+  // An imported page brings its own styles. The store's stylesheet is only
+  // downloaded, switched off, for the order form (see components/Isolated.tsx).
+  const shell = imported
+    ? template
+        .replace(/<html[^>]*>/, () => `<html lang="en"${attrsHtml(imported.htmlAttrs)}>`.replace(/ lang="en"(?=.* lang=)/, ''))
+        .replace(/<body[^>]*>/, () => `<body${attrsHtml(imported.bodyAttrs)}>`)
+        .replace('<div id="root">', '<div id="root" style="display:contents">')
+        .replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/, '<link rel="stylesheet" crossorigin href="$1" media="not all">')
+    : template;
+  const html = shell
     // Before the boot script, which checks it.
     .replace('<head>', () => '<head><script>window.__zsSsr=1</script>')
     .replace(
       '<title>Storefront</title>',
       () =>
-        headTags(finalHead, origin) +
-        `<style>${criticalCss(fixed)}</style>`,
+        headTags(finalHead, origin) + (imported ? '' : `<style>${criticalCss(fixed)}</style>`),
     )
     .replace(entryTag, '')
     // The styles this page uses are inlined above; the full sheet (other
     // states, pop-ups, the cart) follows without holding up the first paint.
     .replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/, (_m, href) => `<link rel="stylesheet" crossorigin href="${href}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${href}"></noscript>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${fixed}</div><script>window.__ZS_PAGE__=${embedded};(${startApp})(${JSON.stringify([entrySrc, ...scripts])})</script>`);
+    .replace(/(<div id="root"[^>]*>)<\/div>/, (_m, open) => `${open}${fixed}</div><script>window.__ZS_PAGE__=${embedded};(${startApp})(${JSON.stringify([entrySrc, ...scripts])})</script>`);
 
   if (!privatePage) rendered.set(keyOf(), { html, at: Date.now() });
   return { html, status: finalFound ? 200 : 404, privatePage };

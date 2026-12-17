@@ -1009,6 +1009,50 @@ function DemoOrderCard({ s }: { s: S }) {
   );
 }
 
+/** Product name, variant choice and the order form. The one way a landing page takes an order. */
+export function ProductOrderCard({
+  storeSlug,
+  product,
+  variantIndex,
+  onVariant,
+  button = 'bg-neutral-900 text-white hover:bg-neutral-800',
+}: {
+  storeSlug: string;
+  product: StorefrontProduct;
+  variantIndex: number;
+  onVariant: (index: number) => void;
+  button?: string;
+}) {
+  return (
+    <>
+      {product.variants.length > 1 ? (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {product.variants.map((v, i) => (
+            <button
+              key={v.label + i}
+              type="button"
+              aria-pressed={i === variantIndex}
+              onClick={() => onVariant(i)}
+              className={`rounded-md border px-3 py-1.5 text-sm ${i === variantIndex ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 text-neutral-800 hover:border-neutral-900'}`}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="mt-5">
+        <ProductOrderPanel
+          storeSlug={storeSlug}
+          product={product}
+          variant={product.variants[variantIndex]}
+          variantIndex={variantIndex}
+          classNames={{ button: `w-full rounded-md px-5 py-3.5 text-sm font-semibold ${button}`, accentText: 'text-neutral-900', accentFocus: 'focus:border-neutral-900' }}
+        />
+      </div>
+    </>
+  );
+}
+
 function LpOrder(p: Props) {
   const s = p.settings;
   const t = tokensOf(s);
@@ -1053,34 +1097,13 @@ function LpOrder(p: Props) {
         </div>
         <div className="bg-white p-6 text-neutral-900 shadow-[0_24px_60px_-30px_rgba(0,0,0,.35)] md:p-8" style={{ borderRadius: Math.min(t.radius, 20), border: '1px solid rgba(0,0,0,.08)' }}>
           <h3 className="zs-font-heading text-2xl leading-tight md:text-3xl">{product?.title || s.productTitle || 'Your product'}</h3>
-          {product && product.variants.length > 1 ? (
-            <div className="mt-5 flex flex-wrap gap-2">
-              {product.variants.map((v, i) => (
-                <button
-                  key={v.label + i}
-                  type="button"
-                  aria-pressed={i === variantIndex}
-                  onClick={() => setVariantIndex(i)}
-                  className={`rounded-md border px-3 py-1.5 text-sm ${i === variantIndex ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 text-neutral-800 hover:border-neutral-900'}`}
-                >
-                  {v.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <div className="mt-5">
-            {product ? (
-              <ProductOrderPanel
-                storeSlug={p.storeSlug}
-                product={product}
-                variant={product.variants[variantIndex]}
-                variantIndex={variantIndex}
-                classNames={{ button: 'w-full rounded-md bg-neutral-900 px-5 py-3.5 text-sm font-semibold text-white hover:bg-neutral-800', accentText: 'text-neutral-900', accentFocus: 'focus:border-neutral-900' }}
-              />
-            ) : (
+          {product ? (
+            <ProductOrderCard storeSlug={p.storeSlug} product={product} variantIndex={variantIndex} onVariant={setVariantIndex} />
+          ) : (
+            <div className="mt-5">
               <DemoOrderCard s={s} />
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </Shell>

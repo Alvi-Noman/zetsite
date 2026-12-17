@@ -12,6 +12,8 @@ export const ANIMATIONS = new Set<SectionAnimation>([
   'slide-up',
 ]);
 export const MAX_REVISIONS = 20;
+/** A page keeps MAX_REVISIONS old versions in one 16 MB database document. */
+const MAX_IMPORTED_BYTES = 450_000;
 
 export function serializeSections(sections: PageSection[] | null | undefined) {
   return Array.isArray(sections) ? sections : [];
@@ -132,6 +134,9 @@ export function buildSectionsField(body: any): PageSection[] {
   return sections.map((s, index) => {
     if (!s || typeof s !== 'object' || typeof s.type !== 'string' || !s.type.trim()) {
       throw new Error(`Section at index ${index} is missing a valid "type"`);
+    }
+    if (s.type === 'importedPage' && Buffer.byteLength(JSON.stringify(s.settings ?? {})) > MAX_IMPORTED_BYTES) {
+      throw new Error('This page’s code is too big. Keep it under 400 KB, with pictures as links');
     }
     const section: PageSection = {
       id: typeof s.id === 'string' && s.id ? s.id : crypto.randomUUID(),

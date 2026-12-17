@@ -8,6 +8,10 @@ import integrationRoutes from './routes/integrationRoutes.js';
 
 const app: Express = express();
 
+// Requests come through our own proxies; without this every visitor would
+// share one rate limit. Same setting as api-service's app.ts.
+app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true, credentials: true }));
 app.use(cookieParser());
 app.use(express.json());
