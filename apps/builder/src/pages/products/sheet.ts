@@ -4,6 +4,8 @@
 // Importing compares each product with the store and sends only what differs.
 // Empty cells and missing columns mean "leave it", and nothing is deleted.
 
+import { isUncounted } from '@/lib/stock';
+
 export type Cell = string | number | boolean | Date | null | undefined;
 
 export interface StoreProduct {
@@ -228,7 +230,7 @@ export function toRows(products: StoreProduct[], collections: StoreCollection[],
         ...Array.from({ length: optionCount }, (_, n) => (values[n] ? [optionNames[n] ?? '', values[n]] : ['', ''])).flat(),
         v?.price ?? null,
         v?.sku ?? '',
-        v ? (v.available ?? 0) : null,
+        v && !isUncounted(v.available) ? (v.available ?? 0) : null,
         v?.image ? absolute(v.image, origin) : '',
         first ? fit((p.media ?? []).map((m) => absolute(m.url, origin)).join('\n')) : '',
       ]);

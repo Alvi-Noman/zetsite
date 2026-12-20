@@ -5,6 +5,7 @@ import { Download, FileSpreadsheet, Upload } from 'lucide-react';
 import DropArea from '@/components/media/DropArea';
 import { Badge, Button, Card, StatTiles, Tabs } from '@/components/ui';
 import { api } from '@/lib/api';
+import ImportSources from './ImportSources';
 import { downloadExample, planImport, readFile, SheetError, type Plan, type PlannedProduct } from './sheet';
 
 const PER_REQUEST = 25;
@@ -204,7 +205,7 @@ export default function ImportProductsPage() {
     <div>
       <div className="mb-6 max-w-2xl">
         <h2 className="text-2xl font-semibold tracking-tight text-ink">Import products</h2>
-        <p className="mt-1 text-sm text-ink-secondary">Add or change many products at once from an Excel or CSV file. You see every change before it’s saved.</p>
+        <p className="mt-1 text-sm text-ink-secondary">Bring in one product from a link or Alibaba, or many at once from a spreadsheet. You check everything before it’s saved.</p>
       </div>
 
       {outcome ? (
@@ -286,6 +287,7 @@ export default function ImportProductsPage() {
         </>
       ) : (
         <>
+          <ImportSources />
           <DropArea onFiles={([file]) => void open(file)}>
             <div className="flex min-h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface px-6 py-10 text-center">
               <FileSpreadsheet size={28} className="mb-3 text-ink-tertiary" aria-hidden />

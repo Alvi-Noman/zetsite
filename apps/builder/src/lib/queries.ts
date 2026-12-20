@@ -36,6 +36,8 @@ export interface OrderRow {
   subtotal: number;
   total: number;
   status: OrderStatus;
+  /** Where the order stands in ZetSales, when it's managed there. */
+  fulfillment: { stage: string; courier: string | null; trackingId: string | null } | null;
   createdAt: string;
 }
 
@@ -104,6 +106,20 @@ const CURRENCY = {
   staleTime: 60_000,
 };
 
+const ORDER_MANAGER = {
+  queryKey: ['order-manager'],
+  queryFn: (): Promise<{ ordersUrl: string } | null> =>
+    api.get('/auth/integrations/connections').then((res) => {
+      const connection = res.data.connections.find(
+        (c: { appId: string; status: string; webhookUrl: string | null }) => c.appId === 'zetsales' && c.status === 'connected' && c.webhookUrl,
+      );
+      return connection ? { ordersUrl: new URL('/orders', connection.webhookUrl).toString() } : null;
+    }),
+  staleTime: 60_000,
+};
+
+/** Set while ZetSales is connected: orders are confirmed and shipped there, and only shown here. */
+export const useOrderManager = () => useQuery(ORDER_MANAGER).data ?? null;
 export const useDashboard = () => useQuery({ ...DASHBOARD, refetchInterval: 60_000 });
 export const useOrders = () => useQuery(ORDERS);
 export const useProducts = () => useQuery(PRODUCTS);

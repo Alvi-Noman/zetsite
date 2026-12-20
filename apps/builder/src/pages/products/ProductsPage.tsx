@@ -8,15 +8,16 @@ import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import { showToast } from '@/lib/toast';
 import { useCurrency, useProducts, type ProductRow } from '@/lib/queries';
+import { isUncounted } from '@/lib/stock';
 
 const LOW_STOCK = 10;
 /** A full stock bar; beyond this, more stock doesn't need a longer bar. */
 const FULL_BAR = 100;
 const LAYOUT_KEY = 'zetsite.products.layout';
 
-/** Units left across variants; null when the product has none, so stock isn't tracked. */
+/** Units left across variants; null when stock isn't tracked: it has no variants, or one without a count. */
 function stockOf(p: ProductRow): number | null {
-  return p.variants?.length ? p.variants.reduce((sum, v) => sum + (v.available ?? 0), 0) : null;
+  return p.variants?.length && !p.variants.some((v) => isUncounted(v.available)) ? p.variants.reduce((sum, v) => sum + (v.available ?? 0), 0) : null;
 }
 
 function Thumb({ product, sizes }: { product: ProductRow; sizes: string }) {

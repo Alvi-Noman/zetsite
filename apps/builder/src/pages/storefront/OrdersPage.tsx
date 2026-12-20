@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, ChevronLeft, ChevronRight, Copy, Package, Search, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Package, Search, X } from 'lucide-react';
 import OrderStatusBadge, { ORDER_STATUSES, ORDER_STATUS_LABEL } from '@/components/OrderStatusBadge';
 import { Button, Card, IconButton, Input, PageLoading, Select, StatTiles, Tabs } from '@/components/ui';
 import { money, orderNumber, relativeTime } from '@/lib/format';
-import { useCurrency, useDashboard, useOrders, useSetOrderStatus, type OrderItem, type OrderRow, type OrderStatus } from '@/lib/queries';
+import { useCurrency, useDashboard, useOrderManager, useOrders, useSetOrderStatus, type OrderItem, type OrderRow, type OrderStatus } from '@/lib/queries';
 
 const PAGE_SIZE = 25;
 /** The server sends at most this many, newest first. */
@@ -45,11 +45,13 @@ function CopyButton({ value }: { value: string }) {
 function OrderDetail({
   order,
   currency,
+  managed,
   onClose,
   onStatusChange,
 }: {
   order: OrderRow;
   currency: string;
+  managed: boolean;
   onClose: () => void;
   onStatusChange: (status: OrderStatus) => void;
 }) {
@@ -81,16 +83,42 @@ function OrderDetail({
         </div>
 
         <div className="flex-1 space-y-5 px-5 py-5">
-          <label className="block">
-            <span className="mb-1.5 block text-sm text-ink-secondary">Status</span>
-            <Select value={order.status} onChange={(e) => onStatusChange(e.target.value as OrderStatus)} className="w-full">
-              {ORDER_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {ORDER_STATUS_LABEL[s]}
-                </option>
-              ))}
-            </Select>
-          </label>
+          {managed ? (
+            <dl className="space-y-2 text-sm">
+              <div className="flex items-center justify-between">
+                <dt className="text-ink-secondary">Status in ZetSales</dt>
+                <dd>
+                  <OrderStatusBadge status={order.status} stage={order.fulfillment?.stage} />
+                </dd>
+              </div>
+              {order.fulfillment?.courier ? (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-ink-secondary">Courier</dt>
+                  <dd className="text-ink">{order.fulfillment.courier}</dd>
+                </div>
+              ) : null}
+              {order.fulfillment?.trackingId ? (
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-ink-secondary">Tracking number</dt>
+                  <dd className="flex items-center gap-1 text-ink">
+                    {order.fulfillment.trackingId}
+                    <CopyButton value={order.fulfillment.trackingId} />
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : (
+            <label className="block">
+              <span className="mb-1.5 block text-sm text-ink-secondary">Status</span>
+              <Select value={order.status} onChange={(e) => onStatusChange(e.target.value as OrderStatus)} className="w-full">
+                {ORDER_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {ORDER_STATUS_LABEL[s]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
 
           <section className="border-t border-border pt-4">
             <h4 className="mb-2 text-sm font-semibold text-ink">Items</h4>
@@ -166,6 +194,7 @@ export default function OrdersPage() {
   const dashboard = useDashboard().data;
   const currency = useCurrency();
   const setStatus = useSetOrderStatus();
+  const manager = useOrderManager();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
@@ -248,6 +277,18 @@ export default function OrdersPage() {
         <p className="mt-1 text-sm text-ink-secondary">All orders are cash on delivery.</p>
       </div>
 
+      {manager && (
+        <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <p className="text-sm font-medium text-ink">Your orders are managed in ZetSales</p>
+            <p className="mt-0.5 text-sm text-ink-secondary">New orders go there on their own. Confirm and ship them there, and the status updates here.</p>
+          </div>
+          <a href={manager.ordersUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-link hover:text-link-hover">
+            Open ZetSales <ExternalLink size={14} />
+          </a>
+        </Card>
+      )}
+
       {!orders && !isError && <PageLoading />}
       {!orders && isError && (
         <Card className="p-8 text-center">
@@ -300,7 +341,7 @@ export default function OrdersPage() {
               </div>
             </div>
 
-            {chosen.length > 0 && (
+            {!manager && chosen.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 border-b border-border bg-link-subtle px-5 py-2.5 text-sm">
                 <span className="font-medium text-ink">{chosen.length} selected</span>
                 <span className="mr-1 text-ink-secondary">{money(chosen.reduce((sum, o) => sum + o.total, 0), currency)}</span>
@@ -322,16 +363,18 @@ export default function OrdersPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="text-xs font-medium text-ink-tertiary">
-                    <th className="w-10 py-3 pl-4 sm:pl-5">
-                      <input
-                        type="checkbox"
-                        aria-label="Select all on this page"
-                        checked={allOnPage}
-                        onChange={(e) => toggle(rows.map((o) => o.id), e.target.checked)}
-                        className="block h-[18px] w-[18px]"
-                      />
-                    </th>
-                    <th className="px-2 py-3 font-medium sm:px-3">Customer</th>
+                    {manager ? null : (
+                      <th className="w-10 py-3 pl-4 sm:pl-5">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all on this page"
+                          checked={allOnPage}
+                          onChange={(e) => toggle(rows.map((o) => o.id), e.target.checked)}
+                          className="block h-[18px] w-[18px]"
+                        />
+                      </th>
+                    )}
+                    <th className={`py-3 font-medium ${manager ? 'pl-4 pr-2 sm:pl-5 sm:pr-3' : 'px-2 sm:px-3'}`}>Customer</th>
                     <th className="hidden px-3 py-3 font-medium lg:table-cell">Order</th>
                     <th className="hidden px-3 py-3 font-medium md:table-cell">Items</th>
                     <th className="px-2 py-3 font-medium sm:px-3">Status</th>
@@ -344,23 +387,25 @@ export default function OrdersPage() {
                 <tbody>
                   {rows.map((order) => {
                     const items = orderItems(order);
-                    const next = NEXT_STEP[order.status];
+                    const next = manager ? undefined : NEXT_STEP[order.status];
                     return (
                       <tr
                         key={order.id}
                         className={`cursor-pointer border-t border-border hover:bg-surface-hover ${selected.has(order.id) ? 'bg-link-subtle' : ''}`}
                         onClick={() => setParam('open', order.id)}
                       >
-                        <td className="py-2.5 pl-4 sm:pl-5" onClick={(e) => e.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            aria-label={`Select order from ${order.customer.name}`}
-                            checked={selected.has(order.id)}
-                            onChange={(e) => toggle([order.id], e.target.checked)}
-                            className="block h-[18px] w-[18px]"
-                          />
-                        </td>
-                        <td className="px-2 py-2.5 sm:px-3">
+                        {manager ? null : (
+                          <td className="py-2.5 pl-4 sm:pl-5" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select order from ${order.customer.name}`}
+                              checked={selected.has(order.id)}
+                              onChange={(e) => toggle([order.id], e.target.checked)}
+                              className="block h-[18px] w-[18px]"
+                            />
+                          </td>
+                        )}
+                        <td className={`py-2.5 ${manager ? 'pl-4 pr-2 sm:pl-5 sm:pr-3' : 'px-2 sm:px-3'}`}>
                           <button type="button" className="block max-w-[104px] truncate text-left font-medium text-ink sm:max-w-[170px]">
                             {order.customer.name}
                           </button>
@@ -374,7 +419,7 @@ export default function OrdersPage() {
                           {items.length > 1 ? ` + ${items.length - 1} more` : ''}
                         </td>
                         <td className="px-2 py-2.5 sm:px-3">
-                          <OrderStatusBadge status={order.status} />
+                          <OrderStatusBadge status={order.status} stage={manager ? order.fulfillment?.stage : null} />
                         </td>
                         <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right font-medium tabular-nums text-ink sm:px-3">{money(order.total, currency)}</td>
                         <td className="hidden py-2.5 pl-3 pr-5 text-right sm:table-cell" onClick={(e) => e.stopPropagation()}>
@@ -410,7 +455,13 @@ export default function OrdersPage() {
       )}
 
       {openOrder && (
-        <OrderDetail order={openOrder} currency={currency} onClose={() => setParam('open', null)} onStatusChange={(status) => change([openOrder], status)} />
+        <OrderDetail
+          order={openOrder}
+          currency={currency}
+          managed={Boolean(manager)}
+          onClose={() => setParam('open', null)}
+          onStatusChange={(status) => change([openOrder], status)}
+        />
       )}
     </div>
   );

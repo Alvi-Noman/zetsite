@@ -6,7 +6,7 @@ import Avatar from '@/components/Avatar';
 import OrderStatusBadge from '@/components/OrderStatusBadge';
 import { Button, Card, PageLoading } from '@/components/ui';
 import { money, relativeTime } from '@/lib/format';
-import { useCurrency, useDashboard, useSetOrderStatus, type Dashboard, type OrderSummary } from '@/lib/queries';
+import { useCurrency, useDashboard, useOrderManager, useSetOrderStatus, type Dashboard, type OrderSummary } from '@/lib/queries';
 import Change from './home/Change';
 import SalesChart from './home/SalesChart';
 import SpeedBand from './home/SpeedBand';
@@ -119,6 +119,7 @@ function Today({ data, currency }: { data: Dashboard; currency: string }) {
 
 function ToConfirm({ data, currency }: { data: Dashboard; currency: string }) {
   const setStatus = useSetOrderStatus();
+  const manager = useOrderManager();
   return (
     <Card className="p-5">
       <PanelTitle
@@ -145,9 +146,11 @@ function ToConfirm({ data, currency }: { data: Dashboard; currency: string }) {
                   {money(o.total, currency)} · {relativeTime(o.createdAt)}
                 </p>
               </Link>
-              <Button variant="primary" size="sm" className="min-h-[38px]" onClick={() => setStatus([{ id: o.id, status: o.status, name: o.customerName }], 'confirmed')}>
-                Confirm
-              </Button>
+              {manager ? null : (
+                <Button variant="primary" size="sm" className="min-h-[38px]" onClick={() => setStatus([{ id: o.id, status: o.status, name: o.customerName }], 'confirmed')}>
+                  Confirm
+                </Button>
+              )}
             </li>
           ))}
         </ul>

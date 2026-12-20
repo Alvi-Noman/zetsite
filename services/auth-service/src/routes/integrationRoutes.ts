@@ -6,6 +6,7 @@ import {
   listConnections,
   deleteConnection,
   registerWebhook,
+  revokeByToken,
   verifyIntegrationToken,
   getConnectionByStoreId,
 } from '../controllers/integrationController.js';
@@ -21,6 +22,7 @@ router.delete('/connections/:id', requireAuth, deleteConnection);
 // Server-to-server — no cookie, gated by the shared X-Integration-Secret header.
 router.post('/token', token);
 router.post('/webhooks', registerWebhook);
+router.delete('/connection', revokeByToken);
 
 // Internal, unauthenticated — called by api-service, same trust model as
 // domainRoutes.ts's /resolve.

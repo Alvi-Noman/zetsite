@@ -155,3 +155,67 @@ export function buildProductFields(body: any) {
     collections: cleanCollections,
   };
 }
+
+const variantKey = (values: unknown) => (Array.isArray(values) ? values.join('\u0001') : '');
+
+/**
+ * Fills an integration's product edit with what it left out, taken from the
+ * product as it is now. zetsales doesn't know about collections, image sizes or
+ * live stock, so without this every edit made there would wipe them here.
+ */
+export function mergeProductUpdate(current: any, body: any) {
+  const merged = { ...body };
+  for (const field of ['title', 'description', 'media', 'category', 'price', 'compareAtPrice', 'sku', 'options', 'variants', 'collections']) {
+    if (merged[field] === undefined) merged[field] = current[field];
+  }
+  merged.collections = (merged.collections ?? []).map((id: unknown) => String(id));
+
+  if (Array.isArray(body?.media)) {
+    const mediaByUrl = new Map<string, any>((current.media ?? []).map((m: any) => [m.url, m]));
+    merged.media = body.media.map((m: any) => mediaByUrl.get(m?.url) ?? m);
+  }
+  if (Array.isArray(body?.variants)) {
+    const variantByKey = new Map<string, any>((current.variants ?? []).map((v: any) => [variantKey(v.values), v]));
+    merged.variants = body.variants.map((v: any) =>
+      v && v.available === undefined ? { ...v, available: variantByKey.get(variantKey(v.values))?.available } : v,
+    );
+  }
+  return merged;
+}
+
+/** From here up a number means "don't count": zetsales sends it for products nobody gave a quantity. */
+export const UNCOUNTED_FROM = 900_000;
+
+/** How a merchant's edit changed one variant's stock: by some units, or to a number when it wasn't counted before. */
+export interface StockEdit {
+  values: string[];
+  by?: number;
+  to?: number;
+}
+
+/**
+ * A merchant's product edit with its stock worked out against the product as it
+ * is now. The form sends the number it was opened with (`availableWas`), so an
+ * order placed while it was open isn't undone: only the difference is applied.
+ */
+export function applyStockEdits(current: any, body: any): { body: any; edits: StockEdit[] } {
+  if (!Array.isArray(body?.variants)) return { body, edits: [] };
+  const variantByKey = new Map<string, any>((current.variants ?? []).map((v: any) => [variantKey(v.values), v]));
+  const edits: StockEdit[] = [];
+  const variants = body.variants.map((v: any) => {
+    const before = variantByKey.get(variantKey(v?.values));
+    if (!before) return v;
+    const now = Number(before.available) || 0;
+    const wanted = v.available === undefined || v.available === '' ? now : Number(v.available) || 0;
+    const was = typeof v.availableWas === 'number' ? v.availableWas : now;
+    if (wanted === was) return { ...v, available: now };
+    if (now >= UNCOUNTED_FROM || wanted >= UNCOUNTED_FROM) {
+      if (wanted < UNCOUNTED_FROM) edits.push({ values: v.values, to: wanted });
+      return { ...v, available: wanted };
+    }
+    const available = Math.max(0, now + wanted - was);
+    if (available !== now) edits.push({ values: v.values, by: available - now });
+    return { ...v, available };
+  });
+  return { body: { ...body, variants }, edits };
+}

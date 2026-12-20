@@ -1,15 +1,22 @@
+import { randomUUID } from 'crypto';
 import { Router, type Router as RouterType } from 'express';
 import { ObjectId } from 'mongodb';
 import rateLimit from 'express-rate-limit';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { getDb } from '../utils/db.js';
 import { createUniqueHandle } from '../utils/slugify.js';
-import { buildProductFields, serializeProduct } from '../services/productService.js';
+import { applyStockEdits, buildProductFields, serializeProduct, type StockEdit } from '../services/productService.js';
 import { importProduct, ImportError, MAX_PRODUCTS } from '../services/productImport.js';
+import { importFromLink, LinkError, saveDraftPictures } from '../services/linkImport.js';
 import { scheduleCatalogSync } from '../utils/metaCatalog.js';
 import { dispatchIntegrationWebhook } from '../utils/integrationWebhooks.js';
 
 const router: RouterType = Router();
+
+/** Tells a connected zetsales which stock the merchant changed here, so its own count follows. */
+function reportStockEdits(storeId: ObjectId, productId: string, edits: StockEdit[]) {
+  if (edits.length) dispatchIntegrationWebhook(storeId, 'stock/adjusted', { id: randomUUID(), productId, edits });
+}
 
 router.get('/', requireAuth, async (req: AuthenticatedRequest, res) => {
   const db = getDb();
@@ -95,7 +102,33 @@ router.get('/imports/draft/:id', requireAuth, async (req: AuthenticatedRequest, 
   }
 
   const { _id, storeId, createdAt, ...rest } = draft;
-  res.json({ success: true, draft: rest });
+  // The extension reads prices in dollars, and stores sell in Taka.
+  if (typeof rest.price === 'number') {
+    rest.warnings = [...(rest.warnings ?? []), `The supplier’s price is ${rest.rawPriceText ?? `$${rest.price}`}. Set your own in Taka.`];
+    rest.price = null;
+  }
+  // Its pictures are links to the supplier's site, which don't last. Keep copies.
+  res.json({ success: true, draft: await saveDraftPictures(db, storeId, rest as any).catch(() => rest) });
+});
+
+const linkLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  keyGenerator: (req) => (req as AuthenticatedRequest).user!.storeId,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'That’s a lot of links at once. Wait a few minutes and try again.' },
+});
+
+// Reads a product from a page on another website. Only its pictures are saved:
+// the answer fills in the Add product form for the merchant to check.
+router.post('/imports/link', requireAuth, linkLimiter, async (req: AuthenticatedRequest, res) => {
+  try {
+    res.json({ success: true, draft: await importFromLink(getDb(), new ObjectId(req.user!.storeId), req.body?.url) });
+  } catch (error) {
+    if (!(error instanceof LinkError)) console.error('Link import failed:', error);
+    res.status(400).json({ success: false, message: error instanceof LinkError ? error.message : 'We couldn’t read that page. Check the link and try again' });
+  }
 });
 
 const importLimiter = rateLimit({
@@ -120,8 +153,9 @@ router.post('/import', requireAuth, importLimiter, async (req: AuthenticatedRequ
   const results = [];
   for (const item of items) {
     try {
-      const { created, product, warnings } = await importProduct(db, storeId, item);
+      const { created, product, warnings, edits } = await importProduct(db, storeId, item);
       dispatchIntegrationWebhook(storeId, created ? 'products/create' : 'products/update', serializeProduct(product));
+      reportStockEdits(storeId, product._id.toString(), edits);
       results.push({ ok: true, created, warnings });
     } catch (error) {
       if (!(error instanceof ImportError)) console.error('Product import failed:', error);
@@ -160,15 +194,23 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
 
 router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const fields = buildProductFields(req.body);
-
     const db = getDb();
     const storeId = new ObjectId(req.user!.storeId);
-    const result = await db.collection('products').findOneAndUpdate(
-      { _id: new ObjectId(req.params.id), storeId },
-      { $set: { ...fields, updatedAt: new Date() } },
-      { returnDocument: 'after' },
-    );
+    const filter = { _id: new ObjectId(req.params.id), storeId };
+    // Matching on `variants` makes sure no order took stock in between; if one did, work it out again.
+    let result = null;
+    let edits: StockEdit[] = [];
+    for (let attempt = 0; attempt < 5 && !result; attempt += 1) {
+      const current = await db.collection('products').findOne(filter);
+      if (!current) break;
+      const edited = applyStockEdits(current, req.body);
+      edits = edited.edits;
+      result = await db.collection('products').findOneAndUpdate(
+        current.variants ? { ...filter, variants: current.variants } : filter,
+        { $set: { ...buildProductFields(edited.body), updatedAt: new Date() } },
+        { returnDocument: 'after' },
+      );
+    }
 
     if (!result) {
       res.status(404).json({ success: false, message: 'Product not found' });
@@ -177,6 +219,7 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
 
     const serialized = serializeProduct(result);
     dispatchIntegrationWebhook(storeId, 'products/update', serialized);
+    reportStockEdits(storeId, req.params.id, edits);
     scheduleCatalogSync(storeId);
     res.json({ success: true, product: serialized });
   } catch (error) {

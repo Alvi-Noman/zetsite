@@ -12,10 +12,11 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 
 const TONE = { new: 'accent', confirmed: 'info', shipped: 'success', cancelled: 'danger' } as const;
 
-export default function OrderStatusBadge({ status }: { status: OrderStatus }) {
+/** `stage` is ZetSales' more exact word for the same status, like "Out for Delivery". */
+export default function OrderStatusBadge({ status, stage }: { status: OrderStatus; stage?: string | null }) {
   return (
     <Badge dot tone={TONE[status]}>
-      {ORDER_STATUS_LABEL[status]}
+      {stage || ORDER_STATUS_LABEL[status]}
     </Badge>
   );
 }

@@ -12,6 +12,7 @@ import { getPixelSettings } from './pixelSettingsRoutes.js';
 import { capiTargets, sendCapiEventToAll } from '../utils/metaCapi.js';
 import { customisedGlobalSettings } from '../utils/themeSettings.js';
 import { dispatchIntegrationWebhook } from '../utils/integrationWebhooks.js';
+import { serializeIntegrationOrder } from '../services/integrationOrder.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 import { recordHomepageSpeed } from '../utils/storefrontSpeed.js';
 import { isRecordingFull, isRecordingOn, saveRecordingChunk } from '../utils/recordings.js';
@@ -345,6 +346,12 @@ function parseLineInputs(body: any): LineInput[] | string {
   return lines;
 }
 
+/** An order came out of this checkout, so it's no longer an abandoned one. */
+async function clearDraft(db: ReturnType<typeof getDb>, storeId: ObjectId, key: string) {
+  const draft = await db.collection('abandoned_checkouts').findOneAndDelete({ storeId, key });
+  if (draft) dispatchIntegrationWebhook(storeId, 'checkouts/delete', { id: draft._id.toString() });
+}
+
 /** Gives back stock reserved for earlier lines when a later line (or the insert) fails. */
 async function releaseStock(db: ReturnType<typeof getDb>, storeId: ObjectId, reserved: ResolvedLine[]) {
   for (const line of reserved) {
@@ -480,6 +487,7 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     image: l.product.media?.[0]?.url ?? null,
     variantIndex: l.variantIndex,
     variantLabel: l.variant?.label ?? null,
+    sku: l.variant?.sku || l.product.sku || null,
     quantity: l.quantity,
     unitPrice: l.unitPrice,
     lineTotal: l.unitPrice * l.quantity,
@@ -489,7 +497,7 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
   try {
     const orderCreatedAt = new Date();
     const customerKey = customerKeyFor({ phone: cleanPhone, email: cleanEmail, name: cleanName });
-    const result = await db.collection('orders').insertOne({
+    const order = {
       storeId,
       landingPageId: resolvedLandingPageId,
       items,
@@ -512,12 +520,13 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
       status: 'new',
       idempotencyKey: cleanIdempotencyKey,
       createdAt: orderCreatedAt,
-    });
+    };
+    const result = await db.collection('orders').insertOne(order);
     // The client reuses its order idempotency key as the abandoned-checkout
     // draft key, so a successful order here means the draft converted —
     // remove it so it stops showing up as "abandoned".
     if (cleanIdempotencyKey) {
-      await db.collection('abandoned_checkouts').deleteOne({ storeId, key: cleanIdempotencyKey });
+      await clearDraft(db, storeId, cleanIdempotencyKey);
     }
     syncCustomerQuietly(db, storeId, customerKey);
     // Server-side leg of Meta's dual Pixel + CAPI tracking. `event_id` is the
@@ -547,25 +556,7 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
         }),
       )
       .catch((err) => console.error('[metaCapi] failed to dispatch Purchase event:', err));
-    dispatchIntegrationWebhook(storeId, 'orders/create', {
-      id: result.insertedId.toString(),
-      // Legacy single-product fields (first line) — unchanged contract.
-      productId: first.product._id.toString(),
-      variantIndex: first.variantIndex,
-      variantLabel: first.variant?.label ?? null,
-      quantity: first.quantity,
-      // Additive: every line of a multi-item (cart) order.
-      items: items.map((i) => ({ ...i, productId: i.productId.toString() })),
-      itemCount,
-      customer: { name: cleanName, phone: cleanPhone, address: cleanAddress, email: cleanEmail || null },
-      note: cleanNote || null,
-      shippingLabel: shippingOption.label,
-      shippingCost: shippingOption.cost,
-      subtotal,
-      total,
-      status: 'new',
-      createdAt: orderCreatedAt.toISOString(),
-    });
+    dispatchIntegrationWebhook(storeId, 'orders/create', serializeIntegrationOrder({ ...order, _id: result.insertedId }));
     res.status(201).json({ success: true, orderId: result.insertedId.toString() });
   } catch (err: any) {
     // Duplicate idempotencyKey raced in between the pre-check above and this
@@ -575,7 +566,7 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
       await releaseStock(db, storeId, reserved);
       const existing = await db.collection('orders').findOne({ storeId, idempotencyKey: cleanIdempotencyKey });
       if (existing) {
-        await db.collection('abandoned_checkouts').deleteOne({ storeId, key: cleanIdempotencyKey });
+        await clearDraft(db, storeId, cleanIdempotencyKey);
         res.status(201).json({ success: true, orderId: existing._id.toString() });
         return;
       }
@@ -637,7 +628,7 @@ router.post('/:slug/abandoned-checkout', abandonedCheckoutLimiter, async (req: S
   const total = subtotal + (shippingOption?.cost ?? 0);
 
   const now = new Date();
-  await db.collection('abandoned_checkouts').updateOne(
+  const draft = await db.collection('abandoned_checkouts').findOneAndUpdate(
     { storeId, key: key.trim().slice(0, MAX_IDEMPOTENCY_KEY_LEN) },
     {
       $set: {
@@ -656,8 +647,23 @@ router.post('/:slug/abandoned-checkout', abandonedCheckoutLimiter, async (req: S
       },
       $setOnInsert: { storeId, createdAt: now },
     },
-    { upsert: true },
+    { upsert: true, returnDocument: 'after' },
   );
+  if (draft) {
+    dispatchIntegrationWebhook(storeId, 'checkouts/update', {
+      id: draft._id.toString(),
+      title: product.title ?? '',
+      image: product.media?.[0]?.url ?? null,
+      sku: variant?.sku || product.sku || null,
+      variantLabel: variant?.label ?? null,
+      quantity: cleanQuantity,
+      unitPrice,
+      customer: { name: cleanName, phone: cleanPhone, address: cleanAddress },
+      subtotal,
+      total,
+      createdAt: draft.createdAt,
+    });
+  }
 
   res.status(204).end();
 });

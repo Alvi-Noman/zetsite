@@ -14,7 +14,8 @@ export interface IntegrationScopedRequest extends Request {
 }
 
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL ?? 'http://auth-service:4002';
-const CACHE_TTL_MS = 5 * 60 * 1000;
+// Short, so a disconnected app loses access right away.
+const CACHE_TTL_MS = 15_000;
 
 interface VerifyResult {
   connectionId: string;

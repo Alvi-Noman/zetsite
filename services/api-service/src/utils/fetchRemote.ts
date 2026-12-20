@@ -37,7 +37,7 @@ const publicLookup: net.LookupFunction = (hostname, options, callback) => {
   });
 };
 
-function get(url: URL, deadline: AbortSignal): Promise<{ redirect: string } | { body: Buffer; mimetype: string }> {
+function get(url: URL, deadline: AbortSignal, accept: string): Promise<{ redirect: string } | { body: Buffer; mimetype: string }> {
   return new Promise((resolve, reject) => {
     const host = url.hostname.replace(/^\[|\]$/g, '');
     // An address written as numbers never goes through the lookup above.
@@ -47,7 +47,7 @@ function get(url: URL, deadline: AbortSignal): Promise<{ redirect: string } | { 
     }
     const req = (url.protocol === 'https:' ? https : http).get(
       url,
-      { lookup: publicLookup, signal: deadline, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; product-import)', Accept: 'image/*,video/*;q=0.8,*/*;q=0.5' } },
+      { lookup: publicLookup, signal: deadline, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; product-import)', Accept: accept, 'Accept-Language': 'en' } },
       (res) => {
         const status = res.statusCode ?? 0;
         if (status >= 300 && status < 400 && res.headers.location) {
@@ -75,11 +75,11 @@ function get(url: URL, deadline: AbortSignal): Promise<{ redirect: string } | { 
   });
 }
 
-export async function fetchRemoteFile(address: string): Promise<{ body: Buffer; mimetype: string; name: string }> {
+export async function fetchRemoteFile(address: string, accept = 'image/*,video/*;q=0.8,*/*;q=0.5'): Promise<{ body: Buffer; mimetype: string; name: string }> {
   const deadline = AbortSignal.timeout(TIMEOUT_MS);
   let url = new URL(address);
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
-    const answer = await get(url, deadline);
+    const answer = await get(url, deadline, accept);
     if ('body' in answer) {
       let name = url.pathname.split('/').pop() ?? '';
       try {

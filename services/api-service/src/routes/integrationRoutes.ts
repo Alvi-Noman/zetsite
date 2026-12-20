@@ -7,12 +7,17 @@
 // never itself dispatch an outbound webhook (see integrationWebhooks.ts
 // call sites in productRoutes.ts/orderRoutes.ts/storefrontRoutes.ts) or the
 // two systems would echo-loop.
-import { Router, type Router as RouterType } from 'express';
+import { Router, type Response, type Router as RouterType } from 'express';
 import { ObjectId } from 'mongodb';
 import { requireIntegrationToken, type IntegrationScopedRequest } from '../middleware/integrationAuthMiddleware.js';
 import { getDb } from '../utils/db.js';
 import { createUniqueHandle } from '../utils/slugify.js';
-import { buildProductFields, serializeProduct } from '../services/productService.js';
+import { buildProductFields, mergeProductUpdate, serializeProduct } from '../services/productService.js';
+import { serializeIntegrationOrder } from '../services/integrationOrder.js';
+import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
+import { scheduleCatalogSync } from '../utils/metaCatalog.js';
+import { undeliveredEvents } from '../utils/integrationWebhooks.js';
+import { publicUrls, withFullUrls, withLocalUrls, withProductUrl } from '../services/integrationUrls.js';
 
 const router: RouterType = Router();
 
@@ -24,29 +29,54 @@ function paginationFromQuery(req: IntegrationScopedRequest) {
   return { page, skip: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE };
 }
 
+/** The store's addresses, or an answer asking zetsales to try again. */
+async function urlsOr503(req: IntegrationScopedRequest, res: Response) {
+  try {
+    return await publicUrls(req.integration!.storeId);
+  } catch {
+    res.status(503).json({ success: false, message: 'Try again in a moment' });
+    return null;
+  }
+}
+
+router.get('/store', requireIntegrationToken, async (req: IntegrationScopedRequest, res) => {
+  const urls = await urlsOr503(req, res);
+  if (urls) res.json({ success: true, name: urls.name, url: urls.store });
+});
+
+router.get('/collections', requireIntegrationToken, async (req: IntegrationScopedRequest, res) => {
+  const collections = await getDb().collection('collections').find({ storeId: new ObjectId(req.integration!.storeId) }).sort({ name: 1 }).toArray();
+  res.json({ success: true, collections: collections.map((c) => ({ id: c._id.toString(), name: c.name, handle: c.handle ?? null })) });
+});
+
 router.get('/products', requireIntegrationToken, async (req: IntegrationScopedRequest, res) => {
   const db = getDb();
   const storeId = new ObjectId(req.integration!.storeId);
   const { page, skip, limit } = paginationFromQuery(req);
+  const urls = await urlsOr503(req, res);
+  if (!urls) return;
 
   const [products, total] = await Promise.all([
     db.collection('products').find({ storeId }).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
     db.collection('products').countDocuments({ storeId }),
   ]);
 
-  res.json({ success: true, products: products.map(serializeProduct), page, total, hasMore: skip + products.length < total });
+  res.json({ success: true, products: products.map((p) => withProductUrl(serializeProduct(p), urls)), page, total, hasMore: skip + products.length < total });
 });
 
 router.post('/products', requireIntegrationToken, async (req: IntegrationScopedRequest, res) => {
+  const urls = await urlsOr503(req, res);
+  if (!urls) return;
   try {
-    const fields = buildProductFields(req.body);
+    const fields = buildProductFields(withLocalUrls(req.body));
     const db = getDb();
     const storeId = new ObjectId(req.integration!.storeId);
     const handle = await createUniqueHandle(db, 'products', storeId, fields.title);
     const now = new Date();
     const result = await db.collection('products').insertOne({ storeId, handle, ...fields, createdAt: now, updatedAt: now });
     const product = await db.collection('products').findOne({ _id: result.insertedId });
-    res.status(201).json({ success: true, product: serializeProduct(product) });
+    scheduleCatalogSync(storeId);
+    res.status(201).json({ success: true, product: withProductUrl(serializeProduct(product), urls) });
   } catch (error) {
     res.status(400).json({ success: false, message: (error as Error).message });
   }
@@ -57,19 +87,32 @@ router.patch('/products/:id', requireIntegrationToken, async (req: IntegrationSc
     res.status(400).json({ success: false, message: 'Invalid product id' });
     return;
   }
+  const urls = await urlsOr503(req, res);
+  if (!urls) return;
   try {
-    const fields = buildProductFields(req.body);
+    const body = withLocalUrls(req.body);
     const db = getDb();
-    const result = await db.collection('products').findOneAndUpdate(
-      { _id: new ObjectId(req.params.id), storeId: new ObjectId(req.integration!.storeId) },
-      { $set: { ...fields, updatedAt: new Date() } },
-      { returnDocument: 'after' },
-    );
+    const storeId = new ObjectId(req.integration!.storeId);
+    const filter = { _id: new ObjectId(req.params.id), storeId };
+    // Stock kept from the current product must still be current when it's
+    // written back, or an order placed in between would get its stock returned.
+    // Matching on `variants` catches that; try again with the fresh product.
+    let result = null;
+    for (let attempt = 0; attempt < 5 && !result; attempt += 1) {
+      const current = await db.collection('products').findOne(filter);
+      if (!current) break;
+      result = await db.collection('products').findOneAndUpdate(
+        current.variants ? { ...filter, variants: current.variants } : filter,
+        { $set: { ...buildProductFields(mergeProductUpdate(current, body)), updatedAt: new Date() } },
+        { returnDocument: 'after' },
+      );
+    }
     if (!result) {
       res.status(404).json({ success: false, message: 'Product not found' });
       return;
     }
-    res.json({ success: true, product: serializeProduct(result) });
+    scheduleCatalogSync(storeId);
+    res.json({ success: true, product: withProductUrl(serializeProduct(result), urls) });
   } catch (error) {
     res.status(400).json({ success: false, message: (error as Error).message });
   }
@@ -81,20 +124,95 @@ router.delete('/products/:id', requireIntegrationToken, async (req: IntegrationS
     return;
   }
   const db = getDb();
-  const result = await db
-    .collection('products')
-    .deleteOne({ _id: new ObjectId(req.params.id), storeId: new ObjectId(req.integration!.storeId) });
+  const storeId = new ObjectId(req.integration!.storeId);
+  const result = await db.collection('products').deleteOne({ _id: new ObjectId(req.params.id), storeId });
   if (result.deletedCount === 0) {
     res.status(404).json({ success: false, message: 'Product not found' });
     return;
   }
+  scheduleCatalogSync(storeId);
   res.json({ success: true });
+});
+
+// Stock. zetsales counts what's on the shelf and tells this side how many of
+// each variant can be sold. Orders take stock off here first and reach zetsales
+// a moment later, so it's also told about orders (and stock edits) it may not
+// have seen yet; it takes those into account instead of undoing them.
+const RECENT_MS = 10 * 60_000;
+
+router.get('/products/:id/stock', requireIntegrationToken, async (req: IntegrationScopedRequest, res) => {
+  if (!ObjectId.isValid(req.params.id)) {
+    res.status(400).json({ success: false, message: 'Invalid product id' });
+    return;
+  }
+  const db = getDb();
+  const storeId = new ObjectId(req.integration!.storeId);
+  const productId = new ObjectId(req.params.id);
+  // The count is read before the orders: an order placed in between is listed
+  // but not yet counted off here, and the conditional write below then refuses.
+  const product = await db.collection('products').findOne({ _id: productId, storeId }, { projection: { variants: 1 } });
+  if (!product) {
+    res.status(404).json({ success: false, message: 'Product not found' });
+    return;
+  }
+  const [recent, undelivered, edits] = await Promise.all([
+    db
+      .collection('orders')
+      .find({
+        storeId,
+        createdAt: { $gte: new Date(Date.now() - RECENT_MS) },
+        status: { $ne: 'cancelled' },
+        $or: [{ productId }, { 'items.productId': productId }],
+      })
+      .toArray(),
+    undeliveredEvents(req.integration!.storeId, 'orders/create'),
+    undeliveredEvents(req.integration!.storeId, 'stock/adjusted'),
+  ]);
+  const orders = new Map<string, any>([...undelivered, ...recent.map(serializeIntegrationOrder)].map((o) => [o.id, o]));
+  res.json({
+    success: true,
+    variants: (product.variants ?? []).map((v: any) => ({ values: v.values ?? [], available: v.available ?? 0 })),
+    orders: [...orders.values()]
+      .map((o) => ({
+        id: o.id,
+        lines: (o.items ?? [o])
+          .filter((l: any) => l.productId === req.params.id && l.variantIndex !== null)
+          .map((l: any) => ({ variantIndex: l.variantIndex, quantity: l.quantity })),
+      }))
+      .filter((o) => o.lines.length),
+    edits: edits.filter((e) => e.productId === req.params.id),
+  });
+});
+
+router.patch('/products/:id/stock', requireIntegrationToken, async (req: IntegrationScopedRequest, res) => {
+  const changes: any[] = Array.isArray(req.body?.variants) ? req.body.variants : [];
+  const isCount = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
+  const valid = (c: any) => isCount(c?.index) && isCount(c?.available) && typeof c?.expected === 'number' && Array.isArray(c?.values) && c.values.every((v: unknown) => typeof v === 'string');
+  if (!ObjectId.isValid(req.params.id) || !changes.every(valid)) {
+    res.status(400).json({ success: false, message: 'Invalid stock update' });
+    return;
+  }
+  const db = getDb();
+  const storeId = new ObjectId(req.integration!.storeId);
+  const refused: number[] = [];
+  for (const { index, values, expected, available } of changes) {
+    // Only if nothing sold, and no variant moved, since the count was read.
+    const result = await db.collection('products').updateOne(
+      { _id: new ObjectId(req.params.id), storeId, [`variants.${index}.available`]: expected, [`variants.${index}.values`]: values },
+      { $set: { [`variants.${index}.available`]: available, updatedAt: new Date() } },
+    );
+    if (!result.matchedCount) refused.push(index);
+  }
+  if (refused.length < changes.length) scheduleCatalogSync(storeId);
+  res.json({ success: true, refused });
 });
 
 router.get('/orders', requireIntegrationToken, async (req: IntegrationScopedRequest, res) => {
   const db = getDb();
   const storeId = new ObjectId(req.integration!.storeId);
   const { page, skip, limit } = paginationFromQuery(req);
+  const urls = await urlsOr503(req, res);
+  if (!urls) return;
 
   const [orders, total] = await Promise.all([
     db.collection('orders').find({ storeId }).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
@@ -103,20 +221,7 @@ router.get('/orders', requireIntegrationToken, async (req: IntegrationScopedRequ
 
   res.json({
     success: true,
-    orders: orders.map((o) => ({
-      id: o._id.toString(),
-      productId: o.productId ? o.productId.toString() : null,
-      variantIndex: o.variantIndex ?? null,
-      variantLabel: o.variantLabel ?? null,
-      quantity: o.quantity,
-      customer: o.customer,
-      shippingLabel: o.shippingLabel,
-      shippingCost: o.shippingCost,
-      subtotal: o.subtotal,
-      total: o.total,
-      status: o.status,
-      createdAt: o.createdAt,
-    })),
+    orders: orders.map((o) => withFullUrls(serializeIntegrationOrder(o), urls)),
     page,
     total,
     hasMore: skip + orders.length < total,
@@ -124,7 +229,7 @@ router.get('/orders', requireIntegrationToken, async (req: IntegrationScopedRequ
 });
 
 router.patch('/orders/:id/status', requireIntegrationToken, async (req: IntegrationScopedRequest, res) => {
-  const { status } = req.body ?? {};
+  const { status, stage, courier, trackingId } = req.body ?? {};
   if (typeof status !== 'string' || !ALLOWED_ORDER_STATUSES.has(status)) {
     res.status(400).json({ success: false, message: 'Invalid status' });
     return;
@@ -135,14 +240,27 @@ router.patch('/orders/:id/status', requireIntegrationToken, async (req: Integrat
   }
 
   const db = getDb();
-  const result = await db
-    .collection('orders')
-    .updateOne({ _id: new ObjectId(req.params.id), storeId: new ObjectId(req.integration!.storeId) }, { $set: { status } });
+  const storeId = new ObjectId(req.integration!.storeId);
+  const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : null);
+  const order = await db.collection('orders').findOneAndUpdate(
+    { _id: new ObjectId(req.params.id), storeId },
+    {
+      $set: {
+        status,
+        // zetsales' own, finer-grained stage (Out for Delivery, Delivered...)
+        // and parcel details, shown next to the order in the admin.
+        ...(text(stage) ? { fulfillment: { stage: text(stage), courier: text(courier), trackingId: text(trackingId), updatedAt: new Date() } } : {}),
+      },
+    },
+    { returnDocument: 'after' },
+  );
 
-  if (result.matchedCount === 0) {
+  if (!order) {
     res.status(404).json({ success: false, message: 'Order not found' });
     return;
   }
+  // A cancelled order stops counting toward the customer's amount spent.
+  syncCustomerQuietly(db, storeId, order.customerKey ?? customerKeyFor(order.customer));
   res.json({ success: true });
 });
 

@@ -188,6 +188,22 @@ export async function registerWebhook(req: Request, res: Response) {
   res.json({ success: true });
 }
 
+// Lets zetsales end the connection when the merchant removes the store there, so
+// this side doesn't keep showing it as connected (and orders as managed there).
+export async function revokeByToken(req: Request, res: Response) {
+  const bearerToken = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : '';
+  if (!bearerToken) {
+    res.status(401).json({ success: false, message: 'Missing bearer token' });
+    return;
+  }
+  const db = getDb();
+  await db.collection('integration_connections').updateOne(
+    { accessTokenHash: hashToken(bearerToken), status: 'connected' },
+    { $set: { status: 'revoked', revokedAt: new Date() }, $unset: { accessTokenHash: '' } },
+  );
+  res.json({ success: true });
+}
+
 // Internal, unauthenticated — api-service's outbound webhook dispatcher
 // calls this (by storeId, not token) to find where to push live change
 // events, caching the result briefly.

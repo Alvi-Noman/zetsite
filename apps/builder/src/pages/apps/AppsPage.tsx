@@ -23,6 +23,12 @@ export default function AppsPage() {
       badge: meta?.catalog ? { tone: 'success' as const, text: 'Syncing' } : meta?.connected ? { tone: 'warning' as const, text: 'Setup incomplete' } : null,
     },
     {
+      to: '/products/import',
+      name: 'Product importer',
+      blurb: 'Add products from Alibaba, a website link or a spreadsheet.',
+      badge: null,
+    },
+    {
       to: '/settings/connected-apps',
       name: 'Connected apps',
       blurb: 'External tools with access to your store (for example ZetSales).',

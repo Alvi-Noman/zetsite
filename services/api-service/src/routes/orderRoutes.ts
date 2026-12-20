@@ -2,7 +2,7 @@ import { Router, type Router as RouterType } from 'express';
 import { ObjectId } from 'mongodb';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { getDb } from '../utils/db.js';
-import { dispatchIntegrationWebhook } from '../utils/integrationWebhooks.js';
+import { dispatchIntegrationWebhook, getIntegrationConnection } from '../utils/integrationWebhooks.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 
 const router: RouterType = Router();
@@ -61,6 +61,8 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res) => {
       subtotal: o.subtotal,
       total: o.total,
       status: o.status,
+      // Where the order stands in zetsales, when it's managed there.
+      fulfillment: o.fulfillment ?? null,
       createdAt: o.createdAt,
     })),
   });
@@ -79,6 +81,15 @@ router.put('/:id/status', requireAuth, async (req: AuthenticatedRequest, res) =>
 
   const db = getDb();
   const storeId = new ObjectId(req.user!.storeId);
+
+  // While zetsales is connected it runs the orders. Changing one here too would
+  // leave the two apps disagreeing about it.
+  const managed = await getIntegrationConnection(storeId.toString()).catch(() => null);
+  if (managed) {
+    res.status(409).json({ success: false, message: 'This order is managed in ZetSales. Update it there.' });
+    return;
+  }
+
   const order = await db
     .collection('orders')
     .findOneAndUpdate({ _id: new ObjectId(req.params.id), storeId }, { $set: { status } }, { returnDocument: 'after' });

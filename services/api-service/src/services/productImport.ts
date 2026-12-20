@@ -7,7 +7,7 @@ import { createUniqueHandle } from '../utils/slugify.js';
 import { media as library, type MediaDoc } from '../utils/media.js';
 import { fetchRemoteFile } from '../utils/fetchRemote.js';
 import { saveFile } from './fileService.js';
-import { buildProductFields, type ProductOption, type Variant } from './productService.js';
+import { buildProductFields, UNCOUNTED_FROM, type ProductOption, type StockEdit, type Variant } from './productService.js';
 
 export const MAX_PRODUCTS = 25;
 const MAX_IMAGES = 50;
@@ -85,10 +85,10 @@ function localUrl(address: string): string | null {
   return `/api/uploads/${m[1]}${/^-(?:thumb|md|lg|orig)/.test(m[2]) ? '-md.webp' : m[2]}`;
 }
 
-type ProductMedia = Pick<MediaDoc, 'url' | 'type' | 'name' | 'variants'>;
+export type ProductMedia = Pick<MediaDoc, 'url' | 'type' | 'name' | 'variants'>;
 
 /** Finds or downloads one picture. Files already in the store's library are reused. */
-async function getPicture(db: Db, storeId: ObjectId, address: string, existing: ProductMedia[]): Promise<ProductMedia> {
+export async function getPicture(db: Db, storeId: ObjectId, address: string, existing: ProductMedia[]): Promise<ProductMedia> {
   const pick = ({ url, type, name, variants }: ProductMedia) => ({ url, type, name, variants });
   const kept = existing.find((m) => m.url === address || (localUrl(address) !== null && localUrl(m.url) === localUrl(address)));
   if (kept) return kept;
@@ -120,6 +120,8 @@ export interface ImportResult {
   created: boolean;
   product: any;
   warnings: string[];
+  /** Stock this changed on variants that already existed. */
+  edits: StockEdit[];
 }
 
 export async function importProduct(db: Db, storeId: ObjectId, input: unknown): Promise<ImportResult> {
@@ -206,7 +208,7 @@ export async function importProduct(db: Db, storeId: ObjectId, input: unknown): 
     const fields = buildProductFields({ ...set, variants: added });
     const handle = await createUniqueHandle(db, 'products', storeId, fields.title);
     const { insertedId } = await products.insertOne({ storeId, handle, ...fields, createdAt: now, updatedAt: now }, { ignoreUndefined: true });
-    return { created: true, product: await products.findOne({ _id: insertedId }), warnings };
+    return { created: true, product: await products.findOne({ _id: insertedId }), warnings, edits: [] };
   }
 
   // One value at a time, so an order taking stock in the same moment isn't undone.
@@ -221,5 +223,11 @@ export async function importProduct(db: Db, storeId: ObjectId, input: unknown): 
   else set.variants = added;
   const product = await products.findOneAndUpdate({ _id: current._id, storeId }, { $set: { ...set, updatedAt: now } }, { returnDocument: 'after', ignoreUndefined: true });
   if (!product) throw new ImportError('This product was deleted');
-  return { created: false, product, warnings };
+  const edits = changes.flatMap(({ index, from }): StockEdit[] => {
+    const before = variants[index].available ?? 0;
+    if (from.available === undefined || from.available === before) return [];
+    const values = valuesOf(variants[index]);
+    return [before >= UNCOUNTED_FROM ? { values, to: from.available } : { values, by: from.available - before }];
+  });
+  return { created: false, product, warnings, edits };
 }

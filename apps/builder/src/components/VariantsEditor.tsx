@@ -3,6 +3,7 @@ import { GripVertical, Trash2, Plus, Image as ImageIcon } from 'lucide-react';
 import clsx from 'clsx';
 import { Input, Button } from '@/components/ui';
 import type { MediaFile } from '@/components/MediaDropzone';
+import { isUncounted } from '@/lib/stock';
 
 function thumbOf(m: MediaFile) {
   return m.variants?.thumbnail ?? m.url;
@@ -161,7 +162,7 @@ export default function VariantsEditor({
       map[v.values.join('|')] = {
         price: v.price !== undefined && v.price !== null ? String(v.price) : '',
         sku: v.sku ?? '',
-        available: v.available !== undefined ? String(v.available) : '0',
+        available: isUncounted(v.available) ? '' : String(v.available ?? 0),
         image: v.image ?? null,
       };
     });
@@ -406,7 +407,8 @@ export default function VariantsEditor({
                         min="0"
                         value={data.available}
                         onChange={(e) => updateVariantField(key, 'available', e.target.value)}
-                        className="w-20 py-1.5 text-sm"
+                        placeholder="Not counted"
+                        className="w-28 py-1.5 text-sm"
                       />
                     </td>
                   </tr>

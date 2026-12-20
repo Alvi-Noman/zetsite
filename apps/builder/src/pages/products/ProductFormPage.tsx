@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@/lib/api';
+import { isUncounted } from '@/lib/stock';
 import RichTextEditor from '@/components/RichTextEditor';
 import MediaDropzone, { type MediaFile } from '@/components/MediaDropzone';
 import CollectionsPicker from '@/components/CollectionsPicker';
@@ -20,14 +21,17 @@ interface ImportDraft {
   title: string;
   description: string;
   images: string[];
+  /** The pictures, copied into this store's own files. */
+  media?: MediaFile[];
   price: number | null;
+  compareAtPrice?: number | null;
   rawPriceText: string | null;
   supplierName: string | null;
   sourceUrl: string | null;
   confidence: 'high' | 'medium' | 'low';
   warnings: string[];
   options: { name: string; values: string[] }[];
-  variants: { optionValues: string[]; image: string | null }[];
+  variants: { optionValues: string[]; image: string | null; price?: number | null; sku?: string }[];
 }
 
 export default function ProductFormPage() {
@@ -35,6 +39,7 @@ export default function ProductFormPage() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const importDraftId = searchParams.get('importDraftId');
+  const linkDraft = (useLocation().state as { importDraft?: ImportDraft } | null)?.importDraft;
   const isEditing = Boolean(id);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
@@ -53,7 +58,7 @@ export default function ProductFormPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [loading, setLoading] = useState(isEditing || Boolean(importDraftId));
+  const [loading, setLoading] = useState(isEditing || Boolean(importDraftId) || Boolean(linkDraft));
 
   useEffect(() => {
     if (!id) return;
@@ -76,6 +81,36 @@ export default function ProductFormPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
+  function fillFrom(d: ImportDraft) {
+    setTitle(d.title);
+    setDescription(d.description);
+    setMedia(d.media ?? d.images.map((url, i) => ({ url, type: 'image', name: `Picture ${i + 1}` })));
+    setPrice(d.price != null ? String(d.price) : '');
+    setCompareAtPrice(d.compareAtPrice != null ? String(d.compareAtPrice) : '');
+    if (d.options.length) {
+      setInitialOptions(d.options);
+      setInitialVariants(
+        d.variants.map((v) => ({
+          label: v.optionValues.join(' / '),
+          values: v.optionValues,
+          price: v.price ?? d.price,
+          sku: v.sku,
+          available: 0,
+          image: v.image,
+        })),
+      );
+    }
+    setImportWarnings(d.warnings);
+  }
+
+  // From "Import from a website link" (ImportSources.tsx), which hands the draft straight over.
+  useEffect(() => {
+    if (!linkDraft) return;
+    fillFrom(linkDraft);
+    setLoading(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Pre-fills the form from a draft the ZetSite Product Importer browser extension scraped off a
   // live Alibaba product-detail page — single-use, so this only ever fires once per link (opening
   // the same importDraftId URL twice 404s the second time). Only meaningful on the create form;
@@ -84,27 +119,7 @@ export default function ProductFormPage() {
     if (!importDraftId) return;
     api
       .get(`/products/imports/draft/${importDraftId}`)
-      .then((res) => {
-        const d: ImportDraft = res.data.draft;
-        setTitle(d.title);
-        setDescription(d.description);
-        setMedia(d.images.map((url, i) => ({ url, type: 'image', name: `alibaba-${i + 1}` })));
-        if (d.options.length === 0) {
-          setPrice(d.price != null ? String(d.price) : '');
-        } else {
-          setInitialOptions(d.options);
-          setInitialVariants(
-            d.variants.map((v) => ({
-              label: v.optionValues.join(' / '),
-              values: v.optionValues,
-              price: d.price,
-              available: 0,
-              image: v.image,
-            })),
-          );
-        }
-        setImportWarnings(d.warnings);
-      })
+      .then((res) => fillFrom(res.data.draft))
       .catch((err) => setError(err?.response?.data?.message ?? 'This import link has expired or was already used.'))
       .finally(() => {
         setLoading(false);
@@ -125,6 +140,9 @@ export default function ProductFormPage() {
       return;
     }
 
+    // The stock each variant had when this form opened, so the server only applies what was changed here.
+    const openedWith = new Map(isEditing ? initialVariants.map((v) => [v.values.join('|'), v.available ?? 0]) : []);
+
     setSubmitting(true);
     try {
       const payload = {
@@ -137,14 +155,18 @@ export default function ProductFormPage() {
         sku,
         collections,
         options,
-        variants: variantRows.map((v) => ({
-          label: v.label,
-          values: v.values,
-          price: v.price === '' ? undefined : Number(v.price),
-          sku: v.sku,
-          available: v.available === '' ? 0 : Number(v.available),
-          image: v.image,
-        })),
+        variants: variantRows.map((v) => {
+          const was = openedWith.get(v.values.join('|'));
+          return {
+            label: v.label,
+            values: v.values,
+            price: v.price === '' ? undefined : Number(v.price),
+            sku: v.sku,
+            available: v.available !== '' ? Number(v.available) : isUncounted(was) ? was : 0,
+            availableWas: was,
+            image: v.image,
+          };
+        }),
       };
 
       if (isEditing) {
@@ -179,7 +201,7 @@ export default function ProductFormPage() {
       {importWarnings.length > 0 && (
         <div className="mb-4 rounded-md border border-border bg-surface-secondary px-3 py-2.5 text-sm text-ink-secondary">
           <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="font-medium text-ink">Imported from Alibaba — review before publishing</span>
+            <span className="font-medium text-ink">Imported. Check these before you save</span>
             <button
               type="button"
               onClick={() => setImportWarnings([])}

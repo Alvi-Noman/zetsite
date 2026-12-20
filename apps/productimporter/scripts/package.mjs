@@ -2,7 +2,7 @@
 // can be shared and loaded via chrome://extensions -> Load unpacked (after unzipping) without
 // needing a system `zip` binary or an extra npm dependency.
 import { deflateRawSync } from 'zlib';
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'fs';
+import { copyFileSync, readFileSync, writeFileSync, readdirSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -104,4 +104,6 @@ end.writeUInt32LE(centralDirStart, 16);
 end.writeUInt16LE(0, 20);
 
 writeFileSync(zipPath, Buffer.concat([...localChunks, centralDirBuf, end]));
+// The admin's Import products page offers this file for download.
+copyFileSync(zipPath, fileURLToPath(new URL('../../builder/public/zetsite-product-importer.zip', import.meta.url)));
 console.log(`Packaged ${files.length} files into ${zipPath}`);
