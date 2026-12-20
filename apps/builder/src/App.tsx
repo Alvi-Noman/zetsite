@@ -4,6 +4,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/AdminLayout';
 import PageErrorBoundary from '@/components/PageErrorBoundary';
+import UpdateNotice from '@/components/UpdateNotice';
 import PageLoading from '@/components/ui/PageLoading';
 import LoginPage from '@/pages/LoginPage';
 import PlaceholderPage from '@/pages/PlaceholderPage';
@@ -82,6 +83,7 @@ export default function App() {
   usePreloadPages();
   return (
     <AuthProvider>
+      <UpdateNotice />
       <PageErrorBoundary>
       {/* Pages outside the admin frame; AdminLayout has its own, so its sidebar stays put. */}
       <Suspense
