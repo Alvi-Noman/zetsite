@@ -27,6 +27,7 @@ export default function ThemePreviewModal({
   themes,
   initialThemeId,
   activeThemeId,
+  codedActive = false,
   ownSections,
   storeSlug,
   storeName,
@@ -39,6 +40,8 @@ export default function ThemePreviewModal({
   themes: ThemeLibraryEntry[];
   initialThemeId: ThemeId;
   activeThemeId: ThemeId;
+  /** The store shows its AI-made theme, so no theme here is in use. */
+  codedActive?: boolean;
   /** The merchant's own homepage, offered as a style when previewing the active theme. */
   ownSections: PageSection[];
   storeSlug: string;
@@ -52,7 +55,7 @@ export default function ThemePreviewModal({
 }) {
   const [themeId, setThemeId] = useState<ThemeId>(initialThemeId);
   const [device, setDevice] = useState<Device>('desktop');
-  const isActive = themeId === activeThemeId;
+  const isActive = themeId === activeThemeId && !codedActive;
   const templates = STARTER_TEMPLATES[themeId] ?? [];
   const [style, setStyle] = useState<string>(() => (isActive && ownSections.length ? OWN_HOMEPAGE : templates[0]?.id ?? ''));
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -62,7 +65,7 @@ export default function ThemePreviewModal({
   // Switching theme resets the style to that theme's default (or the merchant's own page for the active theme).
   function goTo(id: ThemeId) {
     setThemeId(id);
-    const own = id === activeThemeId && ownSections.length > 0;
+    const own = id === activeThemeId && !codedActive && ownSections.length > 0;
     setStyle(own ? OWN_HOMEPAGE : STARTER_TEMPLATES[id]?.[0]?.id ?? '');
   }
   function step(dir: -1 | 1) {

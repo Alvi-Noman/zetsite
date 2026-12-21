@@ -300,6 +300,7 @@ export default function ThemesPage() {
           themes={THEME_LIBRARY}
           initialThemeId={previewId}
           activeThemeId={activeThemeId}
+          codedActive={codedActive}
           ownSections={draftSections}
           storeSlug={storeSlug}
           storeName={storeName}
