@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addToCart, formatMoney, isSoldOut, productPrice, QuantityStepper, simpleStock, storeHref, type StorefrontProduct } from '@zetsite/theme-kit';
+import { addToCart, formatMoney, isSoldOut, productPrice, QuantityStepper, simpleStock, storeHref, VariantPicker, type StorefrontProduct } from '@zetsite/theme-kit';
 
 // The store's own buy box on a coded theme's product page: options, quantity,
 // add to cart and buy now. It sits in a shadow root (see Isolated.tsx), so the
@@ -49,29 +49,24 @@ export function CodedBuyBox({ storeSlug, product, bangla }: { storeSlug: string;
 
   return (
     <div className="space-y-4 text-left">
-      {variants.length > 1 ? (
-        <fieldset>
-          <legend className="mb-2 text-sm font-semibold text-neutral-800">
-            {product.options?.length ? product.options.map((o) => o.name).join(' / ') : t.option}: <span className="font-normal text-neutral-600">{variant?.label}</span>
-          </legend>
-          <div className="flex flex-wrap gap-2">
-            {variants.map((v, i) => (
-              <button
-                key={v.label || i}
-                type="button"
-                aria-pressed={i === index}
-                onClick={() => {
-                  setIndex(i);
-                  setQuantity(1);
-                }}
-                className={`min-w-[44px] rounded-lg border px-3.5 py-2 text-sm font-medium ${i === index ? 'bb-on' : 'border-neutral-300 bg-white text-neutral-800'} ${v.available > 0 ? '' : 'line-through opacity-50'}`}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
+      <VariantPicker
+        product={product}
+        variantIndex={index}
+        onSelect={(i) => {
+          setIndex(i);
+          setQuantity(1);
+        }}
+        optionWord={t.option}
+        classes={{
+          legend: 'mb-2 text-sm font-semibold text-neutral-800',
+          legendValue: 'font-normal text-neutral-600',
+          button: 'min-w-[44px] rounded-lg border px-3.5 py-2 text-sm font-medium',
+          selected: 'bb-on',
+          idle: 'border-neutral-300 bg-white text-neutral-800',
+          soldOut: 'line-through opacity-50',
+          missing: 'border-dashed opacity-50',
+        }}
+      />
       {hasVariants && available > 0 && available <= 5 ? <p className="text-sm font-medium text-amber-700">{t.few.replace('{n}', String(available))}</p> : null}
       <div className="flex items-center gap-3">
         <span className="text-sm font-semibold text-neutral-800">{t.quantity}</span>

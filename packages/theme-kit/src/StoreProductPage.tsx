@@ -18,6 +18,7 @@ import { currentPageUrl } from './pageData.js';
 import { trackPixelViewContent } from './metaPixel.js';
 import { ResponsiveImage } from './ResponsiveImage.js';
 import { addToCart, formatMoney, QuantityStepper, storeHref } from './cart.js';
+import { VariantPicker } from './VariantPicker.js';
 
 /**
  * Industry-standard product page shared by every theme. Themes pass a skin
@@ -331,32 +332,25 @@ export function createStoreProductTemplate(skin: StoreProductSkin) {
             <p className="mt-1 text-xs text-neutral-500">Delivery charge calculated at checkout.</p>
 
             {hasVariants && product.variants.length > 1 ? (
-              <fieldset className="mt-6">
-                <legend className="mb-2 text-sm font-medium text-neutral-900">
-                  {product.options?.length ? product.options.map((o) => o.name).join(' / ') : 'Option'}: <span className="font-normal text-neutral-600">{variant?.label}</span>
-                </legend>
-                <div className="flex flex-wrap gap-2">
-                  {product.variants.map((v, i) => {
-                    const out = v.available <= 0;
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        aria-pressed={i === variantIndex}
-                        onClick={() => {
-                          setVariantIndex(i);
-                          setQuantity(1);
-                        }}
-                        className={`min-w-[3rem] rounded-md border px-4 py-2 text-sm transition-colors ${
-                          i === variantIndex ? skin.selectedOption : 'border-neutral-300 text-neutral-800 hover:border-neutral-900'
-                        } ${out ? 'text-neutral-400 line-through decoration-1' : ''}`}
-                      >
-                        {v.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              <div className="mt-6">
+                <VariantPicker
+                  product={product}
+                  variantIndex={variantIndex}
+                  onSelect={(i) => {
+                    setVariantIndex(i);
+                    setQuantity(1);
+                  }}
+                  classes={{
+                    legend: 'mb-2 text-sm font-medium text-neutral-900',
+                    legendValue: 'font-normal text-neutral-600',
+                    button: 'min-w-[3rem] rounded-md border px-4 py-2 text-sm transition-colors',
+                    selected: skin.selectedOption,
+                    idle: 'border-neutral-300 text-neutral-800 hover:border-neutral-900',
+                    soldOut: 'text-neutral-400 line-through decoration-1',
+                    missing: 'border-dashed text-neutral-400',
+                  }}
+                />
+              </div>
             ) : null}
 
             <div className="mt-5 text-sm">

@@ -24,6 +24,7 @@ export * from './coded.js';
 export * from './StoreHeader.js';
 export * from './StoreFooter.js';
 export * from './StoreProductPage.js';
+export * from './VariantPicker.js';
 export * from './shapes.js';
 export * from './CollectionList.js';
 export * from './themeDesign.js';

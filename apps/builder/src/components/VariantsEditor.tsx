@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { GripVertical, Trash2, Plus, Image as ImageIcon } from 'lucide-react';
 import clsx from 'clsx';
+import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { Input, Button } from '@/components/ui';
 import type { MediaFile } from '@/components/MediaDropzone';
 import { isUncounted } from '@/lib/stock';
@@ -25,6 +28,8 @@ export interface VariantRow {
 
 interface OptionState extends VariantOption {
   id: string;
+  /** One per value, so a value keeps its row while it's typed in or dragged. */
+  valueIds: string[];
   editing: boolean;
   draft: string;
 }
@@ -147,6 +152,47 @@ function VariantImageCell({
   );
 }
 
+/** One option value in the editor, dragged by its handle to set the order the store shows. */
+function ValueRow({
+  id,
+  value,
+  onChange,
+  onRemove,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  onRemove: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform) }}
+      className={clsx('flex items-center gap-2', isDragging && 'relative z-10 opacity-60')}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        aria-label={`Drag ${value} to reorder`}
+        className="shrink-0 cursor-grab touch-none text-ink-tertiary hover:text-ink"
+      >
+        <GripVertical size={14} />
+      </button>
+      <Input value={value} onChange={(e) => onChange(e.target.value)} />
+      <button
+        type="button"
+        aria-label={`Remove ${value}`}
+        onClick={onRemove}
+        className="shrink-0 rounded p-1.5 text-ink-tertiary hover:text-danger"
+      >
+        <Trash2 size={14} />
+      </button>
+    </div>
+  );
+}
+
 export default function VariantsEditor({
   initialOptions,
   initialVariants,
@@ -154,7 +200,14 @@ export default function VariantsEditor({
   onChange,
 }: VariantsEditorProps) {
   const [options, setOptions] = useState<OptionState[]>(() =>
-    initialOptions.map((o) => ({ ...o, id: crypto.randomUUID(), editing: false, draft: '' })),
+    initialOptions.map((o) => ({ ...o, id: crypto.randomUUID(), valueIds: o.values.map(() => crypto.randomUUID()), editing: false, draft: '' })),
+  );
+  // Carts and orders point at a variant by its place in the list, so the saved
+  // variants keep their order; dragging values only changes the order shoppers see.
+  const [savedOrder] = useState(() => new Map(initialVariants.map((v, i) => [v.values.join('|'), i])));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const [variantData, setVariantData] = useState<VariantDataMap>(() => {
     const map: VariantDataMap = {};
@@ -176,11 +229,14 @@ export default function VariantsEditor({
       .filter((o) => o.name.trim() && o.values.length > 0)
       .map((o) => ({ name: o.name.trim(), values: o.values }));
 
-    const variants: VariantRow[] = combos.map((combo) => {
-      const key = combo.join('|');
-      const data = variantData[key] ?? EMPTY_VARIANT_DATA;
-      return { label: combo.join(' / '), values: combo, ...data };
-    });
+    const place = (combo: string[]) => savedOrder.get(combo.join('|')) ?? Infinity;
+    const variants: VariantRow[] = [...combos]
+      .sort((a, b) => place(a) - place(b))
+      .map((combo) => {
+        const key = combo.join('|');
+        const data = variantData[key] ?? EMPTY_VARIANT_DATA;
+        return { label: combo.join(' / '), values: combo, ...data };
+      });
 
     onChange(cleanOptions, variants);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -189,7 +245,7 @@ export default function VariantsEditor({
   function addOption() {
     setOptions((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), name: '', values: [], editing: true, draft: '' },
+      { id: crypto.randomUUID(), name: '', values: [], valueIds: [], editing: true, draft: '' },
     ]);
   }
 
@@ -207,7 +263,20 @@ export default function VariantsEditor({
         if (o.id !== id) return o;
         const value = o.draft.trim();
         if (!value || o.values.includes(value)) return { ...o, draft: '' };
-        return { ...o, values: [...o.values, value], draft: '' };
+        return { ...o, values: [...o.values, value], valueIds: [...o.valueIds, crypto.randomUUID()], draft: '' };
+      }),
+    );
+  }
+
+  function moveValue(id: string, { active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return;
+    setOptions((prev) =>
+      prev.map((o) => {
+        if (o.id !== id) return o;
+        const from = o.valueIds.indexOf(String(active.id));
+        const to = o.valueIds.indexOf(String(over.id));
+        if (from < 0 || to < 0) return o;
+        return { ...o, values: arrayMove(o.values, from, to), valueIds: arrayMove(o.valueIds, from, to) };
       }),
     );
   }
@@ -222,7 +291,9 @@ export default function VariantsEditor({
 
   function removeValueAt(id: string, index: number) {
     setOptions((prev) =>
-      prev.map((o) => (o.id === id ? { ...o, values: o.values.filter((_, i) => i !== index) } : o)),
+      prev.map((o) =>
+        o.id === id ? { ...o, values: o.values.filter((_, i) => i !== index), valueIds: o.valueIds.filter((_, i) => i !== index) } : o,
+      ),
     );
   }
 
@@ -279,24 +350,27 @@ export default function VariantsEditor({
                     <label className="mb-1 block text-xs font-medium text-ink-secondary">
                       Option values
                     </label>
+                    <p className="mb-2 text-xs text-ink-tertiary">
+                      Drag to set the order your store shows them in.
+                    </p>
                     <div className="flex flex-col gap-2">
-                      {option.values.map((value, index) => (
-                        <div key={index} className="flex items-center gap-2">
-                          <GripVertical size={14} className="shrink-0 text-ink-tertiary" />
-                          <Input
-                            value={value}
-                            onChange={(e) => updateValueAt(option.id, index, e.target.value)}
-                          />
-                          <button
-                            type="button"
-                            aria-label={`Remove ${value}`}
-                            onClick={() => removeValueAt(option.id, index)}
-                            className="shrink-0 rounded p-1.5 text-ink-tertiary hover:text-danger"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      ))}
+                      <DndContext
+                        sensors={sensors}
+                        collisionDetection={closestCenter}
+                        onDragEnd={(e) => moveValue(option.id, e)}
+                      >
+                        <SortableContext items={option.valueIds} strategy={verticalListSortingStrategy}>
+                          {option.values.map((value, index) => (
+                            <ValueRow
+                              key={option.valueIds[index]}
+                              id={option.valueIds[index]}
+                              value={value}
+                              onChange={(next) => updateValueAt(option.id, index, next)}
+                              onRemove={() => removeValueAt(option.id, index)}
+                            />
+                          ))}
+                        </SortableContext>
+                      </DndContext>
                       <div className="flex items-center gap-2">
                         <GripVertical size={14} className="shrink-0 text-transparent" />
                         <Input

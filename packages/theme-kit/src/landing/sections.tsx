@@ -8,6 +8,7 @@ import { Editable } from '../Editable.js';
 import { ResponsiveImage } from '../ResponsiveImage.js';
 import { ICON_MAP, ICON_FIELD_OPTIONS } from '../icons.js';
 import { ProductOrderPanel } from '../ProductOrderPanel.js';
+import { VariantPicker } from '../VariantPicker.js';
 import { fetchStorefrontProduct, peekStorefrontProduct, type StorefrontProduct } from '../api.js';
 import { formatMoney } from '../cart.js';
 import { parseVideoUrl, videoEmbedUrl, youtubeThumbnail } from '../video.js';
@@ -1026,18 +1027,21 @@ export function ProductOrderCard({
   return (
     <>
       {product.variants.length > 1 ? (
-        <div className="mt-5 flex flex-wrap gap-2">
-          {product.variants.map((v, i) => (
-            <button
-              key={v.label + i}
-              type="button"
-              aria-pressed={i === variantIndex}
-              onClick={() => onVariant(i)}
-              className={`rounded-md border px-3 py-1.5 text-sm ${i === variantIndex ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 text-neutral-800 hover:border-neutral-900'}`}
-            >
-              {v.label}
-            </button>
-          ))}
+        <div className="mt-5">
+          <VariantPicker
+            product={product}
+            variantIndex={variantIndex}
+            onSelect={onVariant}
+            classes={{
+              legend: 'mb-2 text-sm font-medium',
+              legendValue: 'font-normal opacity-75',
+              button: 'rounded-md border px-3 py-1.5 text-sm',
+              selected: 'border-neutral-900 bg-neutral-900 text-white',
+              idle: 'border-neutral-300 text-neutral-800 hover:border-neutral-900',
+              soldOut: 'line-through opacity-50',
+              missing: 'border-dashed opacity-50',
+            }}
+          />
         </div>
       ) : null}
       <div className="mt-5">
