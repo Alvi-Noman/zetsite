@@ -5,6 +5,7 @@ import {
   submitStorefrontOrder,
   sendStorefrontPixelEvent,
   createIdempotencyKey,
+  productSoldOut,
   type StorefrontProduct,
   type StorefrontVariant,
   type CheckoutSettings,
@@ -95,7 +96,7 @@ export function useProductOrder({
   const shippingOptions: ShippingOption[] = shippingSettings?.options?.length ? shippingSettings.options : [{ label: 'Inside Dhaka', cost: 0 }];
   const hasVariants = product.variants.length > 0;
   const price = variant?.price ?? product.price ?? 0;
-  const outOfStock = hasVariants && typeof variant?.available === 'number' && variant.available <= 0;
+  const outOfStock = hasVariants ? typeof variant?.available === 'number' && variant.available <= 0 : productSoldOut(product);
   const shipping = shippingOptions[shippingIndex] ?? shippingOptions[0];
   const subtotal = price * quantity;
   const total = subtotal + (shipping?.cost ?? 0);

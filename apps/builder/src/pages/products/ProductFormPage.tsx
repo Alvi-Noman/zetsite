@@ -50,6 +50,9 @@ export default function ProductFormPage() {
   const [price, setPrice] = useState('');
   const [compareAtPrice, setCompareAtPrice] = useState('');
   const [sku, setSku] = useState('');
+  // Stock of a product without options. Empty means it isn't counted: no limit on orders.
+  const [stock, setStock] = useState('');
+  const [stockWas, setStockWas] = useState<number | null>(null);
   const [initialOptions, setInitialOptions] = useState<VariantOption[]>([]);
   const [initialVariants, setInitialVariants] = useState<InitialVariant[]>([]);
   const [options, setOptions] = useState<VariantOption[]>([]);
@@ -73,6 +76,8 @@ export default function ProductFormPage() {
         setPrice(p.price !== undefined && p.price !== null ? String(p.price) : '');
         setCompareAtPrice(p.compareAtPrice !== undefined && p.compareAtPrice !== null ? String(p.compareAtPrice) : '');
         setSku(p.sku ?? '');
+        setStock(typeof p.available === 'number' ? String(p.available) : '');
+        setStockWas(typeof p.available === 'number' ? p.available : null);
         setCollections(p.collections ?? []);
         setInitialOptions(p.options ?? []);
         setInitialVariants(p.variants ?? []);
@@ -153,6 +158,8 @@ export default function ProductFormPage() {
         price: price === '' ? undefined : Number(price),
         compareAtPrice: compareAtPrice === '' ? undefined : Number(compareAtPrice),
         sku,
+        // The count this form opened with goes along, so an order placed meanwhile isn't undone.
+        ...(variantRows.length === 0 ? { available: stock === '' ? null : Number(stock), availableWas: stockWas } : {}),
         collections,
         options,
         variants: variantRows.map((v) => {
@@ -310,6 +317,24 @@ export default function ProductFormPage() {
             onChange={(e) => setSku(e.target.value)}
             className="max-w-xs"
           />
+          {variantRows.length === 0 && (
+            <div className="mt-4">
+              <label className="mb-1 block text-sm text-ink-secondary">Stock</label>
+              <Input
+                type="number"
+                min="0"
+                step="1"
+                value={stock}
+                onChange={(e) => setStock(e.target.value)}
+                placeholder="Not tracked"
+                className="w-48"
+              />
+              <p className="mt-2 text-xs text-ink-tertiary">
+                Leave empty to sell without a limit. With a number, the store shows Sold out at 0. Products with
+                variants keep stock on each variant below.
+              </p>
+            </div>
+          )}
         </Card>
 
         <Card className="p-5">

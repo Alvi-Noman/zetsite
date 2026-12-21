@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchStorefrontCollection, fetchStorefrontProducts, peekProductGrid, type StorefrontProduct } from '../api.js';
+import { fetchStorefrontCollection, fetchStorefrontProducts, peekProductGrid, productSoldOut, type StorefrontProduct } from '../api.js';
 import { formatMoney, storeHref } from '../cart.js';
 import { exampleProducts } from '../ExampleCards.js';
 import type { SettingField } from '../types.js';
@@ -117,7 +117,7 @@ export function productToCard(p: StorefrontProduct, showSecondaryImage: boolean,
     price: p.price != null ? formatMoney(p.price) : null,
     compareAt: onSale ? formatMoney(p.compareAtPrice!) : null,
     discount: onSale ? Math.round((1 - Number(p.price) / Number(p.compareAtPrice)) * 100) : null,
-    soldOut: showSoldOutBadge && p.variants.length > 0 && p.variants.every((v) => v.available <= 0),
+    soldOut: showSoldOutBadge && productSoldOut(p),
     rating: 5,
     reviews: pseudoReviews(p.id),
     real: true,

@@ -9,6 +9,7 @@ import {
   formatMoney,
   readCart,
   sendStorefrontPixelEvent,
+  simpleStock,
   storeHref,
   submitStorefrontOrder,
   trackPixelInitiateCheckout,
@@ -68,7 +69,7 @@ function resolveLine(
   const hasVariants = product.variants.length > 0;
   const variantIndex = hasVariants ? Math.min(Math.max(base.variantIndex ?? 0, 0), product.variants.length - 1) : null;
   const variant = variantIndex !== null ? product.variants[variantIndex] : undefined;
-  const available = typeof variant?.available === 'number' ? variant.available : null;
+  const available = hasVariants ? (typeof variant?.available === 'number' ? variant.available : null) : simpleStock(product);
   let problem: string | null = null;
   if (available !== null && available <= 0) problem = 'Sold out';
   else if (available !== null && base.quantity > available) problem = `Only ${available} left`;

@@ -48,6 +48,8 @@ export interface ProductRow {
   category: string;
   media: { url: string; type: string; variants?: ImageVariants }[];
   variants: { available?: number }[];
+  /** Stock of a product without options; null when it isn't counted. */
+  available?: number | null;
 }
 
 export interface OrderSummary {

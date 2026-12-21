@@ -13,6 +13,7 @@ import {
   peekStorefrontProduct,
   peekStorefrontProducts,
   productPrice,
+  simpleStock,
   storeHref,
   useCart,
   type CodedData,
@@ -203,7 +204,7 @@ export function CodedStorePage({ storeSlug, page, handle = '', children }: { sto
         unitPrice: productPrice(p),
         compareAtPrice: p.compareAtPrice ?? null,
         quantity: 1,
-        maxQuantity: variant ? variant.available : null,
+        maxQuantity: variant ? variant.available : simpleStock(p),
       });
     };
     root.addEventListener('click', click);

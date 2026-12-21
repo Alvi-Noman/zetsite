@@ -243,7 +243,7 @@ export async function buildFeed(storeId: ObjectId, store: StoreInfo, base: strin
     }
 
     const stock = variants.reduce((n, v) => n + (Number(v.available) || 0), 0);
-    const inStock = variants.length ? stock > 0 : true;
+    const inStock = variants.length ? stock > 0 : typeof p.available === 'number' ? p.available > 0 : true;
     const onSale = Number.isFinite(compareAt) && compareAt > price;
     const title = String(p.title ?? '').trim().slice(0, 150);
     rows.push({

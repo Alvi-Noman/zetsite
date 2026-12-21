@@ -10,6 +10,8 @@ import {
   sendStorefrontPixelEvent,
   type CheckoutSettings,
   type ShippingSettings,
+  productSoldOut,
+  simpleStock,
   type StorefrontProduct,
 } from './api.js';
 import { currentPageUrl } from './pageData.js';
@@ -57,7 +59,7 @@ function rememberRecentlyViewed(storeSlug: string, productId: string) {
 }
 
 function productJsonLd(product: StorefrontProduct, price: number | undefined, url: string) {
-  const inStock = product.variants.length === 0 || product.variants.some((v) => v.available > 0);
+  const inStock = !productSoldOut(product);
   return JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -219,10 +221,11 @@ export function createStoreProductTemplate(skin: StoreProductSkin) {
     const price = variant?.price ?? product.price ?? 0;
     const compareAt = product.compareAtPrice != null && product.compareAtPrice > price ? product.compareAtPrice : null;
     const savingsPct = compareAt ? Math.round(((compareAt - price) / compareAt) * 100) : 0;
-    const available = hasVariants ? (variant?.available ?? 0) : Infinity;
-    const soldOut = hasVariants && available <= 0;
-    const lowStock = hasVariants && available > 0 && available <= 5;
-    const maxQty = hasVariants ? available : null;
+    // Without options a product is unlimited unless it counts its stock.
+    const available = hasVariants ? (variant?.available ?? 0) : (simpleStock(product) ?? Infinity);
+    const soldOut = available <= 0;
+    const lowStock = Number.isFinite(available) && available > 0 && available <= 5;
+    const maxQty = Number.isFinite(available) ? available : null;
     const mainImage = images[mediaIndex]?.url ?? images[0]?.url;
     const shippingOptions = shipping?.options ?? [];
     const pageUrl = currentPageUrl();

@@ -12,7 +12,7 @@ import { ObjectId } from 'mongodb';
 import { requireIntegrationToken, type IntegrationScopedRequest } from '../middleware/integrationAuthMiddleware.js';
 import { getDb } from '../utils/db.js';
 import { createUniqueHandle } from '../utils/slugify.js';
-import { buildProductFields, mergeProductUpdate, serializeProduct } from '../services/productService.js';
+import { buildProductFields, mergeProductUpdate, serializeProduct, simpleStockOf, UNCOUNTED_FROM, UNCOUNTED_STOCK } from '../services/productService.js';
 import { serializeIntegrationOrder } from '../services/integrationOrder.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 import { scheduleCatalogSync } from '../utils/metaCatalog.js';
@@ -150,7 +150,7 @@ router.get('/products/:id/stock', requireIntegrationToken, async (req: Integrati
   const productId = new ObjectId(req.params.id);
   // The count is read before the orders: an order placed in between is listed
   // but not yet counted off here, and the conditional write below then refuses.
-  const product = await db.collection('products').findOne({ _id: productId, storeId }, { projection: { variants: 1 } });
+  const product = await db.collection('products').findOne({ _id: productId, storeId }, { projection: { variants: 1, available: 1 } });
   if (!product) {
     res.status(404).json({ success: false, message: 'Product not found' });
     return;
@@ -169,15 +169,21 @@ router.get('/products/:id/stock', requireIntegrationToken, async (req: Integrati
     undeliveredEvents(req.integration!.storeId, 'stock/adjusted'),
   ]);
   const orders = new Map<string, any>([...undelivered, ...recent.map(serializeIntegrationOrder)].map((o) => [o.id, o]));
+  // A product without options is shown as one variant with no option values, at position 0, so
+  // zetsales keeps it in step the same way. Not counted reads as UNCOUNTED_STOCK, like a variant.
+  const simple = (product.variants ?? []).length === 0;
+  const simpleStock = simpleStockOf(product);
   res.json({
     success: true,
-    variants: (product.variants ?? []).map((v: any) => ({ values: v.values ?? [], available: v.available ?? 0 })),
+    variants: simple
+      ? [{ values: [], available: simpleStock ?? UNCOUNTED_STOCK }]
+      : (product.variants ?? []).map((v: any) => ({ values: v.values ?? [], available: v.available ?? 0 })),
     orders: [...orders.values()]
       .map((o) => ({
         id: o.id,
         lines: (o.items ?? [o])
-          .filter((l: any) => l.productId === req.params.id && l.variantIndex !== null)
-          .map((l: any) => ({ variantIndex: l.variantIndex, quantity: l.quantity })),
+          .filter((l: any) => l.productId === req.params.id && (simple || l.variantIndex !== null))
+          .map((l: any) => ({ variantIndex: simple ? 0 : l.variantIndex, quantity: l.quantity })),
       }))
       .filter((o) => o.lines.length),
     edits: edits.filter((e) => e.productId === req.params.id),
@@ -197,10 +203,22 @@ router.patch('/products/:id/stock', requireIntegrationToken, async (req: Integra
   const refused: number[] = [];
   for (const { index, values, expected, available } of changes) {
     // Only if nothing sold, and no variant moved, since the count was read.
-    const result = await db.collection('products').updateOne(
-      { _id: new ObjectId(req.params.id), storeId, [`variants.${index}.available`]: expected, [`variants.${index}.values`]: values },
-      { $set: { [`variants.${index}.available`]: available, updatedAt: new Date() } },
-    );
+    const simple = index === 0 && values.length === 0;
+    const result = simple
+      ? await db.collection('products').updateOne(
+          {
+            _id: new ObjectId(req.params.id),
+            storeId,
+            'variants.0': { $exists: false },
+            // Not counted yet reads as UNCOUNTED_STOCK; the field itself is missing or null.
+            available: expected >= UNCOUNTED_FROM ? { $in: [null, expected] } : expected,
+          },
+          { $set: { available, updatedAt: new Date() } },
+        )
+      : await db.collection('products').updateOne(
+          { _id: new ObjectId(req.params.id), storeId, [`variants.${index}.available`]: expected, [`variants.${index}.values`]: values },
+          { $set: { [`variants.${index}.available`]: available, updatedAt: new Date() } },
+        );
     if (!result.matchedCount) refused.push(index);
   }
   if (refused.length < changes.length) scheduleCatalogSync(storeId);

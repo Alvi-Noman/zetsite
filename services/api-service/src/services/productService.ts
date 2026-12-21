@@ -48,6 +48,8 @@ export function serializeProduct(product: any) {
     price: product.price,
     compareAtPrice: product.compareAtPrice,
     sku: product.sku ?? '',
+    // Stock of a product without options; null when it isn't counted (no limit).
+    available: simpleStockOf(product),
     options: product.options ?? [],
     variants: product.variants ?? [],
     collections: product.collections ?? [],
@@ -56,8 +58,20 @@ export function serializeProduct(product: any) {
   };
 }
 
+/** A product without options counts its stock on itself; null means not counted (no limit). */
+export function simpleStockOf(product: any): number | null {
+  return (product?.variants ?? []).length === 0 && typeof product?.available === 'number' ? product.available : null;
+}
+
+function parseSimpleStock(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n >= UNCOUNTED_FROM) return null;
+  return Math.max(0, Math.floor(n));
+}
+
 export function buildProductFields(body: any) {
-  const { title, description, media, category, price, compareAtPrice, sku, options, variants, collections } = body;
+  const { title, description, media, category, price, compareAtPrice, sku, options, variants, collections, available } = body;
 
   if (!title || typeof title !== 'string' || !title.trim()) {
     throw new Error('Title is required');
@@ -152,6 +166,9 @@ export function buildProductFields(body: any) {
     sku: typeof sku === 'string' ? sku : '',
     options: cleanOptions,
     variants: cleanVariants,
+    // Only a product without options keeps a count of its own; with options each variant does.
+    // Left out when the request doesn't mention it, so a save that doesn't know about it keeps it.
+    ...(body && 'available' in body ? { available: cleanVariants.length === 0 ? parseSimpleStock(available) : null } : {}),
     collections: cleanCollections,
   };
 }
@@ -165,7 +182,7 @@ const variantKey = (values: unknown) => (Array.isArray(values) ? values.join('\u
  */
 export function mergeProductUpdate(current: any, body: any) {
   const merged = { ...body };
-  for (const field of ['title', 'description', 'media', 'category', 'price', 'compareAtPrice', 'sku', 'options', 'variants', 'collections']) {
+  for (const field of ['title', 'description', 'media', 'category', 'price', 'compareAtPrice', 'sku', 'options', 'variants', 'collections', 'available']) {
     if (merged[field] === undefined) merged[field] = current[field];
   }
   merged.collections = (merged.collections ?? []).map((id: unknown) => String(id));
@@ -185,6 +202,8 @@ export function mergeProductUpdate(current: any, body: any) {
 
 /** From here up a number means "don't count": zetsales sends it for products nobody gave a quantity. */
 export const UNCOUNTED_FROM = 900_000;
+/** What a product that isn't counted reads as over the zetsales connection. */
+export const UNCOUNTED_STOCK = 999_999;
 
 /** How a merchant's edit changed one variant's stock: by some units, or to a number when it wasn't counted before. */
 export interface StockEdit {
@@ -199,6 +218,9 @@ export interface StockEdit {
  * order placed while it was open isn't undone: only the difference is applied.
  */
 export function applyStockEdits(current: any, body: any): { body: any; edits: StockEdit[] } {
+  const simpleNow = (current.variants ?? []).length === 0;
+  const simpleAfter = !Array.isArray(body?.variants) || body.variants.length === 0;
+  if (simpleNow && simpleAfter && body && 'available' in body) return applySimpleStockEdit(current, body);
   if (!Array.isArray(body?.variants)) return { body, edits: [] };
   const variantByKey = new Map<string, any>((current.variants ?? []).map((v: any) => [variantKey(v.values), v]));
   const edits: StockEdit[] = [];
@@ -218,4 +240,17 @@ export function applyStockEdits(current: any, body: any): { body: any; edits: St
     return { ...v, available };
   });
   return { body: { ...body, variants }, edits };
+}
+
+/** applyStockEdits for a product without options, whose count sits on the product itself. */
+function applySimpleStockEdit(current: any, body: any): { body: any; edits: StockEdit[] } {
+  const now = simpleStockOf(current);
+  const wanted = parseSimpleStock(body.available);
+  const was = body.availableWas === undefined ? now : parseSimpleStock(body.availableWas);
+  if (wanted === was) return { body: { ...body, available: now }, edits: [] };
+  // Turned off: no longer counted, so there's nothing for zetsales to follow.
+  if (wanted === null) return { body: { ...body, available: null }, edits: [] };
+  if (now === null || was === null) return { body: { ...body, available: wanted }, edits: [{ values: [], to: wanted }] };
+  const available = Math.max(0, now + wanted - was);
+  return { body: { ...body, available }, edits: available !== now ? [{ values: [], by: available - now }] : [] };
 }

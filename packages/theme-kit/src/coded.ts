@@ -18,7 +18,7 @@
 // preview, on any DOM: the browser's, or one the server parses.
 
 import { formatMoney } from './cart.js';
-import type { StorefrontCollection, StorefrontProduct } from './api.js';
+import { productSoldOut, type StorefrontCollection, type StorefrontProduct } from './api.js';
 
 export type CodedListKey = string;
 
@@ -82,7 +82,7 @@ const compareAtOf = (p: StorefrontProduct) => {
   return p.compareAtPrice != null && p.compareAtPrice > price ? p.compareAtPrice : null;
 };
 
-export const isSoldOut = (p: StorefrontProduct) => p.variants.length > 0 && !p.variants.some((v) => v.available > 0);
+export const isSoldOut = (p: StorefrontProduct) => productSoldOut(p);
 
 const pictures = (p: StorefrontProduct) => (p.media ?? []).filter((m) => !/video|3d/.test(m.type ?? ''));
 

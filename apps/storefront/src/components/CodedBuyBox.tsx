@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addToCart, formatMoney, isSoldOut, productPrice, QuantityStepper, storeHref, type StorefrontProduct } from '@zetsite/theme-kit';
+import { addToCart, formatMoney, isSoldOut, productPrice, QuantityStepper, simpleStock, storeHref, type StorefrontProduct } from '@zetsite/theme-kit';
 
 // The store's own buy box on a coded theme's product page: options, quantity,
 // add to cart and buy now. It sits in a shadow root (see Isolated.tsx), so the
@@ -21,7 +21,7 @@ export function CodedBuyBox({ storeSlug, product, bangla }: { storeSlug: string;
   const variants = product.variants;
   const variant = variants[index];
   const hasVariants = variants.length > 0;
-  const available = hasVariants ? (variant?.available ?? 0) : Infinity;
+  const available = hasVariants ? (variant?.available ?? 0) : (simpleStock(product) ?? Infinity);
   const soldOut = hasVariants ? available <= 0 : isSoldOut(product);
   const price = variant?.price ?? productPrice(product);
 
@@ -37,7 +37,7 @@ export function CodedBuyBox({ storeSlug, product, bangla }: { storeSlug: string;
       unitPrice: price,
       compareAtPrice: product.compareAtPrice ?? null,
       quantity,
-      maxQuantity: hasVariants ? available : null,
+      maxQuantity: Number.isFinite(available) ? available : null,
     });
   }
 

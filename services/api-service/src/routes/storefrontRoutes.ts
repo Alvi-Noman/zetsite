@@ -15,6 +15,7 @@ import { activeThemeOf } from '../utils/storeThemes.js';
 import { codedPage, sanitizeCodedTheme } from '../utils/codedTheme.js';
 import { dispatchIntegrationWebhook } from '../utils/integrationWebhooks.js';
 import { serializeIntegrationOrder } from '../services/integrationOrder.js';
+import { simpleStockOf } from '../services/productService.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 import { recordHomepageSpeed } from '../utils/storefrontSpeed.js';
 import { isRecordingFull, isRecordingOn, saveRecordingChunk } from '../utils/recordings.js';
@@ -190,6 +191,7 @@ const PRODUCT_SUMMARY_PROJECTION = {
   compareAtPrice: 1,
   options: 1,
   variants: 1,
+  available: 1,
   collections: 1,
 } as const;
 
@@ -218,6 +220,8 @@ function serializeProductSummary(product: any) {
     compareAtPrice: product.compareAtPrice,
     options: Array.isArray(product.options) ? product.options.map((o: any) => ({ name: o.name, values: o.values ?? [] })) : [],
     variants: product.variants ?? [],
+    // Stock of a product without options; null when it isn't counted (no limit).
+    available: simpleStockOf(product),
     collections: product.collections ?? [],
   };
 }
@@ -333,6 +337,8 @@ interface ResolvedLine {
   variant: any;
   quantity: number;
   unitPrice: number;
+  /** Stock was taken off the product itself (one without options that counts its stock). */
+  tookProductStock?: boolean;
 }
 
 /**
@@ -363,7 +369,12 @@ async function clearDraft(db: ReturnType<typeof getDb>, storeId: ObjectId, key: 
 /** Gives back stock reserved for earlier lines when a later line (or the insert) fails. */
 async function releaseStock(db: ReturnType<typeof getDb>, storeId: ObjectId, reserved: ResolvedLine[]) {
   for (const line of reserved) {
-    if (line.variantIndex === null) continue;
+    if (line.variantIndex === null) {
+      if (line.tookProductStock) {
+        await db.collection('products').updateOne({ _id: line.product._id, storeId }, { $inc: { available: line.quantity } });
+      }
+      continue;
+    }
     await db
       .collection('products')
       .updateOne({ _id: line.product._id, storeId }, { $inc: { [`variants.${line.variantIndex}.available`]: line.quantity } });
@@ -468,7 +479,21 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
   const reserved: ResolvedLine[] = [];
   for (const line of lines) {
     if (line.variantIndex === null) {
-      reserved.push(line);
+      // A product without options: limited only when it counts its stock.
+      if (simpleStockOf(line.product) === null) {
+        reserved.push(line);
+        continue;
+      }
+      const taken = await db.collection('products').findOneAndUpdate(
+        { _id: line.product._id, storeId, 'variants.0': { $exists: false }, available: { $gte: line.quantity } },
+        { $inc: { available: -line.quantity } },
+      );
+      if (!taken) {
+        await releaseStock(db, storeId, reserved);
+        res.status(409).json({ success: false, message: `Not enough stock available for ${line.product.title}` });
+        return;
+      }
+      reserved.push({ ...line, tookProductStock: true });
       continue;
     }
     const decremented = await db.collection('products').findOneAndUpdate(

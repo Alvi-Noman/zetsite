@@ -26,7 +26,8 @@ const DEFAULT_AB = { variantOfId: null, isVariant: false, trafficWeight: 50 };
 
 function isOutOfStock(product: any): boolean {
   const variants = Array.isArray(product?.variants) ? product.variants : [];
-  if (variants.length === 0) return false;
+  // Without options it's sold out only when it counts its stock and that's run out.
+  if (variants.length === 0) return typeof product?.available === 'number' && product.available <= 0;
   return variants.every((v: any) => (v.available ?? 0) <= 0);
 }
 

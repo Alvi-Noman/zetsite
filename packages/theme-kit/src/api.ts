@@ -21,8 +21,18 @@ export interface StorefrontProduct {
   /** Option names (e.g. Size, Colour) — variant labels are built from these. */
   options?: { name: string; values: string[] }[];
   variants: StorefrontVariant[];
+  /** Stock of a product without options; null or missing when it isn't counted (no limit). */
+  available?: number | null;
   collections: string[];
 }
+
+/** How many of a product without options can be ordered; null when there's no limit. */
+export const simpleStock = (p: StorefrontProduct): number | null =>
+  p.variants.length === 0 && typeof p.available === 'number' ? p.available : null;
+
+/** Nothing of it can be ordered: every option is out, or, without options, its counted stock is. */
+export const productSoldOut = (p: StorefrontProduct): boolean =>
+  p.variants.length > 0 ? !p.variants.some((v) => v.available > 0) : (simpleStock(p) ?? 1) <= 0;
 
 export interface StorefrontCollection {
   id: string;

@@ -197,7 +197,7 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const storeId = new ObjectId(req.user!.storeId);
     const filter = { _id: new ObjectId(req.params.id), storeId };
-    // Matching on `variants` makes sure no order took stock in between; if one did, work it out again.
+    // Matching on the stock makes sure no order took any in between; if one did, work it out again.
     let result = null;
     let edits: StockEdit[] = [];
     for (let attempt = 0; attempt < 5 && !result; attempt += 1) {
@@ -205,8 +205,14 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
       if (!current) break;
       const edited = applyStockEdits(current, req.body);
       edits = edited.edits;
+      const unchanged = {
+        ...filter,
+        ...(current.variants ? { variants: current.variants } : {}),
+        // A product without options counts its stock on itself.
+        ...(typeof current.available === 'number' ? { available: current.available } : {}),
+      };
       result = await db.collection('products').findOneAndUpdate(
-        current.variants ? { ...filter, variants: current.variants } : filter,
+        unchanged,
         { $set: { ...buildProductFields(edited.body), updatedAt: new Date() } },
         { returnDocument: 'after' },
       );

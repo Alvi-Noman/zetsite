@@ -15,8 +15,9 @@ const LOW_STOCK = 10;
 const FULL_BAR = 100;
 const LAYOUT_KEY = 'zetsite.products.layout';
 
-/** Units left across variants; null when stock isn't tracked: it has no variants, or one without a count. */
+/** Units left across variants; null when stock isn't tracked: a variant without a count, or no options and no count. */
 function stockOf(p: ProductRow): number | null {
+  if (!p.variants?.length) return typeof p.available === 'number' ? p.available : null;
   return p.variants?.length && !p.variants.some((v) => isUncounted(v.available)) ? p.variants.reduce((sum, v) => sum + (v.available ?? 0), 0) : null;
 }
 

@@ -1,4 +1,4 @@
-import type { StorefrontProduct } from '../api.js';
+import { productSoldOut, simpleStock, type StorefrontProduct } from '../api.js';
 import { addToCart, formatMoney, storeHref, useCart } from '../cart.js';
 import { demoImage } from '../defaultHomepage.js';
 import { ResponsiveImage } from '../ResponsiveImage.js';
@@ -47,7 +47,7 @@ export function toShopItem(p: StorefrontProduct): ShopItem {
     image: p.media?.[0]?.url,
     price,
     compareAt: p.compareAtPrice != null && price != null && p.compareAtPrice > price ? p.compareAtPrice : null,
-    soldOut: p.variants.length > 0 && p.variants.every((v) => v.available <= 0),
+    soldOut: productSoldOut(p),
     chips: (p.options ?? []).flatMap((o) => o.values).slice(0, 4),
     product: p,
   };
@@ -84,7 +84,7 @@ function useQuickAdd(storeSlug: string, item: ShopItem) {
           unitPrice: item.price,
           compareAtPrice: item.compareAt,
           quantity: 1,
-          maxQuantity: variant ? variant.available : null,
+          maxQuantity: variant ? variant.available : simpleStock(p),
         },
         { open },
       );
