@@ -13,7 +13,6 @@ import { classicTheme, starterTemplates as classicTemplates } from '@zetsite/the
 import { gymTheme, starterTemplates as gymTemplates } from '@zetsite/theme-gym';
 import { organicTheme, starterTemplates as organicTemplates } from '@zetsite/theme-organic';
 import { gadgetTheme, starterTemplates as gadgetTemplates } from '@zetsite/theme-gadget';
-import { zetStarterTemplates, zetThemes } from '@zetsite/theme-zet/builder';
 
 /** Every theme the builder can render, keyed by id. */
 export const THEMES: Record<ThemeId, Theme> = {
@@ -30,7 +29,6 @@ export const THEMES: Record<ThemeId, Theme> = {
   gym: gymTheme,
   organic: organicTheme,
   gadget: gadgetTheme,
-  ...zetThemes,
 };
 
 /** Each theme's starter homepages; the first is its recommended default. */
@@ -48,13 +46,9 @@ export const STARTER_TEMPLATES: Record<ThemeId, StarterTemplate[]> = {
   gym: gymTemplates,
   organic: organicTemplates,
   gadget: gadgetTemplates,
-  ...zetStarterTemplates,
 };
 
 export type { StarterTemplate };
-
-/** The made-up shop name in a template's header. Where the footer repeats it, it stands for the store's own name. */
-export const sampleStoreName = (template: StarterTemplate) => template.sections.find((s) => s.type === 'header')?.settings.storeName;
 
 /**
  * A starter template as renderable sections, with the store's name in the
@@ -62,12 +56,10 @@ export const sampleStoreName = (template: StarterTemplate) => template.sections.
  * churn between renders.
  */
 export function templateSections(template: StarterTemplate, key: string, storeName = ''): PageSection[] {
-  const sampleName = sampleStoreName(template);
   return template.sections.map((s, i) => {
     const settings = { ...s.settings };
     if (storeName && s.type === 'header' && 'storeName' in settings) settings.storeName = storeName;
     if (storeName && s.type === 'footer' && settings.wordmark) settings.wordmark = storeName;
-    if (storeName && s.type === 'footer' && sampleName && settings.text === sampleName) settings.text = storeName;
     return {
       id: `tp-${key}-${i}`,
       type: s.type,

@@ -324,7 +324,7 @@ const dealFields: SettingField[] = [
 ];
 
 /** Reads "2027-01-31 23:59" as Bangladesh time, so server and browser agree wherever they run. */
-export function dealEnd(value: string | undefined): number | null {
+function dealEnd(value: string | undefined): number | null {
   const raw = (value ?? '').trim().replace(' ', 'T');
   if (!raw) return null;
   const zoned = /(Z|[+-]\d\d:?\d\d)$/.test(raw) && raw.includes('T');

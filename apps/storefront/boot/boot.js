@@ -103,7 +103,7 @@
   }
 
   function preloadTheme(id) {
-    var files = THEME_CHUNKS && (THEME_CHUNKS[id] || (/^zet-/.test(id) && THEME_CHUNKS.zet));
+    var files = THEME_CHUNKS && THEME_CHUNKS[id];
     if (!files) return;
     for (var i = 0; i < files.length; i++) addLink({ rel: 'modulepreload', href: files[i], crossorigin: '' });
   }

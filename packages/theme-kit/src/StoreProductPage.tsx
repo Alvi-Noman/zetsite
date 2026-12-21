@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProductTemplateProps } from './types.js';
 import {
   createIdempotencyKey,
@@ -16,7 +16,6 @@ import { currentPageUrl } from './pageData.js';
 import { trackPixelViewContent } from './metaPixel.js';
 import { ResponsiveImage } from './ResponsiveImage.js';
 import { addToCart, formatMoney, QuantityStepper, storeHref } from './cart.js';
-import { toShopItem, type ShopItem } from './shop/card.js';
 
 /**
  * Industry-standard product page shared by every theme. Themes pass a skin
@@ -29,69 +28,7 @@ import { toShopItem, type ShopItem } from './shop/card.js';
  * the Meta ViewContent event.
  */
 
-/** Wording of the product page, so a theme can put it in Bangla. `{n}` is replaced by a number or amount. */
-export interface ProductPageLabels {
-  home: string;
-  save: string;
-  deliveryNote: string;
-  option: string;
-  soldOut: string;
-  soldOutNote: string;
-  lowStock: string;
-  inStock: string;
-  addToCart: string;
-  buyNow: string;
-  /** Four short promises under the buttons. */
-  perks: string[];
-  description: string;
-  noDescription: string;
-  delivery: string;
-  free: string;
-  payment: string;
-  paymentText: string;
-  share: string;
-  copied: string;
-  related: string;
-  recent: string;
-  missing: string;
-  continueShopping: string;
-}
-
-const PRODUCT_LABELS: ProductPageLabels = {
-  home: 'Home',
-  save: 'Save {n}',
-  deliveryNote: 'Delivery charge calculated at checkout.',
-  option: 'Option',
-  soldOut: 'Sold out',
-  soldOutNote: 'Sold out — this option is currently unavailable.',
-  lowStock: 'Only {n} left — order soon',
-  inStock: 'In stock, ready to ship',
-  addToCart: 'Add to cart',
-  buyNow: 'Buy it now',
-  perks: ['🚚 Nationwide delivery', '💵 Cash on delivery', '🔒 Secure checkout', '💬 Real human support'],
-  description: 'Description',
-  noDescription: 'No description yet.',
-  delivery: 'Delivery',
-  free: 'Free',
-  payment: 'Payment',
-  paymentText: 'Pay with cash when your order arrives — no advance payment needed.',
-  share: 'Share this product',
-  copied: 'Link copied ✓',
-  related: 'You may also like',
-  recent: 'Recently viewed',
-  missing: 'This product isn’t available',
-  continueShopping: 'Continue shopping',
-};
-
 export interface StoreProductSkin {
-  labels?: Partial<ProductPageLabels>;
-  /** Put "Buy it now" first, above add to cart, and in the sticky bar. */
-  orderFirst?: boolean;
-  /** Price classes (default: plain dark text). */
-  priceClass?: string;
-  /** A theme's own card for related products. */
-  Card?: ComponentType<{ item: ShopItem; storeSlug: string }>;
-
   /** Primary CTA (Add to cart). Full class string incl. hover/disabled. */
   primaryButton: string;
   /** Secondary CTA (Buy it now). */
@@ -179,7 +116,6 @@ function ProductCard({ product, currency, frameClass }: { product: StorefrontPro
 }
 
 export function createStoreProductTemplate(skin: StoreProductSkin) {
-  const t = { ...PRODUCT_LABELS, ...skin.labels };
   return function ProductTemplate({ storeSlug, handle }: ProductTemplateProps) {
     const [product, setProduct] = useState<StorefrontProduct | null | undefined>(() => peekStorefrontProduct(storeSlug, handle));
     const [allProducts, setAllProducts] = useState<StorefrontProduct[]>([]);
@@ -270,9 +206,9 @@ export function createStoreProductTemplate(skin: StoreProductSkin) {
     if (product === null) {
       return (
         <div className="px-6 py-24 text-center">
-          <p className="text-lg font-medium text-neutral-900">{t.missing}</p>
+          <p className="text-lg font-medium text-neutral-900">This product isn’t available</p>
           <a href={storeHref('/')} className={`mt-3 inline-block text-sm underline ${skin.accentText}`}>
-            {t.continueShopping}
+            Continue shopping
           </a>
         </div>
       );
@@ -290,8 +226,6 @@ export function createStoreProductTemplate(skin: StoreProductSkin) {
     const mainImage = images[mediaIndex]?.url ?? images[0]?.url;
     const shippingOptions = shipping?.options ?? [];
     const pageUrl = currentPageUrl();
-    const card = (p: StorefrontProduct) =>
-      skin.Card ? <skin.Card key={p.id} item={toShopItem(p)} storeSlug={storeSlug} /> : <ProductCard key={p.id} product={p} currency={currency} frameClass={skin.frameClass} />;
 
     function lineForCart() {
       return {
@@ -339,7 +273,7 @@ export function createStoreProductTemplate(skin: StoreProductSkin) {
 
         <nav aria-label="Breadcrumb" className="mx-auto max-w-6xl px-6 pt-6 text-xs text-neutral-500">
           <a href={storeHref('/')} className="hover:text-neutral-900">
-            {t.home}
+            Home
           </a>
           <span className="mx-1.5">/</span>
           <span className="text-neutral-900">{product.title}</span>
@@ -358,7 +292,7 @@ export function createStoreProductTemplate(skin: StoreProductSkin) {
               {compareAt ? (
                 <span className="absolute left-3 top-3 rounded bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 shadow-sm">−{savingsPct}%</span>
               ) : null}
-              {soldOut ? <span className="absolute right-3 top-3 rounded bg-neutral-900 px-2.5 py-1 text-xs font-semibold text-white">{t.soldOut}</span> : null}
+              {soldOut ? <span className="absolute right-3 top-3 rounded bg-neutral-900 px-2.5 py-1 text-xs font-semibold text-white">Sold out</span> : null}
             </button>
             {images.length > 1 ? (
               <div className="mt-3 grid grid-cols-5 gap-2">
@@ -383,20 +317,20 @@ export function createStoreProductTemplate(skin: StoreProductSkin) {
           <div>
             <h1 className={skin.titleClass}>{product.title}</h1>
             <div className="mt-3 flex flex-wrap items-baseline gap-3">
-              <span className={skin.priceClass ?? 'text-2xl font-semibold text-neutral-900'}>{formatMoney(price, currency)}</span>
+              <span className="text-2xl font-semibold text-neutral-900">{formatMoney(price, currency)}</span>
               {compareAt ? (
                 <>
                   <span className="text-lg text-neutral-400 line-through">{formatMoney(compareAt, currency)}</span>
-                  <span className={`text-sm font-semibold ${skin.accentText}`}>{t.save.replace('{n}', formatMoney(compareAt - price, currency))}</span>
+                  <span className={`text-sm font-semibold ${skin.accentText}`}>Save {formatMoney(compareAt - price, currency)}</span>
                 </>
               ) : null}
             </div>
-            <p className="mt-1 text-xs text-neutral-500">{t.deliveryNote}</p>
+            <p className="mt-1 text-xs text-neutral-500">Delivery charge calculated at checkout.</p>
 
             {hasVariants && product.variants.length > 1 ? (
               <fieldset className="mt-6">
                 <legend className="mb-2 text-sm font-medium text-neutral-900">
-                  {product.options?.length ? product.options.map((o) => o.name).join(' / ') : t.option}: <span className="font-normal text-neutral-600">{variant?.label}</span>
+                  {product.options?.length ? product.options.map((o) => o.name).join(' / ') : 'Option'}: <span className="font-normal text-neutral-600">{variant?.label}</span>
                 </legend>
                 <div className="flex flex-wrap gap-2">
                   {product.variants.map((v, i) => {
@@ -424,14 +358,14 @@ export function createStoreProductTemplate(skin: StoreProductSkin) {
 
             <div className="mt-5 text-sm">
               {soldOut ? (
-                <p className="font-medium text-red-600">{t.soldOutNote}</p>
+                <p className="font-medium text-red-600">Sold out — this option is currently unavailable.</p>
               ) : lowStock ? (
                 <p className="flex items-center gap-2 font-medium text-amber-700">
-                  <span className="h-2 w-2 rounded-full bg-amber-500" /> {t.lowStock.replace('{n}', String(available))}
+                  <span className="h-2 w-2 rounded-full bg-amber-500" /> Only {available} left — order soon
                 </p>
               ) : (
                 <p className="flex items-center gap-2 text-neutral-600">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" /> {t.inStock}
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" /> In stock, ready to ship
                 </p>
               )}
             </div>
@@ -439,70 +373,73 @@ export function createStoreProductTemplate(skin: StoreProductSkin) {
             <div ref={buyBoxRef} className="mt-6 space-y-3">
               <div className="flex gap-3">
                 <QuantityStepper value={quantity} max={maxQty} onChange={(q) => setQuantity(Math.max(1, Math.min(q, maxQty ?? 99, 99)))} />
-                <button type="button" disabled={soldOut} onClick={skin.orderFirst ? handleBuyNow : handleAddToCart} className={`flex-1 ${skin.primaryButton}`}>
-                  {soldOut ? t.soldOut : skin.orderFirst ? t.buyNow : t.addToCart}
+                <button type="button" disabled={soldOut} onClick={handleAddToCart} className={`flex-1 ${skin.primaryButton}`}>
+                  {soldOut ? 'Sold out' : 'Add to cart'}
                 </button>
               </div>
               {!soldOut ? (
-                <button type="button" onClick={skin.orderFirst ? handleAddToCart : handleBuyNow} className={`w-full ${skin.secondaryButton}`}>
-                  {skin.orderFirst ? t.addToCart : t.buyNow}
+                <button type="button" onClick={handleBuyNow} className={`w-full ${skin.secondaryButton}`}>
+                  Buy it now
                 </button>
               ) : null}
             </div>
 
             <ul className="mt-6 grid grid-cols-2 gap-3 text-xs text-neutral-600">
-              {t.perks.map((perk) => (
-                <li key={perk} className="flex items-center gap-2 rounded-md bg-neutral-50 px-3 py-2.5">
-                  {perk}
-                </li>
-              ))}
+              <li className="flex items-center gap-2 rounded-md bg-neutral-50 px-3 py-2.5">🚚 Nationwide delivery</li>
+              <li className="flex items-center gap-2 rounded-md bg-neutral-50 px-3 py-2.5">💵 Cash on delivery</li>
+              <li className="flex items-center gap-2 rounded-md bg-neutral-50 px-3 py-2.5">🔒 Secure checkout</li>
+              <li className="flex items-center gap-2 rounded-md bg-neutral-50 px-3 py-2.5">💬 Real human support</li>
             </ul>
 
             <div className="mt-8 border-t border-neutral-200">
-              <Accordion title={t.description} defaultOpen>
+              <Accordion title="Description" defaultOpen>
                 {product.description ? (
                   <div className="prose prose-sm prose-neutral max-w-none" dangerouslySetInnerHTML={{ __html: product.description }} />
                 ) : (
-                  <p>{t.noDescription}</p>
+                  <p>No description yet.</p>
                 )}
               </Accordion>
               {shippingOptions.length ? (
-                <Accordion title={t.delivery}>
+                <Accordion title="Delivery">
                   <ul className="space-y-1.5">
                     {shippingOptions.map((o) => (
                       <li key={o.label} className="flex justify-between gap-4">
                         <span>{o.label}</span>
-                        <span className="font-medium text-neutral-900">{o.cost > 0 ? formatMoney(o.cost, currency) : t.free}</span>
+                        <span className="font-medium text-neutral-900">{o.cost > 0 ? formatMoney(o.cost, currency) : 'Free'}</span>
                       </li>
                     ))}
                   </ul>
                 </Accordion>
               ) : null}
-              <Accordion title={t.payment}>
-                {t.paymentText}
+              <Accordion title="Payment">
+                Pay with cash when your order arrives — no advance payment needed.
               </Accordion>
             </div>
 
             <button type="button" onClick={share} className="mt-5 text-sm text-neutral-600 underline-offset-2 hover:text-neutral-900 hover:underline">
-              {copied ? t.copied : t.share}
+              {copied ? 'Link copied ✓' : 'Share this product'}
             </button>
           </div>
         </div>
 
         {related.length > 0 ? (
           <section className="mx-auto max-w-6xl border-t border-neutral-200 px-6 py-14">
-            <h2 className={`mb-8 ${skin.headingClass}`}>{t.related}</h2>
+            <h2 className={`mb-8 ${skin.headingClass}`}>You may also like</h2>
             <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-              {related.map(card)}
+              {related.map((p) => (
+                <ProductCard key={p.id} product={p} currency={currency} frameClass={skin.frameClass} />
+              ))}
             </div>
           </section>
         ) : null}
 
         {recent.length > 0 ? (
           <section className="mx-auto max-w-6xl px-6 pb-14">
-            <h2 className={`mb-8 ${skin.headingClass}`}>{t.recent}</h2>
+            <h2 className={`mb-8 ${skin.headingClass}`}>Recently viewed</h2>
             <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-              {recent.map(card)}
+              {recent.map((p) => (
+                <ProductCard key={p.id} product={p} currency={currency} frameClass={skin.frameClass} />
+              ))}
             </div>
           </section>
         ) : null}
@@ -522,8 +459,8 @@ export function createStoreProductTemplate(skin: StoreProductSkin) {
                 {variant?.label && product.variants.length > 1 ? ` · ${variant.label}` : ''}
               </p>
             </div>
-            <button type="button" disabled={soldOut} onClick={skin.orderFirst ? handleBuyNow : handleAddToCart} className={`shrink-0 ${skin.primaryButton}`}>
-              {soldOut ? t.soldOut : skin.orderFirst ? t.buyNow : t.addToCart}
+            <button type="button" disabled={soldOut} onClick={handleAddToCart} className={`shrink-0 ${skin.primaryButton}`}>
+              {soldOut ? 'Sold out' : 'Add to cart'}
             </button>
           </div>
         </div>

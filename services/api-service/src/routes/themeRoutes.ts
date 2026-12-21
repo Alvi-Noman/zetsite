@@ -4,28 +4,13 @@ import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddle
 import { getDb } from '../utils/db.js';
 import type { ThemeId, ThemeGlobalSettings, LandingPageThemeId } from '@zetsite/shared';
 import { LANDING_PAGE_THEME_IDS } from '@zetsite/shared/landingThemes';
-import { ZET_THEMES } from '@zetsite/shared/zetThemes';
+import { activeThemeOf, AVAILABLE_THEME_IDS, AVAILABLE_THEMES } from '../utils/storeThemes.js';
 import { customisedGlobalSettings, sanitizeGlobalSettings } from '../utils/themeSettings.js';
 
 const router: RouterType = Router();
 
 const LANDING_PAGE_THEME_ID_SET = new Set<LandingPageThemeId>(LANDING_PAGE_THEME_IDS);
 
-const AVAILABLE_THEMES: { id: ThemeId; name: string }[] = [
-  { id: 'minimal', name: 'Minimal' },
-  { id: 'bold', name: 'Bold' },
-  { id: 'advertorial', name: 'Advertorial' },
-  { id: 'funnel', name: 'Funnel' },
-  { id: 'editorial', name: 'Editorial' },
-  { id: 'ad-funnel', name: 'Ad Funnel' },
-  { id: 'conversion-pro', name: 'Conversion Pro' },
-  { id: 'classic', name: 'Classic' },
-  { id: 'gym', name: 'Gym' },
-  { id: 'organic', name: 'Organic' },
-  { id: 'gadget', name: 'Gadget' },
-  ...ZET_THEMES,
-];
-const AVAILABLE_THEME_IDS = new Set(AVAILABLE_THEMES.map((t) => t.id));
 
 // No generic design settings are seeded: until the merchant customises a
 // theme, `null` is returned and each theme's own designed defaults apply
@@ -35,7 +20,7 @@ const ALL_THEME_IDS = AVAILABLE_THEMES.map((t) => t.id);
 async function getOrCreateStoreTheme(storeId: ObjectId) {
   const db = getDb();
   const existing = await db.collection('store_themes').findOne({ storeId });
-  if (existing) return existing;
+  if (existing) return { ...existing, activeThemeId: activeThemeOf(existing) };
 
   const now = new Date();
   const doc = {
@@ -77,7 +62,7 @@ router.get('/active', requireAuth, async (req: AuthenticatedRequest, res) => {
 
 router.put('/active', requireAuth, async (req: AuthenticatedRequest, res) => {
   const { themeId } = req.body;
-  if (typeof themeId !== 'string' || !AVAILABLE_THEME_IDS.has(themeId as ThemeId)) {
+  if (typeof themeId !== 'string' || !AVAILABLE_THEME_IDS.has(themeId)) {
     res.status(400).json({ success: false, message: 'Unknown themeId' });
     return;
   }
@@ -94,7 +79,7 @@ router.put('/active', requireAuth, async (req: AuthenticatedRequest, res) => {
 
 router.put('/:themeId/settings', requireAuth, async (req: AuthenticatedRequest, res) => {
   const { themeId } = req.params;
-  if (!AVAILABLE_THEME_IDS.has(themeId as ThemeId)) {
+  if (!AVAILABLE_THEME_IDS.has(themeId)) {
     res.status(404).json({ success: false, message: 'Unknown theme' });
     return;
   }

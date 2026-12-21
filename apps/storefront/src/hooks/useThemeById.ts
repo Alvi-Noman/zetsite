@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ZET_THEME_IDS } from '@zetsite/shared/zetThemes';
-import type { ZetThemeId } from '@zetsite/shared';
 import type { Theme, ThemeId } from '@zetsite/theme-kit';
 
 // Dynamic imports so Vite emits one chunk per theme package — a tenant's
@@ -20,8 +18,6 @@ const THEME_LOADERS: Record<ThemeId, () => Promise<Theme>> = {
   gym: () => import('@zetsite/theme-gym').then((m) => m.gymTheme),
   organic: () => import('@zetsite/theme-organic').then((m) => m.organicTheme),
   gadget: () => import('@zetsite/theme-gadget').then((m) => m.gadgetTheme),
-  // One package, so one download, for all of zetsite's industry themes.
-  ...(Object.fromEntries(ZET_THEME_IDS.map((id) => [id, () => import('@zetsite/theme-zet').then((m) => m.zetThemes[id])])) as Record<ZetThemeId, () => Promise<Theme>>),
 };
 
 const loaded: Partial<Record<ThemeId, Theme>> = {};

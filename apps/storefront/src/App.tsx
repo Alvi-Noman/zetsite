@@ -11,7 +11,6 @@ import { LandingPage } from './pages/LandingPage';
 import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
 import { PopupRenderer } from './components/PopupRenderer';
 import { StoreLayout, StoreShellProvider } from './components/StoreLayout';
-import { SearchPage } from './pages/SearchPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 
@@ -141,14 +140,6 @@ export default function App({ initialSlug, onLive }: { initialSlug?: string; onL
           element={
             <StoreLayout storeSlug={storeSlug}>
               <CollectionPage storeSlug={storeSlug} />
-            </StoreLayout>
-          }
-        />
-        <Route
-          path="/search"
-          element={
-            <StoreLayout storeSlug={storeSlug}>
-              <SearchPage storeSlug={storeSlug} />
             </StoreLayout>
           }
         />

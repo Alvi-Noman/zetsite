@@ -15,10 +15,6 @@
     "./landingThemes": {
       "types": "./src/landingThemes.d.ts",
       "import": "./src/landingThemes.js"
-    },
-    "./zetThemes": {
-      "types": "./src/zetThemes.d.ts",
-      "import": "./src/zetThemes.js"
     }
   },
   "types": "./src/types/index.d.ts",

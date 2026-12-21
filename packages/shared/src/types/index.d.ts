@@ -1,37 +1,4 @@
-export type ThemeId = 'minimal' | 'bold' | 'advertorial' | 'funnel' | 'editorial' | 'ad-funnel' | 'conversion-pro' | 'product-launch' | 'lookbook' | 'classic' | 'gym' | 'organic' | 'gadget' | ZetThemeId;
-
-/** Zetsite's own industry themes (packages/theme-zet). */
-export type ZetThemeId =
-  | 'zet-gadget'
-  | 'zet-fashion'
-  | 'zet-shoes'
-  | 'zet-fit'
-  | 'zet-cover'
-  | 'zet-china'
-  | 'zet-beauty'
-  | 'zet-home'
-  | 'zet-kids'
-  | 'zet-food'
-  | 'zet-bags'
-  | 'zet-mart'
-  | 'zet-modest'
-  | 'zet-jewel'
-  | 'zet-attar'
-  | 'zet-books'
-  | 'zet-grocery'
-  | 'zet-auto'
-  | 'zet-furniture'
-  | 'zet-plants'
-  | 'zet-watch'
-  | 'zet-computer'
-  | 'zet-electric'
-  | 'zet-pets'
-  | 'zet-cake'
-  | 'zet-craft'
-  | 'zet-gift'
-  | 'zet-sports'
-  | 'zet-islamic'
-  | 'zet-tools';
+export type ThemeId = 'minimal' | 'bold' | 'advertorial' | 'funnel' | 'editorial' | 'ad-funnel' | 'conversion-pro' | 'product-launch' | 'lookbook' | 'classic' | 'gym' | 'organic' | 'gadget';
 export type LandingPageThemeId = 'product-launch' | 'lookbook';
 export interface SectionVisibility {
     desktop: boolean;

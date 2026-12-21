@@ -67,12 +67,6 @@ In short:
   page. Any new image setting uses `ImageField`, or `MediaPicker` for several
   files; don't post to `/uploads` directly. Deleting a library entry never
   deletes the file, since pages and other stores may share it.
-- Industry themes: `packages/theme-zet` holds all 30 "Zet" themes (`zet-shoes`,
-  `zet-food`...). They share one set of sections; a theme is an id in
-  `packages/shared/src/zetThemes.js`, a row in `src/looks.ts` (colours and
-  layout) and example content in `src/content/`. Add a new industry there
-  rather than as a new package. Example content is only exported from
-  `@zetsite/theme-zet/builder`; the storefront must never import it.
 - Production deploy: zetsite shares one VPS and one Caddy instance with a
   separate product (zetsales) — see
   [`infra/edge-ask-gateway/README.md`](infra/edge-ask-gateway/README.md)

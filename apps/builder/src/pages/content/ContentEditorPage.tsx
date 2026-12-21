@@ -38,8 +38,7 @@ import type {
 import { LANDING_PAGE_THEMES, LANDING_PAGE_THEME_RENDERERS, DEFAULT_LANDING_PAGE_THEME_ID } from '@zetsite/shared/landingThemes';
 import type { Theme } from '@zetsite/theme-kit';
 import { mergeGlobalSettings, renderSections } from '@zetsite/theme-kit';
-import { sampleStoreName, THEMES, STARTER_TEMPLATES, type StarterTemplate } from '@/lib/themes';
-import { ZET_THEMES } from '@zetsite/shared/zetThemes';
+import { THEMES, STARTER_TEMPLATES, type StarterTemplate } from '@/lib/themes';
 import { api } from '@/lib/api';
 import { buildStorefrontUrl } from '@/lib/storefrontLink';
 import { useAuth } from '@/context/AuthContext';
@@ -565,12 +564,11 @@ export default function ContentEditorPage() {
   /** Instantiates a starter template, personalised with the merchant's real store name. */
   function templateToSections(template: StarterTemplate): PageSection[] {
     const storeName = user?.store?.name?.trim();
-    const sampleName = sampleStoreName(template);
     return template.sections.map((s) => {
       const settings = { ...s.settings };
       if (storeName && s.type === 'header' && 'storeName' in settings) settings.storeName = storeName;
       if (storeName && s.type === 'footer' && typeof settings.text === 'string') {
-        settings.text = sampleName && settings.text === sampleName ? storeName : `${storeName}. All rights reserved.`;
+        settings.text = `${storeName}. All rights reserved.`;
       }
       return {
         id: crypto.randomUUID(),
@@ -758,17 +756,10 @@ export default function ContentEditorPage() {
             </Select>
           ) : (
             <Select value={activeThemeId} onChange={(e) => changeTheme(e.target.value as ThemeId)}>
-              {[
-                { label: 'By industry', themes: ZET_THEMES },
-                { label: 'By style', themes: THEME_OPTIONS },
-              ].map((g) => (
-                <optgroup key={g.label} label={g.label}>
-                  {g.themes.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} theme
-                    </option>
-                  ))}
-                </optgroup>
+              {THEME_OPTIONS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} theme
+                </option>
               ))}
             </Select>
           )}
