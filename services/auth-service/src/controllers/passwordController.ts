@@ -61,7 +61,7 @@ export async function forgotPassword(req: Request, res: Response) {
     return;
   }
   if (!emailReady()) {
-    console.error('Password reset asked for, but SMTP_HOST is not set, so no email can be sent.');
+    console.error('Password reset asked for, but RESEND_API_KEY is not set, so no email can be sent.');
     res.status(503).json({ success: false, message: 'We can’t send emails right now. Please contact zetsite support.' });
     return;
   }

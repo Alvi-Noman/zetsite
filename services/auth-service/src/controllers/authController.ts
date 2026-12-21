@@ -4,6 +4,7 @@ import { ObjectId } from 'mongodb';
 import jwt from 'jsonwebtoken';
 import { env } from '@zetsite/config/validateEnv';
 import { getDb } from '../utils/db.js';
+import { claimSignupCode, EMAIL_PATTERN } from './signupCodeController.js';
 import type { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { isDomainConnected } from './domainController.js';
 import { findStoreBySubdomain, isSubdomainTaken, serializeStore, slugify, subdomainProblem, uniqueSubdomain } from '../utils/storeHosts.js';
@@ -163,9 +164,9 @@ function clearAuthCookie(res: Response) {
 
 export async function signup(req: Request, res: Response) {
   try {
-    const { email, password, storeName, subdomain } = req.body;
+    const { email, password, storeName, subdomain, code } = req.body;
 
-    if (!email || !password || !storeName) {
+    if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim()) || !password || !storeName) {
       res
         .status(400)
         .json({ success: false, message: 'Email, password, and store name are required' });
@@ -181,7 +182,7 @@ export async function signup(req: Request, res: Response) {
     }
 
     const db = getDb();
-    const normalizedEmail = email.toLowerCase();
+    const normalizedEmail = email.trim().toLowerCase();
     const existing = await db.collection('users').findOne({ email: normalizedEmail });
     if (existing) {
       res.status(400).json({ success: false, message: 'Email is already registered' });
@@ -205,6 +206,14 @@ export async function signup(req: Request, res: Response) {
     } else {
       slug = await uniqueSubdomain(db, slugify(storeName));
     }
+
+    // Last, so a code is only used up when the store will really be made.
+    const wrongCode = await claimSignupCode(normalizedEmail, code);
+    if (wrongCode) {
+      res.status(wrongCode.status).json({ success: false, expired: wrongCode.expired, message: wrongCode.message });
+      return;
+    }
+
     const storeResult = await db.collection('stores').insertOne({
       name: storeName.trim(),
       slug,
@@ -218,6 +227,7 @@ export async function signup(req: Request, res: Response) {
       email: normalizedEmail,
       password: hashedPassword,
       storeId: storeResult.insertedId,
+      emailVerifiedAt: new Date(),
       createdAt: new Date(),
     });
 

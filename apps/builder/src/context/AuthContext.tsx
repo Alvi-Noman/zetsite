@@ -26,7 +26,7 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string, storeName: string, subdomain?: string) => Promise<void>;
+  signup: (email: string, password: string, storeName: string, code: string, subdomain?: string) => Promise<void>;
   /** Sets a new password from an emailed link, and logs in. */
   resetPassword: (token: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -60,8 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(res.data.user);
   }
 
-  async function signup(email: string, password: string, storeName: string, subdomain?: string) {
-    const res = await api.post('/auth/signup', { email, password, storeName, ...(subdomain ? { subdomain } : {}) });
+  async function signup(email: string, password: string, storeName: string, code: string, subdomain?: string) {
+    const res = await api.post('/auth/signup', { email, password, storeName, code, ...(subdomain ? { subdomain } : {}) });
     queryClient.clear();
     setUser(res.data.user);
   }

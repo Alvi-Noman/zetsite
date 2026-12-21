@@ -29,6 +29,8 @@ export async function connectDb() {
   await db.collection('password_resets').createIndex({ tokenHash: 1 }, { unique: true });
   await db.collection('password_resets').createIndex({ userId: 1 });
   await db.collection('password_resets').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  await db.collection('signup_codes').createIndex({ email: 1 }, { unique: true });
+  await db.collection('signup_codes').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 }
 
 export function getDb() {
