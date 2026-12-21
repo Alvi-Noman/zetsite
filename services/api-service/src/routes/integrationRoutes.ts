@@ -12,7 +12,7 @@ import { ObjectId } from 'mongodb';
 import { requireIntegrationToken, type IntegrationScopedRequest } from '../middleware/integrationAuthMiddleware.js';
 import { getDb } from '../utils/db.js';
 import { createUniqueHandle } from '../utils/slugify.js';
-import { buildProductFields, mergeProductUpdate, serializeProduct, simpleStockOf, UNCOUNTED_FROM, UNCOUNTED_STOCK } from '../services/productService.js';
+import { buildProductFields, mergeProductUpdate, serializeProduct, simpleStockOf, UNCOUNTED_FROM, UNCOUNTED_STOCK, withSkus } from '../services/productService.js';
 import { serializeIntegrationOrder } from '../services/integrationOrder.js';
 import { serializeIntegrationCheckout } from '../services/integrationCheckout.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
@@ -69,9 +69,9 @@ router.post('/products', requireIntegrationToken, async (req: IntegrationScopedR
   const urls = await urlsOr503(req, res);
   if (!urls) return;
   try {
-    const fields = buildProductFields(withLocalUrls(req.body));
     const db = getDb();
     const storeId = new ObjectId(req.integration!.storeId);
+    const fields = await withSkus(db, storeId, buildProductFields(withLocalUrls(req.body)));
     const handle = await createUniqueHandle(db, 'products', storeId, fields.title);
     const now = new Date();
     const result = await db.collection('products').insertOne({ storeId, handle, ...fields, createdAt: now, updatedAt: now });
@@ -104,7 +104,7 @@ router.patch('/products/:id', requireIntegrationToken, async (req: IntegrationSc
       if (!current) break;
       result = await db.collection('products').findOneAndUpdate(
         current.variants ? { ...filter, variants: current.variants } : filter,
-        { $set: { ...buildProductFields(mergeProductUpdate(current, body)), updatedAt: new Date() } },
+        { $set: { ...(await withSkus(db, storeId, buildProductFields(mergeProductUpdate(current, body)), current._id)), updatedAt: new Date() } },
         { returnDocument: 'after' },
       );
     }

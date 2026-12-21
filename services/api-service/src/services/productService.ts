@@ -1,7 +1,8 @@
 // Shared by the admin product routes (productRoutes.ts, cookie-authed) and
 // the external integration routes (integrationRoutes.ts, token-authed) so
 // both validate/serialize products identically instead of drifting apart.
-import { ObjectId } from 'mongodb';
+import { ObjectId, type Db } from 'mongodb';
+import { productSku, variantSku } from '@zetsite/shared/sku';
 
 export interface ProductOption {
   name: string;
@@ -171,6 +172,41 @@ export function buildProductFields(body: any) {
     ...(body && 'available' in body ? { available: cleanVariants.length === 0 ? parseSimpleStock(available) : null } : {}),
     collections: cleanCollections,
   };
+}
+
+/** A product SKU no other product in the store has, starting with the store's name. */
+export async function newProductSku(db: Db, storeId: ObjectId, title: string, productId?: ObjectId): Promise<string> {
+  const store = await db.collection('stores').findOne({ _id: storeId }, { projection: { name: 1 } });
+  let sku = productSku(title, store?.name);
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const clash = await db
+      .collection('products')
+      .findOne({ storeId, sku, ...(productId ? { _id: { $ne: productId } } : {}) }, { projection: { _id: 1 } });
+    if (!clash) break;
+    sku = productSku(title, store?.name);
+  }
+  return sku;
+}
+
+/**
+ * Gives the product and each of its variants a SKU when it has none (see
+ * @zetsite/shared/sku), whoever saved it: the admin, a spreadsheet, zetsales.
+ * SKUs already set are never changed. Fills `fields` in and returns it.
+ */
+export async function withSkus<T extends { title?: string; sku?: string; options?: ProductOption[]; variants?: Variant[] }>(
+  db: Db,
+  storeId: ObjectId,
+  fields: T,
+  productId?: ObjectId,
+): Promise<T> {
+  const variants = fields.variants ?? [];
+  if (fields.sku?.trim() && variants.every((v) => v.sku?.trim())) return fields;
+  if (!fields.sku?.trim()) fields.sku = await newProductSku(db, storeId, fields.title ?? '', productId);
+  const taken = new Set(variants.flatMap((v) => (v.sku?.trim() ? [v.sku.trim().toLowerCase()] : [])));
+  for (const v of variants) {
+    if (!v.sku?.trim()) v.sku = variantSku(fields.sku!, v.values, fields.options ?? [], taken);
+  }
+  return fields;
 }
 
 const variantKey = (values: unknown) => (Array.isArray(values) ? values.join('\u0001') : '');

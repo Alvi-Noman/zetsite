@@ -82,7 +82,10 @@ export default function ProductsPage() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (products ?? []).filter(
-      (p) => (!low || isLow(p)) && (!category || p.category === category) && (!q || `${p.title} ${p.category}`.toLowerCase().includes(q)),
+      (p) =>
+        (!low || isLow(p)) &&
+        (!category || p.category === category) &&
+        (!q || [p.title, p.category, p.sku, ...p.variants.map((v) => v.sku)].join(' ').toLowerCase().includes(q)),
     );
   }, [products, query, low, category]);
 
@@ -172,7 +175,7 @@ export default function ProductsPage() {
             />
             <div className="relative min-w-[180px] flex-1">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-tertiary" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search products" aria-label="Search products" className="h-[42px] pl-9" />
+              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or SKU" aria-label="Search products by name or SKU" className="h-[42px] pl-9" />
             </div>
             <div className="flex gap-1">
               <IconButton aria-label="Grid view" aria-pressed={layout === 'grid'} onClick={() => chooseLayout('grid')} className={clsx('h-10 w-10', layout === 'grid' && 'bg-surface-selected text-ink')}>

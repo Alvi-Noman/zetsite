@@ -7,7 +7,8 @@ import { createUniqueHandle } from '../utils/slugify.js';
 import { media as library, type MediaDoc } from '../utils/media.js';
 import { fetchRemoteFile } from '../utils/fetchRemote.js';
 import { saveFile } from './fileService.js';
-import { buildProductFields, UNCOUNTED_FROM, type ProductOption, type StockEdit, type Variant } from './productService.js';
+import { buildProductFields, newProductSku, UNCOUNTED_FROM, withSkus, type ProductOption, type StockEdit, type Variant } from './productService.js';
+import { variantSku } from '@zetsite/shared/sku';
 
 export const MAX_PRODUCTS = 25;
 const MAX_IMAGES = 50;
@@ -205,10 +206,18 @@ export async function importProduct(db: Db, storeId: ObjectId, input: unknown): 
 
   const now = new Date();
   if (!current) {
-    const fields = buildProductFields({ ...set, variants: added });
+    const fields = await withSkus(db, storeId, buildProductFields({ ...set, variants: added }));
     const handle = await createUniqueHandle(db, 'products', storeId, fields.title);
     const { insertedId } = await products.insertOne({ storeId, handle, ...fields, createdAt: now, updatedAt: now }, { ignoreUndefined: true });
     return { created: true, product: await products.findOne({ _id: insertedId }), warnings, edits: [] };
+  }
+
+  // New variants get SKUs from the product's, which it gets too if it has none.
+  if (added.some((v) => !v.sku?.trim())) {
+    let base = (set.sku as string | undefined)?.trim() || current.sku?.trim();
+    if (!base) base = set.sku = await newProductSku(db, storeId, String(set.title ?? current.title), current._id);
+    const taken = new Set<string>([...variants, ...added].flatMap((v) => (v.sku?.trim() ? [v.sku.trim().toLowerCase()] : [])));
+    for (const v of added) if (!v.sku?.trim()) v.sku = variantSku(base, v.values, options, taken);
   }
 
   // One value at a time, so an order taking stock in the same moment isn't undone.

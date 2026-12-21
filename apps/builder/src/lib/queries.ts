@@ -47,7 +47,8 @@ export interface ProductRow {
   price?: number | null;
   category: string;
   media: { url: string; type: string; variants?: ImageVariants }[];
-  variants: { available?: number }[];
+  sku?: string;
+  variants: { available?: number; sku?: string }[];
   /** Stock of a product without options; null when it isn't counted. */
   available?: number | null;
 }

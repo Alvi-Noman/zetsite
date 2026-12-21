@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { getDb } from '../utils/db.js';
 import { createUniqueHandle } from '../utils/slugify.js';
-import { applyStockEdits, buildProductFields, serializeProduct, type StockEdit } from '../services/productService.js';
+import { applyStockEdits, buildProductFields, serializeProduct, withSkus, type StockEdit } from '../services/productService.js';
 import { importProduct, ImportError, MAX_PRODUCTS } from '../services/productImport.js';
 import { importFromLink, LinkError, saveDraftPictures } from '../services/linkImport.js';
 import { scheduleCatalogSync } from '../utils/metaCatalog.js';
@@ -168,10 +168,9 @@ router.post('/import', requireAuth, importLimiter, async (req: AuthenticatedRequ
 
 router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const fields = buildProductFields(req.body);
-
     const db = getDb();
     const storeId = new ObjectId(req.user!.storeId);
+    const fields = await withSkus(db, storeId, buildProductFields(req.body));
     const handle = await createUniqueHandle(db, 'products', storeId, fields.title);
     const now = new Date();
     const result = await db.collection('products').insertOne({
@@ -213,7 +212,7 @@ router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
       };
       result = await db.collection('products').findOneAndUpdate(
         unchanged,
-        { $set: { ...buildProductFields(edited.body), updatedAt: new Date() } },
+        { $set: { ...(await withSkus(db, storeId, buildProductFields(edited.body), current._id)), updatedAt: new Date() } },
         { returnDocument: 'after' },
       );
     }

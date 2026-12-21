@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { productSku, variantSku } from '@zetsite/shared/sku';
+import { useAuth } from '@/context/AuthContext';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { isUncounted } from '@/lib/stock';
@@ -50,6 +52,10 @@ export default function ProductFormPage() {
   const [price, setPrice] = useState('');
   const [compareAtPrice, setCompareAtPrice] = useState('');
   const [sku, setSku] = useState('');
+  // Read by newVariantSku, which may run twice before the form re-renders.
+  const skuRef = useRef('');
+  skuRef.current = sku;
+  const store = useAuth().user?.store;
   // Stock of a product without options. Empty means it isn't counted: no limit on orders.
   const [stock, setStock] = useState('');
   const [stockWas, setStockWas] = useState<number | null>(null);
@@ -134,6 +140,15 @@ export default function ProductFormPage() {
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [importDraftId]);
+
+  /** A SKU for a new variant: the product's SKU, made now if it has none, and a code for each value. */
+  function newVariantSku(values: string[], opts: VariantOption[], taken: Set<string>) {
+    if (!skuRef.current.trim()) {
+      skuRef.current = productSku(title, store?.name);
+      setSku(skuRef.current);
+    }
+    return variantSku(skuRef.current.trim(), values, opts, taken);
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -310,13 +325,20 @@ export default function ProductFormPage() {
 
         <Card className="p-5">
           <h3 className="mb-3 text-sm font-medium text-ink-secondary">Inventory (Optional)</h3>
-          <label className="mb-1 block text-sm text-ink-secondary">SKU</label>
-          <Input
-            type="text"
-            value={sku}
-            onChange={(e) => setSku(e.target.value)}
-            className="max-w-xs"
-          />
+          {variantRows.length > 0 ? (
+            <p className="text-sm text-ink-secondary">Each variant has its own SKU and stock. Set them under Variants.</p>
+          ) : (
+            <>
+              <label className="mb-1 block text-sm text-ink-secondary">SKU</label>
+              <Input
+                type="text"
+                value={sku}
+                onChange={(e) => setSku(e.target.value)}
+                placeholder="Made for you when you save"
+                className="max-w-xs"
+              />
+            </>
+          )}
           {variantRows.length === 0 && (
             <div className="mt-4">
               <label className="mb-1 block text-sm text-ink-secondary">Stock</label>
@@ -342,6 +364,7 @@ export default function ProductFormPage() {
             initialOptions={initialOptions}
             initialVariants={initialVariants}
             media={media}
+            newSku={newVariantSku}
             onChange={(o, v) => {
               setOptions(o);
               setVariantRows(v);

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { GripVertical, Trash2, Plus, Image as ImageIcon } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, GripVertical, Trash2, Plus, Image as ImageIcon } from 'lucide-react';
 import clsx from 'clsx';
 import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -47,6 +47,8 @@ interface VariantsEditorProps {
   initialOptions: VariantOption[];
   initialVariants: InitialVariant[];
   media: MediaFile[];
+  /** A SKU for a variant that has just appeared; `taken` holds the product's SKUs in lower case. */
+  newSku: (values: string[], options: VariantOption[], taken: Set<string>) => string;
   onChange: (options: VariantOption[], variants: VariantRow[]) => void;
 }
 
@@ -152,6 +154,34 @@ function VariantImageCell({
   );
 }
 
+function PriceInput({
+  value,
+  placeholder,
+  label,
+  onChange,
+}: {
+  value: string;
+  placeholder: string;
+  label: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="relative w-28">
+      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-tertiary">৳</span>
+      <Input
+        type="number"
+        min="0"
+        step="0.01"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={label}
+        className="py-1.5 pl-5 text-sm"
+      />
+    </div>
+  );
+}
+
 /** One option value in the editor, dragged by its handle to set the order the store shows. */
 function ValueRow({
   id,
@@ -197,6 +227,7 @@ export default function VariantsEditor({
   initialOptions,
   initialVariants,
   media,
+  newSku,
   onChange,
 }: VariantsEditorProps) {
   const [options, setOptions] = useState<OptionState[]>(() =>
@@ -204,7 +235,8 @@ export default function VariantsEditor({
   );
   // Carts and orders point at a variant by its place in the list, so the saved
   // variants keep their order; dragging values only changes the order shoppers see.
-  const [savedOrder] = useState(() => new Map(initialVariants.map((v, i) => [v.values.join('|'), i])));
+  const savedOrder = useRef(new Map(initialVariants.map((v, i) => [v.values.join('|'), i])));
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -223,13 +255,27 @@ export default function VariantsEditor({
   });
 
   const combos = cartesian(options);
+  const cleanOptions = options
+    .filter((o) => o.name.trim() && o.values.length > 0)
+    .map((o) => ({ name: o.name.trim(), values: o.values }));
 
   useEffect(() => {
-    const cleanOptions = options
-      .filter((o) => o.name.trim() && o.values.length > 0)
-      .map((o) => ({ name: o.name.trim(), values: o.values }));
+    // A variant that has just appeared gets a SKU straight away; the merchant can change it.
+    const fresh = combos.filter((combo) => !(combo.join('|') in variantData));
+    if (fresh.length) {
+      const taken = new Set(
+        combos.flatMap((combo) => {
+          const sku = variantData[combo.join('|')]?.sku.trim().toLowerCase();
+          return sku ? [sku] : [];
+        }),
+      );
+      const added: VariantDataMap = {};
+      for (const combo of fresh) added[combo.join('|')] = { ...EMPTY_VARIANT_DATA, sku: newSku(combo, cleanOptions, taken) };
+      setVariantData((prev) => ({ ...added, ...prev }));
+      return;
+    }
 
-    const place = (combo: string[]) => savedOrder.get(combo.join('|')) ?? Infinity;
+    const place = (combo: string[]) => savedOrder.current.get(combo.join('|')) ?? Infinity;
     const variants: VariantRow[] = [...combos]
       .sort((a, b) => place(a) - place(b))
       .map((combo) => {
@@ -282,6 +328,20 @@ export default function VariantsEditor({
   }
 
   function updateValueAt(id: string, index: number, value: string) {
+    // The variants with this value keep their price, stock, SKU, image and place in the saved list.
+    const option = options.find((o) => o.id === id);
+    const position = options.filter((o) => o.name.trim() && o.values.length > 0).findIndex((o) => o.id === id);
+    const from = option?.values[index];
+    if (option && position >= 0 && from !== undefined && from !== value && !option.values.includes(value)) {
+      const rename = (key: string) => {
+        const parts = key.split('|');
+        if (parts[position] !== from) return key;
+        parts[position] = value;
+        return parts.join('|');
+      };
+      setVariantData((prev) => Object.fromEntries(Object.entries(prev).map(([key, data]) => [rename(key), data])));
+      savedOrder.current = new Map([...savedOrder.current].map(([key, place]) => [rename(key), place]));
+    }
     setOptions((prev) =>
       prev.map((o) =>
         o.id === id ? { ...o, values: o.values.map((v, i) => (i === index ? value : v)) } : o,
@@ -309,6 +369,74 @@ export default function VariantsEditor({
       const current = prev[key] ?? EMPTY_VARIANT_DATA;
       return { ...prev, [key]: { ...current, image: url } };
     });
+  }
+
+  /** Sets a field on every variant of a group, as Shopify's group rows do. */
+  function updateGroup(members: string[][], patch: Partial<VariantData>) {
+    setVariantData((prev) => {
+      const next = { ...prev };
+      for (const combo of members) {
+        const key = combo.join('|');
+        next[key] = { ...(prev[key] ?? EMPTY_VARIANT_DATA), ...patch };
+      }
+      return next;
+    });
+  }
+
+  function toggleGroup(value: string) {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(value)) next.delete(value);
+      else next.add(value);
+      return next;
+    });
+  }
+
+  // With two or more options, variants are grouped by the first one's value (all the Cherry Red ones).
+  const groups =
+    cleanOptions.length >= 2
+      ? cleanOptions[0].values.map((value) => [value, combos.filter((c) => c[0] === value)] as const).filter(([, members]) => members.length > 0)
+      : null;
+
+  function variantRow(combo: string[], label: string, nested: boolean) {
+    const key = combo.join('|');
+    const data = variantData[key] ?? EMPTY_VARIANT_DATA;
+    return (
+      <tr key={key} className="border-t border-border">
+        <td className={clsx('py-2', nested ? 'pl-8 pr-3' : 'px-3')}>
+          <VariantImageCell image={data.image} media={media} onSelect={(url) => updateVariantImage(key, url)} />
+        </td>
+        <td className={clsx('py-2 text-ink', nested ? 'pl-8 pr-3' : 'px-3')}>{label}</td>
+        <td className="px-3 py-2">
+          <Input
+            value={data.sku}
+            onChange={(e) => updateVariantField(key, 'sku', e.target.value)}
+            placeholder="Made when you save"
+            aria-label={`SKU for ${combo.join(' / ')}`}
+            className="w-44 py-1.5 font-mono text-xs"
+          />
+        </td>
+        <td className="px-3 py-2">
+          <PriceInput
+            value={data.price}
+            placeholder="0.00"
+            label={`Price for ${combo.join(' / ')}`}
+            onChange={(v) => updateVariantField(key, 'price', v)}
+          />
+        </td>
+        <td className="px-3 py-2">
+          <Input
+            type="number"
+            min="0"
+            value={data.available}
+            onChange={(e) => updateVariantField(key, 'available', e.target.value)}
+            placeholder="Not counted"
+            aria-label={`Stock for ${combo.join(' / ')}`}
+            className="w-24 py-1.5 text-sm"
+          />
+        </td>
+      </tr>
+    );
   }
 
   return (
@@ -441,59 +569,77 @@ export default function VariantsEditor({
               <tr>
                 <th className="w-12 px-3 py-2 font-medium" />
                 <th className="px-3 py-2 font-medium">Variant</th>
+                <th className="px-3 py-2 font-medium">SKU</th>
                 <th className="px-3 py-2 font-medium">Price</th>
                 <th className="px-3 py-2 font-medium">Available</th>
               </tr>
             </thead>
             <tbody>
-              {combos.map((combo) => {
-                const key = combo.join('|');
-                const data = variantData[key] ?? EMPTY_VARIANT_DATA;
-                return (
-                  <tr key={key} className="border-t border-border">
-                    <td className="px-3 py-2">
-                      <VariantImageCell
-                        image={data.image}
-                        media={media}
-                        onSelect={(url) => updateVariantImage(key, url)}
-                      />
-                    </td>
-                    <td className="px-3 py-2 text-ink">{combo.join(' / ')}</td>
-                    <td className="px-3 py-2">
-                      <div className="relative w-28">
-                        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-tertiary">
-                          ৳
-                        </span>
-                        <Input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={data.price}
-                          onChange={(e) => updateVariantField(key, 'price', e.target.value)}
-                          placeholder="0.00"
-                          className="py-1.5 pl-5 text-sm"
-                        />
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <Input
-                        type="number"
-                        min="0"
-                        value={data.available}
-                        onChange={(e) => updateVariantField(key, 'available', e.target.value)}
-                        placeholder="Not counted"
-                        className="w-28 py-1.5 text-sm"
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
+              {groups
+                ? groups.map(([value, members]) => {
+                    const open = openGroups.has(value);
+                    const datas = members.map((c) => variantData[c.join('|')] ?? EMPTY_VARIANT_DATA);
+                    const shared = (field: 'price' | 'available') => (datas.every((d) => d[field] === datas[0][field]) ? datas[0][field] : null);
+                    const price = shared('price');
+                    const available = shared('available');
+                    const Chevron = open ? ChevronDown : ChevronRight;
+                    return (
+                      <Fragment key={value}>
+                        <tr className="border-t border-border bg-surface-secondary">
+                          <td className="px-3 py-2">
+                            <VariantImageCell
+                              image={datas[0].image}
+                              media={media}
+                              onSelect={(url) => updateGroup(members, { image: url })}
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <button
+                              type="button"
+                              aria-expanded={open}
+                              onClick={() => toggleGroup(value)}
+                              className="flex items-center gap-1.5 text-left text-ink hover:text-link"
+                            >
+                              <Chevron size={14} className="shrink-0 text-ink-tertiary" />
+                              <span className="font-medium">{value}</span>
+                              <span className="text-xs text-ink-tertiary">
+                                {members.length} {members.length === 1 ? 'variant' : 'variants'}
+                              </span>
+                            </button>
+                          </td>
+                          <td className="px-3 py-2" />
+                          <td className="px-3 py-2">
+                            <PriceInput
+                              value={price ?? ''}
+                              placeholder={price === null ? 'Mixed' : '0.00'}
+                              label={`Price for every ${value} variant`}
+                              onChange={(v) => updateGroup(members, { price: v })}
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <Input
+                              type="number"
+                              min="0"
+                              value={available ?? ''}
+                              onChange={(e) => updateGroup(members, { available: e.target.value })}
+                              placeholder={available === null ? 'Mixed' : 'Not counted'}
+                              aria-label={`Stock for every ${value} variant`}
+                              className="w-24 py-1.5 text-sm"
+                            />
+                          </td>
+                        </tr>
+                        {open && members.map((combo) => variantRow(combo, combo.slice(1).join(' / '), true))}
+                      </Fragment>
+                    );
+                  })
+                : combos.map((combo) => variantRow(combo, combo.join(' / '), false))}
             </tbody>
           </table>
           <div className="border-t border-border bg-surface-secondary px-3 py-2 text-xs text-ink-secondary">
-            Total inventory:{' '}
+            {combos.length} {combos.length === 1 ? 'variant' : 'variants'} · Total inventory:{' '}
             {combos.reduce((sum, c) => sum + (Number(variantData[c.join('|')]?.available) || 0), 0)}{' '}
             available
+            {groups ? ' · A price or stock typed on a group row goes to every variant in it.' : ''}
           </div>
         </div>
       )}
