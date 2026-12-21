@@ -15,6 +15,7 @@ import { activeThemeOf } from '../utils/storeThemes.js';
 import { codedPage, sanitizeCodedTheme } from '../utils/codedTheme.js';
 import { dispatchIntegrationWebhook } from '../utils/integrationWebhooks.js';
 import { serializeIntegrationOrder } from '../services/integrationOrder.js';
+import { serializeIntegrationCheckout } from '../services/integrationCheckout.js';
 import { simpleStockOf } from '../services/productService.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 import { recordHomepageSpeed } from '../utils/storefrontSpeed.js';
@@ -683,19 +684,7 @@ router.post('/:slug/abandoned-checkout', abandonedCheckoutLimiter, async (req: S
     { upsert: true, returnDocument: 'after' },
   );
   if (draft) {
-    dispatchIntegrationWebhook(storeId, 'checkouts/update', {
-      id: draft._id.toString(),
-      title: product.title ?? '',
-      image: product.media?.[0]?.url ?? null,
-      sku: variant?.sku || product.sku || null,
-      variantLabel: variant?.label ?? null,
-      quantity: cleanQuantity,
-      unitPrice,
-      customer: { name: cleanName, phone: cleanPhone, address: cleanAddress },
-      subtotal,
-      total,
-      createdAt: draft.createdAt,
-    });
+    dispatchIntegrationWebhook(storeId, 'checkouts/update', serializeIntegrationCheckout(draft, product));
   }
 
   res.status(204).end();

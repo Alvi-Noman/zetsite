@@ -14,6 +14,7 @@ import { getDb } from '../utils/db.js';
 import { createUniqueHandle } from '../utils/slugify.js';
 import { buildProductFields, mergeProductUpdate, serializeProduct, simpleStockOf, UNCOUNTED_FROM, UNCOUNTED_STOCK } from '../services/productService.js';
 import { serializeIntegrationOrder } from '../services/integrationOrder.js';
+import { serializeIntegrationCheckout } from '../services/integrationCheckout.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 import { scheduleCatalogSync } from '../utils/metaCatalog.js';
 import { undeliveredEvents } from '../utils/integrationWebhooks.js';
@@ -223,6 +224,32 @@ router.patch('/products/:id/stock', requireIntegrationToken, async (req: Integra
   }
   if (refused.length < changes.length) scheduleCatalogSync(storeId);
   res.json({ success: true, refused });
+});
+
+// Checkouts a shopper started but didn't finish (placing the order deletes them). zetsales reads
+// these when a store is connected or resynced; after that, `checkouts/*` events keep it current.
+router.get('/checkouts', requireIntegrationToken, async (req: IntegrationScopedRequest, res) => {
+  const db = getDb();
+  const storeId = new ObjectId(req.integration!.storeId);
+  const { page, skip, limit } = paginationFromQuery(req);
+  const urls = await urlsOr503(req, res);
+  if (!urls) return;
+
+  const [drafts, total] = await Promise.all([
+    db.collection('abandoned_checkouts').find({ storeId }).sort({ updatedAt: -1 }).skip(skip).limit(limit).toArray(),
+    db.collection('abandoned_checkouts').countDocuments({ storeId }),
+  ]);
+  const productIds = [...new Set(drafts.map((d) => d.productId).filter(Boolean).map(String))].map((id) => new ObjectId(id));
+  const products = await db.collection('products').find({ _id: { $in: productIds }, storeId }).toArray();
+  const productById = new Map(products.map((p) => [p._id.toString(), p]));
+
+  res.json({
+    success: true,
+    checkouts: drafts.map((d) => withFullUrls(serializeIntegrationCheckout(d, productById.get(String(d.productId))), urls)),
+    page,
+    total,
+    hasMore: skip + drafts.length < total,
+  });
 });
 
 router.get('/orders', requireIntegrationToken, async (req: IntegrationScopedRequest, res) => {
