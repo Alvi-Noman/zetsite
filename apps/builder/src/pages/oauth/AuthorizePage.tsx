@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { Button, Card } from '@/components/ui';
@@ -8,6 +8,11 @@ import { Button, Card } from '@/components/ui';
 // Approving mints a single-use code (integrationController.ts's `authorize`)
 // that zetsales' backend then exchanges server-to-server for a real access
 // token, the same shape as Shopify's own OAuth apps.
+//
+// The same screen serves "Continue with ZetSite" on zetsales' sign-in page
+// (purpose 'login'), which also signs the merchant in there. A merchant who
+// has already approved zetsales skips the click on later sign-ins, the way
+// "Sign in with Google" does.
 export default function AuthorizePage() {
   const [searchParams] = useSearchParams();
   const redirectUri = searchParams.get('redirect_uri') ?? '';
@@ -15,7 +20,10 @@ export default function AuthorizePage() {
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'approving'>('loading');
   const [storeName, setStoreName] = useState('');
+  const [email, setEmail] = useState('');
+  const [purpose, setPurpose] = useState<'connect' | 'login'>('connect');
   const [error, setError] = useState('');
+  const autoApproved = useRef(false);
 
   useEffect(() => {
     if (!redirectUri) {
@@ -27,6 +35,16 @@ export default function AuthorizePage() {
       .get('/auth/integrations/authorize-info', { params: { redirect_uri: redirectUri } })
       .then((res) => {
         setStoreName(res.data.storeName);
+        setEmail(res.data.email ?? '');
+        setPurpose(res.data.purpose === 'login' ? 'login' : 'connect');
+        if (res.data.purpose === 'login' && res.data.alreadyConnected) {
+          // Guarded: StrictMode runs this effect twice in development.
+          if (!autoApproved.current) {
+            autoApproved.current = true;
+            void approve();
+          }
+          return;
+        }
         setStatus('ready');
       })
       .catch((err) => {
@@ -59,6 +77,9 @@ export default function AuthorizePage() {
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <Card className="w-full max-w-sm p-6 text-center">
         {status === 'loading' && <p className="text-sm text-ink-secondary">Loading…</p>}
+        {status === 'approving' && purpose === 'login' && autoApproved.current && (
+          <p className="text-sm text-ink-secondary">Signing you in to ZetSales…</p>
+        )}
 
         {status === 'error' && (
           <>
@@ -66,19 +87,32 @@ export default function AuthorizePage() {
           </>
         )}
 
-        {(status === 'ready' || status === 'approving') && (
+        {(status === 'ready' || (status === 'approving' && !autoApproved.current)) && (
           <>
-            <h1 className="text-lg font-semibold text-ink">Connect ZetSales</h1>
-            <p className="mt-2 text-sm text-ink-secondary">
-              ZetSales wants to connect to <span className="font-medium text-ink">{storeName}</span>. This will let
-              ZetSales view and manage your products and orders, and keep them in sync automatically.
-            </p>
+            {purpose === 'login' ? (
+              <>
+                <h1 className="text-lg font-semibold text-ink">Continue to ZetSales</h1>
+                <p className="mt-2 text-sm text-ink-secondary">
+                  Sign in to ZetSales as <span className="font-medium text-ink">{email}</span> and connect{' '}
+                  <span className="font-medium text-ink">{storeName}</span>. ZetSales will import your products and
+                  orders and keep them in sync automatically.
+                </p>
+              </>
+            ) : (
+              <>
+                <h1 className="text-lg font-semibold text-ink">Connect ZetSales</h1>
+                <p className="mt-2 text-sm text-ink-secondary">
+                  ZetSales wants to connect to <span className="font-medium text-ink">{storeName}</span>. This will let
+                  ZetSales view and manage your products and orders, and keep them in sync automatically.
+                </p>
+              </>
+            )}
             <div className="mt-6 flex items-center justify-center gap-3">
               <Button variant="secondary" onClick={deny} disabled={status === 'approving'}>
                 Cancel
               </Button>
               <Button variant="primary" onClick={approve} disabled={status === 'approving'}>
-                {status === 'approving' ? 'Connecting…' : 'Approve'}
+                {status === 'approving' ? 'Connecting…' : purpose === 'login' ? 'Continue' : 'Approve'}
               </Button>
             </div>
           </>

@@ -30,6 +30,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
       # ZetSales integration (Settings > Connected apps) — see .env.example for what each does.
       ZETSALES_REDIRECT_URI: ${ZETSALES_REDIRECT_URI:-}
+      ZETSALES_LOGIN_REDIRECT_URI: ${ZETSALES_LOGIN_REDIRECT_URI:-}
       ZETSALES_INTEGRATION_SECRET: ${ZETSALES_INTEGRATION_SECRET:-}
     working_dir: /app/services/auth-service
     ports:

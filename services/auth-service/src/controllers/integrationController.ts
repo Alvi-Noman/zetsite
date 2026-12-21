@@ -16,9 +16,20 @@ function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+// Two fixed callbacks on zetsales' side: one for connecting a store from inside zetsales
+// (ZETSALES_REDIRECT_URI), one for "Continue with ZetSite" on its sign-in page
+// (ZETSALES_LOGIN_REDIRECT_URI), which also signs the merchant in there.
+type Purpose = 'connect' | 'login';
+
+function redirectPurpose(redirectUri: string): Purpose | null {
+  if (!redirectUri) return null;
+  if (redirectUri === process.env.ZETSALES_REDIRECT_URI) return 'connect';
+  if (redirectUri === process.env.ZETSALES_LOGIN_REDIRECT_URI) return 'login';
+  return null;
+}
+
 function isAllowedRedirectUri(redirectUri: string): boolean {
-  const allowed = process.env.ZETSALES_REDIRECT_URI;
-  return !!allowed && redirectUri === allowed;
+  return redirectPurpose(redirectUri) !== null;
 }
 
 function serializeConnection(doc: any) {
@@ -44,7 +55,18 @@ export async function authorizeInfo(req: AuthenticatedRequest, res: Response) {
     res.status(400).json({ success: false, message: 'No store found for this account' });
     return;
   }
-  res.json({ success: true, storeName: req.user!.store.name });
+  // Lets the consent screen skip the extra click when a merchant who already approved zetsales
+  // is just signing in there again.
+  const existing = await getDb()
+    .collection('integration_connections')
+    .findOne({ storeId: new ObjectId(req.user!.store.id), appId: 'zetsales', status: 'connected' }, { projection: { _id: 1 } });
+  res.json({
+    success: true,
+    storeName: req.user!.store.name,
+    email: req.user!.email,
+    purpose: redirectPurpose(redirectUri),
+    alreadyConnected: !!existing,
+  });
 }
 
 // Step 2: merchant clicks Approve on the consent screen — mint a single-use
@@ -66,6 +88,8 @@ export async function authorize(req: AuthenticatedRequest, res: Response) {
   await db.collection('integration_auth_codes').insertOne({
     code,
     storeId: new ObjectId(req.user!.store.id),
+    // Who approved, so zetsales can sign that person in (not just learn which store connected).
+    userId: new ObjectId(req.user!.id),
     redirectUri,
     used: false,
     createdAt: new Date(),
@@ -119,12 +143,19 @@ export async function token(req: Request, res: Response) {
     { upsert: true },
   );
 
+  // Codes minted before userId was recorded fall back to the store's owner.
+  const ownerId = authCode.userId ?? store.ownerId ?? null;
+  const owner = ownerId ? await db.collection('users').findOne({ _id: ownerId }, { projection: { email: 1 } }) : null;
+
   res.json({
     success: true,
     accessToken,
     storeId: store._id.toString(),
     storeName: store.name,
     storeSlug: store.slug,
+    // zetsite doesn't verify email addresses, so zetsales must not match accounts on `email`
+    // alone; `id` is the stable identity to link on.
+    owner: owner ? { id: owner._id.toString(), email: owner.email } : null,
   });
 }
 
