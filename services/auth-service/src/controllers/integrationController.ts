@@ -4,6 +4,7 @@
 // one static, trusted partner ("zetsales") rather than a full multi-tenant
 // OAuth-client registry, since these are two products the same person owns.
 import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';
 import { ObjectId } from 'mongodb';
 import { getDb } from '../utils/db.js';
@@ -133,16 +134,7 @@ export async function token(req: Request, res: Response) {
     return;
   }
 
-  const accessToken = TOKEN_PREFIX + crypto.randomBytes(32).toString('hex');
-  await db.collection('integration_connections').updateOne(
-    { storeId: store._id, appId: 'zetsales' },
-    {
-      $set: { accessTokenHash: hashToken(accessToken), status: 'connected' },
-      $setOnInsert: { storeId: store._id, appId: 'zetsales', createdAt: new Date() },
-      $unset: { revokedAt: '' },
-    },
-    { upsert: true },
-  );
+  const accessToken = await issueAccessToken(store._id);
 
   // Codes minted before userId was recorded fall back to the store's owner.
   const ownerId = authCode.userId ?? store.ownerId ?? null;
@@ -157,6 +149,63 @@ export async function token(req: Request, res: Response) {
     // zetsite doesn't verify email addresses, so zetsales must not match accounts on `email`
     // alone; `id` is the stable identity to link on.
     owner: owner ? { id: owner._id.toString(), email: owner.email } : null,
+  });
+}
+
+// Mints the store's zetsales access token, replacing (and so retiring) any earlier one.
+async function issueAccessToken(storeId: ObjectId): Promise<string> {
+  const accessToken = TOKEN_PREFIX + crypto.randomBytes(32).toString('hex');
+  await getDb()
+    .collection('integration_connections')
+    .updateOne(
+      { storeId, appId: 'zetsales' },
+      {
+        $set: { accessTokenHash: hashToken(accessToken), status: 'connected' },
+        $setOnInsert: { storeId, appId: 'zetsales', createdAt: new Date() },
+        $unset: { revokedAt: '' },
+      },
+      { upsert: true },
+    );
+  return accessToken;
+}
+
+function hasIntegrationSecret(req: Request): boolean {
+  const expected = process.env.ZETSALES_INTEGRATION_SECRET;
+  const given = req.headers['x-integration-secret'];
+  if (!expected || typeof given !== 'string' || given.length !== expected.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}
+
+// Server-to-server from zetsales' sign-in page, so a merchant's zetsite email and password work
+// there too: zetsite is the one account system. Gated by the shared secret, like `token`; zetsales
+// rate-limits its own sign-in. With issueToken it also hands over the store's access token, which
+// zetsales asks for only when it has to set the merchant up (correct password = their consent).
+export async function verifyCredentials(req: Request, res: Response) {
+  if (!hasIntegrationSecret(req)) {
+    res.status(401).json({ success: false, message: 'Invalid integration secret' });
+    return;
+  }
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!email || !password) {
+    res.status(400).json({ success: false, message: 'Email and password are required' });
+    return;
+  }
+
+  const db = getDb();
+  const user = await db.collection('users').findOne({ email });
+  if (!user?.password || !(await bcrypt.compare(password, user.password))) {
+    res.status(401).json({ success: false, message: 'Invalid email or password' });
+    return;
+  }
+
+  const store = user.storeId ? await db.collection('stores').findOne({ _id: user.storeId }) : null;
+  const accessToken = store && req.body?.issueToken === true ? await issueAccessToken(store._id) : null;
+  res.json({
+    success: true,
+    owner: { id: user._id.toString(), email: user.email },
+    store: store ? { id: store._id.toString(), name: store.name, slug: store.slug } : null,
+    accessToken,
   });
 }
 

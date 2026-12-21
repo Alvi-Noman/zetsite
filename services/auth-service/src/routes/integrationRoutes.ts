@@ -3,6 +3,7 @@ import {
   authorizeInfo,
   authorize,
   token,
+  verifyCredentials,
   listConnections,
   deleteConnection,
   registerWebhook,
@@ -21,6 +22,7 @@ router.delete('/connections/:id', requireAuth, deleteConnection);
 
 // Server-to-server — no cookie, gated by the shared X-Integration-Secret header.
 router.post('/token', token);
+router.post('/credentials', verifyCredentials);
 router.post('/webhooks', registerWebhook);
 router.delete('/connection', revokeByToken);
 
