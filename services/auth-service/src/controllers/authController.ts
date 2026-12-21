@@ -4,7 +4,7 @@ import { ObjectId } from 'mongodb';
 import jwt from 'jsonwebtoken';
 import { env } from '@zetsite/config/validateEnv';
 import { getDb } from '../utils/db.js';
-import { claimSignupCode, EMAIL_PATTERN } from './signupCodeController.js';
+import { claimCode, EMAIL_PATTERN } from '../utils/emailCodes.js';
 import type { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { isDomainConnected } from './domainController.js';
 import { findStoreBySubdomain, isSubdomainTaken, serializeStore, slugify, subdomainProblem, uniqueSubdomain } from '../utils/storeHosts.js';
@@ -208,7 +208,7 @@ export async function signup(req: Request, res: Response) {
     }
 
     // Last, so a code is only used up when the store will really be made.
-    const wrongCode = await claimSignupCode(normalizedEmail, code);
+    const wrongCode = await claimCode('signup', normalizedEmail, code);
     if (wrongCode) {
       res.status(wrongCode.status).json({ success: false, expired: wrongCode.expired, message: wrongCode.message });
       return;

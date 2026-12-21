@@ -11,7 +11,7 @@ import {
   checkSubdomain,
   changeSubdomain,
 } from '../controllers/authController.js';
-import { checkReset, forgotPassword, resetPassword } from '../controllers/passwordController.js';
+import { forgotPassword, resetPassword } from '../controllers/passwordController.js';
 import { sendSignupCode } from '../controllers/signupCodeController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 
@@ -25,7 +25,6 @@ router.post('/signup', limit(30), signup);
 router.post('/login', login);
 router.post('/logout', logout);
 router.post('/forgot-password', limit(10), forgotPassword);
-router.post('/reset-password/check', limit(60), checkReset);
 router.post('/reset-password', limit(20), resetPassword);
 
 router.get('/me', requireAuth, me);

@@ -35,7 +35,6 @@ function page<P extends object>(load: () => Promise<{ default: ComponentType<P> 
 
 const SignupPage = page(() => import('@/pages/SignupPage'));
 const ForgotPasswordPage = page(() => import('@/pages/ForgotPasswordPage'));
-const ResetPasswordPage = page(() => import('@/pages/ResetPasswordPage'));
 const HomePage = page(() => import('@/pages/HomePage'));
 const ProductsPage = page(() => import('@/pages/products/ProductsPage'));
 const ImportProductsPage = page(() => import('@/pages/products/ImportProductsPage'));
@@ -100,7 +99,8 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        {/* Old emailed reset links; resets use a code now. */}
+        <Route path="/reset-password" element={<Navigate to="/forgot-password" replace />} />
 
         {/* Full-screen theme editor — deliberately outside AdminLayout so it
             renders with none of the admin chrome (sidebar/topbar), matching
