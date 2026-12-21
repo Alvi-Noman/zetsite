@@ -5,6 +5,8 @@ import { Button, Textarea } from '@/components/ui';
 import { showToast } from '@/lib/toast';
 import { CodeError, importCode, type Imported } from './parse';
 
+type Parse<T> = (text: string, onPhoto: (done: number, total: number) => void) => Promise<T>;
+
 export async function copyText(text: string, done: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -14,8 +16,20 @@ export async function copyText(text: string, done: string) {
   }
 }
 
-/** Paste or drop a page's code. `onImport` gets it cleaned and checked. */
-export default function CodeInput({ action, disabled, onImport }: { action: string; disabled?: string; onImport: (page: Imported) => Promise<void> }) {
+/** Paste or drop a page's code. `onImport` gets it cleaned and checked by `parse` (a landing page's, unless given). */
+export default function CodeInput<T = Imported>({
+  action,
+  disabled,
+  parse = importCode as unknown as Parse<T>,
+  saving = 'Saving the page',
+  onImport,
+}: {
+  action: string;
+  disabled?: string;
+  parse?: Parse<T>;
+  saving?: string;
+  onImport: (page: T) => Promise<void>;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -26,8 +40,8 @@ export default function CodeInput({ action, disabled, onImport }: { action: stri
     setError(null);
     setBusy('Checking the code');
     try {
-      const page = await importCode(text, (done, total) => setBusy(`Saving picture ${done + 1} of ${total}`));
-      setBusy('Saving the page');
+      const page = await parse(text, (done, total) => setBusy(`Saving picture ${done + 1} of ${total}`));
+      setBusy(saving);
       await onImport(page);
     } catch (err: any) {
       if (!(err instanceof CodeError)) console.error(err);

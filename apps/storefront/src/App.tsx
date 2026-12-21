@@ -146,7 +146,7 @@ export default function App({ initialSlug, onLive }: { initialSlug?: string; onL
         <Route
           path="/cart"
           element={
-            <StoreLayout storeSlug={storeSlug}>
+            <StoreLayout storeSlug={storeSlug} codedPage="cart">
               {/* Dark text: stays readable whatever the theme's page colour. */}
               <div className="bg-white">
                 <CartPage storeSlug={storeSlug} />

@@ -60,6 +60,8 @@ const RecordingPage = page(() => import('@/pages/recordings/RecordingPage'));
 const ContentEditorPage = page(() => import('@/pages/content/ContentEditorPage'));
 const CodeEditorPage = page(() => import('@/pages/storefront/imported/CodeEditorPage'));
 const ImportCodePage = page(() => import('@/pages/storefront/imported/ImportCodePage'));
+const ImportThemePage = page(() => import('@/pages/storefront/imported/ImportThemePage'));
+const ThemeCodeEditorPage = page(() => import('@/pages/storefront/imported/ThemeCodeEditorPage'));
 const AuthorizePage = page(() => import('@/pages/oauth/AuthorizePage'));
 
 function usePreloadPages() {
@@ -121,6 +123,15 @@ export default function App() {
           }
         />
 
+        <Route
+          path="/storefront/theme-code"
+          element={
+            <ProtectedRoute>
+              <ThemeCodeEditorPage />
+            </ProtectedRoute>
+          }
+        />
+
         {/* OAuth consent screen a third-party app (zetsales) redirects the
             merchant's browser to — its own full-screen layout, not the admin
             chrome, matching Shopify's own app-install consent screens. */}
@@ -153,6 +164,7 @@ export default function App() {
           <Route path="/storefront" element={<ThemesPage />} />
           <Route path="/storefront/landing-pages" element={<LandingPagesPage />} />
           <Route path="/storefront/landing-pages/import" element={<ImportCodePage />} />
+          <Route path="/storefront/themes/create" element={<ImportThemePage />} />
           <Route path="/files" element={<FilesPage />} />
           <Route path="/recordings" element={<RecordingsPage />} />
           <Route path="/recordings/:id" element={<RecordingPage />} />

@@ -51,6 +51,17 @@ In short:
   note back as text **must** put `data-private` on that element, or it ends up
   in the recording. `recordings` and `recording_chunks` must stay out of
   server backups, which are kept for longer than 7 days.
+- Themes made with AI ("coded themes"): a merchant can import one HTML file
+  from Claude or Gemini as the whole store theme (Themes > Create with AI,
+  `apps/builder/src/pages/storefront/imported/Theme*`). It is split into
+  `data-zs-part` parts (`CodedTheme` in `@zetsite/shared`) and kept in the
+  `store_themes` doc as `coded.draft`/`coded.published`, with `codedActive`
+  saying the store uses it; `activeThemeId` stays as the fallback. The store
+  fills its `data-zs` tags with live products (`packages/theme-kit/src/coded.ts`,
+  run on the server with linkedom in `entry-server.tsx`) and puts its own buy
+  box, cart and checkout in (`apps/storefront/src/components/CodedStorePage.tsx`).
+  The tag list is the contract with the AI prompt (`themePrompt.ts`): change
+  both together.
 - Local dev: `docker compose up -d --build` runs the full stack (mongo,
   auth-service, api-service, builder, caddy). `apps/builder`'s nginx
   proxies `/api/v1/auth/*` to `auth-service` and `/api/*` to

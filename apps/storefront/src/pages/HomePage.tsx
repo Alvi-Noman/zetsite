@@ -3,6 +3,7 @@ import { currentSearch, renderSections } from '@zetsite/theme-kit';
 import { fetchPublishedPage, fetchPreviewPage, peekPublishedPage, type PublishedPage } from '../lib/api';
 import { useThemeById } from '../hooks/useThemeById';
 import { reportHomepageSpeed } from '../lib/reportSpeed';
+import { CodedStorePage } from '../components/CodedStorePage';
 
 const isPreview = () => !!new URLSearchParams(currentSearch()).get('preview');
 
@@ -10,7 +11,7 @@ export function HomePage({ storeSlug }: { storeSlug: string }) {
   const [data, setData] = useState<PublishedPage | null | undefined>(() =>
     isPreview() ? undefined : peekPublishedPage(storeSlug, 'home'),
   );
-  const theme = useThemeById(data === undefined ? undefined : (data?.themeId ?? 'minimal'));
+  const theme = useThemeById(data === undefined || data?.coded ? undefined : (data?.themeId ?? 'minimal'));
 
   useEffect(() => {
     let cancelled = false;
@@ -38,6 +39,8 @@ export function HomePage({ storeSlug }: { storeSlug: string }) {
   if (data === undefined) {
     return <div className="px-6 py-24 text-center text-neutral-400">Loading…</div>;
   }
+
+  if (data?.coded && !isPreview()) return <CodedStorePage storeSlug={storeSlug} page="home" />;
 
   if (data === null) {
     return (

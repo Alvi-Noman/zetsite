@@ -20,6 +20,7 @@ export * from './defaultHomepage.js';
 export * from './ExampleCards.js';
 export * from './sectionStyle.js';
 export * from './cart.js';
+export * from './coded.js';
 export * from './StoreHeader.js';
 export * from './StoreFooter.js';
 export * from './StoreProductPage.js';

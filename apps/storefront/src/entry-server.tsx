@@ -13,6 +13,17 @@ import { isLocalHost } from './lib/primaryRedirect';
 import { resolveStoreSlug } from './lib/resolveSlug';
 import { criticalCss, loadStylesheet } from './lib/criticalCss';
 import { attrsHtml, importedPageOf } from './lib/importedPage';
+import { parseHTML } from 'linkedom';
+import type { CodedPagePayload } from '@zetsite/shared';
+import { setHtmlParser } from './lib/codedHtml';
+
+// Coded themes are filled with the store's data here too (lib/codedHtml.ts).
+setHtmlParser((html) => {
+  const { document } = parseHTML('<!doctype html><html><body><div id="r"></div></body></html>');
+  const root = document.getElementById('r') as unknown as Element;
+  root.innerHTML = html;
+  return { root, html: () => root.innerHTML };
+});
 
 export interface ApiResponse {
   status: number;
@@ -172,7 +183,9 @@ function describe(route: string[], slug: string, data: Record<string, any>): { h
     return { head: { title: product.title, description: plainText(product.description, 160), image: product.media[0]?.url }, found: true };
   }
   if (kind === 'collections') {
-    const collection = data[`${base}collections/${handle}`]?.collection;
+    // A coded theme asks for more of the collection's products (`?limit=`).
+    const key = Object.keys(data).find((path) => path.split('?')[0] === `${base}collections/${handle}`);
+    const collection = key ? data[key]?.collection : undefined;
     return { head: { title: collection ? `${collection.name} – ${storeName}` : 'Collection not found' }, found: !!collection };
   }
   const titles: Record<string, string> = { cart: 'Your cart', checkout: 'Checkout', 'order-confirmed': 'Your order' };
@@ -183,7 +196,9 @@ function themesUsed(slug: string, data: Record<string, any>): ThemeId[] {
   const base = `${API}${slug}/`;
   const ids = new Set<ThemeId>();
   for (const [path, body] of Object.entries(data)) {
-    if (path === `${base}page/home` || path === `${base}theme`) ids.add(body?.themeId ?? 'minimal');
+    if (path === `${base}page/home` || path === `${base}theme`) {
+      if (!body?.coded) ids.add(body?.themeId ?? 'minimal');
+    }
     else if (path.startsWith(`${base}landing/`) && body && !importedPageOf((body as PublishedLandingPage).sections)) ids.add(LANDING_PAGE_THEME_RENDERERS[(body as PublishedLandingPage).themeId]);
   }
   return [...ids];
@@ -299,7 +314,9 @@ async function render(req: PageRequest, template: string, themeChunks: Record<st
   if (!entryTag || !entrySrc) throw new Error('No app script in index.html');
   const embedded = JSON.stringify({ ...state, slug, themes }).replace(/</g, '\\u003c');
   const landingPage = landingPath ? (data[landingPath] as PublishedLandingPage | null) : null;
-  const imported = landingPage ? importedPageOf(landingPage.sections) : null;
+  const codedKey = Object.keys(data).find((path) => path.startsWith(`${API}${slug}/coded/`) && data[path]?.page);
+  const coded = codedKey ? (data[codedKey].page as CodedPagePayload) : null;
+  const imported = (landingPage ? importedPageOf(landingPage.sections) : null) ?? coded;
   // An imported page brings its own styles. The store's stylesheet is only
   // downloaded, switched off, for the order form (see components/Isolated.tsx).
   const shell = imported

@@ -6,6 +6,7 @@ import { fetchPublishedPage, peekLandingPage, peekPublishedPage } from '../lib/a
 import { importedPageOf } from '../lib/importedPage';
 import { Isolated } from './Isolated';
 import { useThemeById } from '../hooks/useThemeById';
+import { CodedStorePage } from './CodedStorePage';
 
 /**
  * Store-wide "chrome" for every non-home page (product, collection, cart):
@@ -25,6 +26,8 @@ interface StoreShell {
   accentColor: string;
   storeName: string;
   logoUrl: string;
+  /** The store uses a coded theme, which draws its own header and footer. */
+  coded: boolean;
 }
 
 const ShellContext = createContext<StoreShell | null>(null);
@@ -50,10 +53,11 @@ export function StoreShellProvider({ storeSlug, children }: { storeSlug: string;
   const [sections, setSections] = useState<PageSection[]>(embedded?.sections ?? []);
   const [accentColor, setAccentColor] = useState(embedded?.globalSettings?.colors?.primary ?? '#111111');
   const [storeName, setStoreName] = useState(embedded?.store?.name ?? '');
+  const [coded, setCoded] = useState(!!embedded?.coded);
   const [savedDesign, setSavedDesign] = useState<ThemeGlobalSettings | null>(embedded?.globalSettings ?? null);
   // Landing pages (/pages/*) carry their own theme + design settings, so the
   // store theme isn't downloaded there at all.
-  const theme = useThemeById(isLandingPage ? undefined : themeId);
+  const theme = useThemeById(isLandingPage || coded ? undefined : themeId);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +68,7 @@ export function StoreShellProvider({ storeSlug, children }: { storeSlug: string;
       if (page?.globalSettings?.colors?.primary) setAccentColor(page.globalSettings.colors.primary);
       setSavedDesign(page?.globalSettings ?? null);
       setStoreName(page?.store?.name ?? '');
+      setCoded(!!page?.coded);
     });
     return () => {
       cancelled = true;
@@ -78,6 +83,7 @@ export function StoreShellProvider({ storeSlug, children }: { storeSlug: string;
     accentColor,
     storeName: (header?.settings.storeName as string) || storeName,
     logoUrl: (header?.settings.logoUrl as string) || '',
+    coded,
   };
 
   return (
@@ -96,9 +102,13 @@ export function StoreShellProvider({ storeSlug, children }: { storeSlug: string;
   );
 }
 
-/** Wraps a page in the store's header/footer. */
-export function StoreLayout({ storeSlug, children }: { storeSlug: string; children: ReactNode }) {
+/** Wraps a page in the store's header/footer. `codedPage` is set for pages a coded theme frames but the store draws (the cart). */
+export function StoreLayout({ storeSlug, codedPage, children }: { storeSlug: string; codedPage?: 'cart'; children: ReactNode }) {
   const shell = useStoreShell();
+  if (shell?.coded) {
+    // Product and collection pages draw the coded theme themselves.
+    return codedPage ? <CodedStorePage storeSlug={storeSlug} page={codedPage}>{children}</CodedStorePage> : <>{children}</>;
+  }
   const theme = shell?.theme;
   return (
     <div className="flex min-h-screen flex-col">

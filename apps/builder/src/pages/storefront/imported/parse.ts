@@ -30,7 +30,7 @@ export interface Check {
 }
 
 const MAX_BYTES = 400_000;
-const ONE_FILE =
+export const ONE_FILE =
   'Give me the whole page as one plain HTML file: CSS in a <style> tag, small plain JavaScript in a <script> tag if needed. No React, JSX, Tailwind or other files.';
 
 export const ORDER_SLOT = '[data-zetsite-order]';
@@ -38,7 +38,7 @@ export const ORDER_SLOT = '[data-zetsite-order]';
 export const CHECKOUT = '[data-zetsite-checkout]';
 const ORDER_WORDS = /order|buy|cart|checkout|অর্ডার|কিনুন|কিনতে/i;
 const CONTACT_FIELDS = /phone|mobile|address|মোবাইল|ফোন|ঠিকানা/i;
-const PLACEHOLDER_HOSTS =
+export const PLACEHOLDER_HOSTS =
   /(placeholder\.com|placehold\.co|placehold\.it|placekitten\.com|picsum\.photos|dummyimage\.com|example\.(com|org)|your-?(image|site|domain|store))/i;
 
 /** The HTML alone, without the chat text or ``` marks that get copied along. */
@@ -131,7 +131,7 @@ export const swapCssPicture = (css: string, url: string, next: string) =>
 const PHOTO_DATA = /data:image\/(png|jpe?g|webp|gif|avif);base64,[a-z0-9+/=\s]+/gi;
 
 /** Photos written into the code itself would make the page slow, so they move to the store's files. */
-async function movePhotos(doc: Document, css: string, onPhoto: (done: number, total: number) => void): Promise<{ css: string; moved: number }> {
+export async function movePhotos(doc: Document, css: string, onPhoto: (done: number, total: number) => void, name = 'Landing page picture'): Promise<{ css: string; moved: number }> {
   const found = new Set<string>();
   const collect = (s: string | null) => s?.match(PHOTO_DATA)?.forEach((d) => d.length > 3000 && found.add(d));
   const carriers = [...doc.querySelectorAll('[src^="data:image"], [style*="data:image"], [poster^="data:image"]')];
@@ -144,7 +144,7 @@ async function movePhotos(doc: Document, css: string, onPhoto: (done: number, to
     onPhoto(urls.size, found.size);
     const type = data.slice(5, data.indexOf(';'));
     const bytes = Uint8Array.from(atob(data.slice(data.indexOf(',') + 1).replace(/\s/g, '')), (c) => c.charCodeAt(0));
-    const file = new File([bytes], `Landing page picture ${urls.size + 1}.${type.split('/')[1]}`, { type });
+    const file = new File([bytes], `${name} ${urls.size + 1}.${type.split('/')[1]}`, { type });
     urls.set(data, (await uploadFile(file)).url);
   }
   const swap = (s: string) => s.replace(PHOTO_DATA, (d) => urls.get(d) ?? d);
@@ -181,7 +181,7 @@ function loadInOrder(doc: Document) {
 
 // ------------------------------------------------------------- Order form
 
-const takesOrders = (form: Element) =>
+export const takesOrders = (form: Element) =>
   !!form.querySelector('input[type="tel"]') ||
   [...form.querySelectorAll('input, textarea')].some((f) => CONTACT_FIELDS.test(`${f.getAttribute('name')} ${f.id} ${f.getAttribute('placeholder')}`));
 
@@ -237,9 +237,9 @@ function placeOrderForm(doc: Document, fixes: string[]) {
 const isWeb = (url: string | null): url is string => !!url && /^(https?:)?\/\//.test(url);
 const full = (url: string) => (url.startsWith('//') ? `https:${url}` : url);
 
-export async function importCode(input: string, onPhoto: (done: number, total: number) => void = () => {}): Promise<Imported> {
+/** The parts every page made as code shares: its document with styles taken out, and those styles. */
+export function readCode(input: string) {
   const doc = new DOMParser().parseFromString(codeOnly(input), 'text/html');
-  const fixes: string[] = [];
   const stylesheets: string[] = [];
   const missing: string[] = [];
 
@@ -281,16 +281,20 @@ export async function importCode(input: string, onPhoto: (done: number, total: n
   }
   // In the store the page sits one level inside <body>.
   css = css.replace(/(^|[\s,{}])body\s*>\s*/g, '$1[data-zs-page]>');
+  return { doc, css, stylesheets, title, description };
+}
 
+export const photosMoved = (moved: number) =>
+  moved === 1
+    ? '1 picture was inside the code. It’s in your Files now, so the page loads faster.'
+    : `${moved} pictures were inside the code. They’re in your Files now, so the page loads faster.`;
+
+export async function importCode(input: string, onPhoto: (done: number, total: number) => void = () => {}): Promise<Imported> {
+  const { doc, css, stylesheets, title, description } = readCode(input);
+  const fixes: string[] = [];
   placeOrderForm(doc, fixes);
   const photos = await movePhotos(doc, css, onPhoto);
-  if (photos.moved) {
-    fixes.push(
-      photos.moved === 1
-        ? '1 picture was inside the code. It’s in your Files now, so the page loads faster.'
-        : `${photos.moved} pictures were inside the code. They’re in your Files now, so the page loads faster.`,
-    );
-  }
+  if (photos.moved) fixes.push(photosMoved(photos.moved));
   loadInOrder(doc);
 
   const code: PageCode = {

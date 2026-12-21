@@ -259,6 +259,36 @@ export interface LandingPageSummary {
  * as for any landing page. The real order form goes into the element marked
  * `data-zetsite-order`.
  */
+/** The parts of a store theme imported as code ("coded theme"). */
+export type CodedPartName = 'header' | 'footer' | 'home' | 'product' | 'collection';
+
+/**
+ * A whole store theme written as HTML (by Claude, Gemini or a developer): the
+ * same header and footer on every page, one template per kind of page, and
+ * data-zs attributes where the store fills in products, prices and pictures.
+ * The cart, checkout and buy box stay the store's own.
+ */
+export interface CodedTheme {
+  parts: Record<CodedPartName, string>;
+  /** Scripts the pages share (menus, sliders), put after the footer on every page. */
+  scripts: string;
+  css: string;
+  stylesheets: string[];
+  htmlAttrs: Record<string, string>;
+  bodyAttrs: Record<string, string>;
+  /** The buy box's button. Empty: black. */
+  buttonColor: string;
+  buttonTextColor: string;
+}
+
+/** What a store page needs to show one page of a coded theme. */
+export interface CodedPagePayload extends Omit<CodedTheme, 'parts'> {
+  header: string;
+  footer: string;
+  /** The page's own template; empty for pages the store draws itself (cart). */
+  html: string;
+}
+
 export interface ImportedPageSettings {
   productId: string;
   /** What was inside <body>, scripts included. */

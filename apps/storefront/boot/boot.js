@@ -193,8 +193,8 @@
         return;
       }
       var b = t.closest('button,[role=button]');
-      // An imported page's own scripts already handle its buttons.
-      if (!b || t.closest('a[href]') || t.closest('[data-zs-page]')) return;
+      // A page made as code handles its own buttons, except the store's add-to-cart (CodedStorePage).
+      if (!b || t.closest('a[href]') || (t.closest('[data-zs-page]') && !b.hasAttribute('data-zs-add'))) return;
       e.preventDefault();
       early.last = { button: b };
     };

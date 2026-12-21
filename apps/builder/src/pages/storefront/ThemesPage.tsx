@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MoreHorizontal, Sparkles } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PageSection, ThemeGlobalSettings, ThemeId } from '@zetsite/shared';
 import { mergeGlobalSettings } from '@zetsite/theme-kit';
 import { api } from '@/lib/api';
@@ -10,6 +11,7 @@ import { Button, Card, Badge } from '@/components/ui';
 import { STARTER_TEMPLATES, THEMES, templateSections } from '@/lib/themes';
 import ThemePreview from './ThemePreview';
 import ThemePreviewModal from './ThemePreviewModal';
+import { codedThemeQuery } from './imported/codedTheme';
 
 export interface ThemeLibraryEntry {
   id: ThemeId;
@@ -77,6 +79,10 @@ export default function ThemesPage() {
   const [previewId, setPreviewId] = useState<ThemeId | null>(null);
   const [savedDesigns, setSavedDesigns] = useState<Partial<Record<ThemeId, ThemeGlobalSettings | null>>>({});
   const storeName = user?.store?.name?.trim() ?? '';
+  const queryClient = useQueryClient();
+  const { data: coded } = useQuery(codedThemeQuery);
+  const codedActive = !!coded?.active;
+  const [using, setUsing] = useState(false);
 
   useEffect(() => {
     Promise.all([api.get('/themes/active'), api.get('/pages/home/draft')]).then(([themeRes, pageRes]) => {
@@ -89,13 +95,24 @@ export default function ThemesPage() {
   }, []);
 
   async function activateTheme(id: ThemeId) {
-    if (id === activeThemeId) return;
+    if (id === activeThemeId && !codedActive) return;
     setSwitching(id);
     try {
       await api.put('/themes/active', { themeId: id });
       setActiveThemeId(id);
+      queryClient.setQueryData(codedThemeQuery.queryKey, (old: typeof coded) => old && { ...old, active: false });
     } finally {
       setSwitching(null);
+    }
+  }
+
+  async function useCodedTheme() {
+    setUsing(true);
+    try {
+      await api.post('/themes/coded/activate');
+      queryClient.setQueryData(codedThemeQuery.queryKey, (old: typeof coded) => old && { ...old, active: true });
+    } finally {
+      setUsing(false);
     }
   }
 
@@ -116,6 +133,29 @@ export default function ThemesPage() {
     <div>
       <h2 className="mb-6 text-2xl font-semibold tracking-tight text-ink">Themes</h2>
 
+      {codedActive ? (
+        <Card className="overflow-hidden p-0">
+          <div className="flex flex-col items-center justify-center gap-2 bg-surface-secondary px-6 py-12 text-center">
+            <Sparkles size={22} className="text-link" aria-hidden />
+            <p className="text-sm font-semibold text-ink">Your store uses the theme you made with AI</p>
+            <p className="max-w-md text-xs text-ink-tertiary">Your products, prices, cart and checkout fill in by themselves. Change words and pictures in the editor, or bring new code from the AI.</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold text-ink">Your theme</span>
+              <Badge tone="success">Active</Badge>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" onClick={() => window.open(previewUrl, '_blank')}>
+                View store
+              </Button>
+              <Button variant="primary" onClick={() => navigate('/storefront/theme-code')}>
+                Edit theme
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : (
       <Card className="overflow-hidden p-0">
         <div className="flex gap-0 overflow-hidden bg-surface-secondary p-6">
           <div className="mx-auto flex w-full max-w-2xl items-end justify-center gap-4">
@@ -165,6 +205,7 @@ export default function ThemesPage() {
           </div>
         </div>
       </Card>
+      )}
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-lg font-semibold text-ink">Discover themes</h3>
@@ -183,18 +224,36 @@ export default function ThemesPage() {
           <Sparkles size={18} />
         </div>
         <div className="min-w-[200px] flex-1">
-          <p className="text-sm font-semibold text-ink">Design your store in seconds</p>
-          <p className="text-xs text-ink-tertiary">Describe your business to create unique themes with personalized content</p>
+          <p className="text-sm font-semibold text-ink">{coded?.draft ? 'Your theme made with AI' : 'Create your own theme with AI'}</p>
+          <p className="text-xs text-ink-tertiary">
+            {coded?.draft
+              ? codedActive
+                ? 'In use now.'
+                : coded.published
+                  ? 'Published, not in use.'
+                  : 'Not published yet.'
+              : 'Claude or Gemini designs your whole store. Your products, cart and checkout fill in by themselves.'}
+          </p>
         </div>
-        <input
-          type="text"
-          disabled
-          placeholder="e.g. modern handmade jewelry"
-          className="w-full rounded-md border border-border bg-canvas sm:w-64 px-3 py-2 text-sm text-ink-tertiary"
-        />
-        <Button variant="secondary" size="sm" disabled>
-          Generate themes
-        </Button>
+        {coded?.draft ? (
+          <div className="flex items-center gap-2">
+            {coded.published && !codedActive ? (
+              <Button variant="primary" size="sm" disabled={using} onClick={() => void useCodedTheme()}>
+                {using ? 'Switching…' : 'Use it'}
+              </Button>
+            ) : null}
+            <Button variant="secondary" size="sm" onClick={() => navigate('/storefront/theme-code')}>
+              Edit
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => navigate('/storefront/themes/create')}>
+              Start over
+            </Button>
+          </div>
+        ) : (
+          <Button variant="primary" size="sm" onClick={() => navigate('/storefront/themes/create')}>
+            Create with AI
+          </Button>
+        )}
       </Card>
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -224,12 +283,12 @@ export default function ThemesPage() {
                 Preview
               </Button>
               <Button
-                variant={t.id === activeThemeId ? 'secondary' : 'primary'}
+                variant={t.id === activeThemeId && !codedActive ? 'secondary' : 'primary'}
                 size="sm"
-                disabled={t.id === activeThemeId || switching === t.id}
+                disabled={(t.id === activeThemeId && !codedActive) || switching === t.id}
                 onClick={() => activateTheme(t.id)}
               >
-                {t.id === activeThemeId ? 'Active' : switching === t.id ? 'Switching…' : 'Activate'}
+                {t.id === activeThemeId && !codedActive ? 'Active' : switching === t.id ? 'Switching…' : 'Activate'}
               </Button>
               </div>
             </div>

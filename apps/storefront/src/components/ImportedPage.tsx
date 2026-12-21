@@ -6,7 +6,7 @@ import { InShadow, leaveStylesToPage } from './Isolated';
 import { CHECKOUT_CSS, ImportedCheckout } from './ImportedCheckout';
 
 /** Scripts put in the page by React never run by themselves; the server's HTML runs them natively. */
-async function runScripts(root: HTMLElement) {
+export async function runScripts(root: HTMLElement) {
   // They may wait for an event that has already happened.
   const late = (target: Document | Window) => {
     const add = target.addEventListener;
@@ -64,18 +64,11 @@ function OrderForm({ page, storeSlug }: { page: ImportedPageSettings; storeSlug:
   return <ImportedCheckout storeSlug={storeSlug} product={product} lang={lang} />;
 }
 
-const SLIDE = '@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth!important}}';
-
-/** A landing page imported as code, with our order form where the code asks for it. */
-export function ImportedPage({ page, storeSlug }: { page: ImportedPageSettings; storeSlug: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [slot, setSlot] = useState<Element | null>(null);
-  // On the server's HTML the page is already on screen and its scripts have run.
-  const [alreadyRan] = useState(() => typeof document !== 'undefined' && !!document.querySelector('[data-zs-page]'));
-  // Asked for during the first render so the server sends the product along.
-  peekStorefrontProduct(storeSlug, page.productId);
-
+/** While a page made as code is on screen, its styles and <html>/<body> attributes rule the document. */
+export function usePageOwnsDocument(page: { htmlAttrs: Record<string, string>; bodyAttrs: Record<string, string> } | null | undefined) {
+  const on = !!page;
   useEffect(() => {
+    if (!page) return;
     const restore = leaveStylesToPage();
     const changed = ([[document.documentElement, page.htmlAttrs], [document.body, page.bodyAttrs]] as const).map(([el, attrs]) => {
       const before = el.getAttribute('class');
@@ -91,7 +84,21 @@ export function ImportedPage({ page, storeSlug }: { page: ImportedPageSettings; 
       if (app) app.style.display = '';
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [on]);
+}
+
+const SLIDE = '@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth!important}}';
+
+/** A landing page imported as code, with our order form where the code asks for it. */
+export function ImportedPage({ page, storeSlug }: { page: ImportedPageSettings; storeSlug: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [slot, setSlot] = useState<Element | null>(null);
+  // On the server's HTML the page is already on screen and its scripts have run.
+  const [alreadyRan] = useState(() => typeof document !== 'undefined' && !!document.querySelector('[data-zs-page]'));
+  // Asked for during the first render so the server sends the product along.
+  peekStorefrontProduct(storeSlug, page.productId);
+
+  usePageOwnsDocument(page);
 
   useEffect(() => {
     const root = ref.current;

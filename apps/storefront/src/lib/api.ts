@@ -1,5 +1,5 @@
 import { peekPageData } from '@zetsite/theme-kit';
-import type { AudienceVariant, LandingPagePixels, LandingPageSeo, LandingPageThemeId, PageMeta, PageSection, ThemeGlobalSettings, ThemeId } from '@zetsite/shared';
+import type { AudienceVariant, CodedPagePayload, LandingPagePixels, LandingPageSeo, LandingPageThemeId, PageMeta, PageSection, ThemeGlobalSettings, ThemeId } from '@zetsite/shared';
 
 export interface PublishedPage {
   page: string;
@@ -9,6 +9,8 @@ export interface PublishedPage {
   themeId: ThemeId;
   globalSettings: ThemeGlobalSettings | null;
   store: { id: string; name: string; slug: string };
+  /** The store uses a coded theme, which draws the homepage itself. */
+  coded?: boolean;
 }
 
 const pagePath = (storeSlug: string, page: string) => `/api/v1/storefront/${storeSlug}/page/${page}`;
@@ -115,4 +117,39 @@ export function trackLandingPageEvent(storeSlug: string, landingPageId: string, 
     body: JSON.stringify({ type, utmSource }),
     keepalive: true,
   }).catch(() => {});
+}
+
+// ------------------------------------------------------------ Coded theme
+
+const themePath = (storeSlug: string) => `/api/v1/storefront/${storeSlug}/theme`;
+const codedPath = (storeSlug: string, page: string) => `/api/v1/storefront/${storeSlug}/coded/${page}`;
+
+async function getJson<T>(path: string): Promise<T | null> {
+  const embedded = peekPageData<T>(path);
+  if (embedded !== undefined) return embedded;
+  try {
+    const res = await fetch(path);
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the store uses a coded theme; undefined until known. */
+export function peekUsesCodedTheme(storeSlug: string): boolean | undefined {
+  const data = peekPageData<{ coded?: boolean }>(themePath(storeSlug));
+  return data === undefined ? undefined : !!data?.coded;
+}
+
+export async function fetchUsesCodedTheme(storeSlug: string): Promise<boolean> {
+  return !!(await getJson<{ coded?: boolean }>(themePath(storeSlug)))?.coded;
+}
+
+export function peekCodedPage(storeSlug: string, page: string): CodedPagePayload | null | undefined {
+  const data = peekPageData<{ page: CodedPagePayload }>(codedPath(storeSlug, page));
+  return data === undefined ? undefined : (data?.page ?? null);
+}
+
+export async function fetchCodedPage(storeSlug: string, page: string): Promise<CodedPagePayload | null> {
+  return (await getJson<{ page: CodedPagePayload }>(codedPath(storeSlug, page)))?.page ?? null;
 }

@@ -1,4 +1,3 @@
-import { activeThemeOf } from '../utils/storeThemes.js';
 import express, { Router, type Router as RouterType } from 'express';
 import rateLimit from 'express-rate-limit';
 import { ObjectId } from 'mongodb';
@@ -12,12 +11,17 @@ import { getShippingSettings, type ShippingOption } from './shippingSettingsRout
 import { getPixelSettings } from './pixelSettingsRoutes.js';
 import { capiTargets, sendCapiEventToAll } from '../utils/metaCapi.js';
 import { customisedGlobalSettings } from '../utils/themeSettings.js';
+import { activeThemeOf } from '../utils/storeThemes.js';
+import { codedPage, sanitizeCodedTheme } from '../utils/codedTheme.js';
 import { dispatchIntegrationWebhook } from '../utils/integrationWebhooks.js';
 import { serializeIntegrationOrder } from '../services/integrationOrder.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 import { recordHomepageSpeed } from '../utils/storefrontSpeed.js';
 import { isRecordingFull, isRecordingOn, saveRecordingChunk } from '../utils/recordings.js';
 
+
+/** The store shows its coded theme (see themeRoutes.ts). */
+const isCodedActive = (doc: any) => !!doc?.codedActive && !!doc?.coded?.published;
 const router: RouterType = Router({ mergeParams: true });
 
 // Per visitor IP. Generous because mobile carriers put many shoppers behind
@@ -226,7 +230,9 @@ router.get('/:slug/page/:page', async (req: StoreScopedRequest, res) => {
     db.collection('store_themes').findOne({ storeId }),
   ]);
 
-  if (!doc || !doc.published?.sections) {
+  // A coded theme draws the homepage itself, published sections or not.
+  const coded = req.params.page === 'home' && isCodedActive(themeDoc);
+  if (!coded && (!doc || !doc.published?.sections)) {
     res.status(404).json({ success: false, message: 'Page not published' });
     return;
   }
@@ -237,10 +243,11 @@ router.get('/:slug/page/:page', async (req: StoreScopedRequest, res) => {
   res.json({
     success: true,
     page: req.params.page,
-    sections: doc.published.sections,
-    meta: doc.meta ?? null,
-    publishedAt: doc.published.publishedAt,
+    sections: doc?.published?.sections ?? [],
+    meta: doc?.meta ?? null,
+    publishedAt: doc?.published?.publishedAt ?? null,
     themeId: activeThemeId,
+    ...(coded ? { coded: true } : {}),
     globalSettings: customisedGlobalSettings(themeDoc?.globalSettings?.[activeThemeId]),
     store: req.store,
   });
@@ -898,7 +905,21 @@ router.get('/:slug/theme', async (req: StoreScopedRequest, res) => {
     success: true,
     themeId: activeThemeId,
     globalSettings: customisedGlobalSettings(themeDoc?.globalSettings?.[activeThemeId]),
+    ...(isCodedActive(themeDoc) ? { coded: true } : {}),
   });
+});
+
+// One page of the store's coded theme: the shared header and footer, and that page's template.
+router.get('/:slug/coded/:page', async (req: StoreScopedRequest, res) => {
+  const themeDoc = await getDb().collection('store_themes').findOne({ storeId: new ObjectId(req.store!.id) });
+  const theme = isCodedActive(themeDoc) ? sanitizeCodedTheme(themeDoc!.coded.published) : null;
+  const page = theme ? codedPage(theme, req.params.page) : null;
+  if (!page) {
+    res.status(404).json({ success: false });
+    return;
+  }
+  setPublicCache(res);
+  res.json({ success: true, page });
 });
 
 // The one, store-wide checkout configuration every landing page's order
