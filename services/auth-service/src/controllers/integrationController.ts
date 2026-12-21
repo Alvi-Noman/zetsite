@@ -73,7 +73,8 @@ export async function authorizeInfo(req: AuthenticatedRequest, res: Response) {
 // code, hand it back to the frontend to redirect the browser with.
 export async function authorize(req: AuthenticatedRequest, res: Response) {
   const redirectUri = typeof req.body?.redirectUri === 'string' ? req.body.redirectUri : '';
-  const state = typeof req.body?.state === 'string' ? req.body.state.slice(0, 200) : '';
+  // Capped only to keep junk out of the URL; zetsales' signed states run past 200 characters.
+  const state = typeof req.body?.state === 'string' ? req.body.state.slice(0, 2048) : '';
   if (!isAllowedRedirectUri(redirectUri)) {
     res.status(400).json({ success: false, message: 'Unrecognized redirect_uri' });
     return;
