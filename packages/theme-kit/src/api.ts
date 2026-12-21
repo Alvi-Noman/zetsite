@@ -69,6 +69,21 @@ export async function fetchStorefrontProducts(storeSlug: string, limit?: number)
   return data?.products ?? [];
 }
 
+/** Punctuation says nothing in a product search, and some of it doesn't survive being put in an address. */
+const searchPath = (storeSlug: string, query: string, limit: number) =>
+  `/api/v1/storefront/${storeSlug}/products?q=${encodeURIComponent(query.replace(/[^\p{L}\p{M}\p{N}\s.-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80))}&limit=${limit}`;
+
+/** Products whose title contains every word of `query`. */
+export async function searchStorefrontProducts(storeSlug: string, query: string, limit = 60): Promise<StorefrontProduct[]> {
+  const data = await get<{ products: StorefrontProduct[] }>(searchPath(storeSlug, query, limit));
+  return data?.products ?? [];
+}
+
+export function peekStorefrontSearch(storeSlug: string, query: string, limit = 60): StorefrontProduct[] | undefined {
+  const data = peekPageData<{ products: StorefrontProduct[] }>(searchPath(storeSlug, query, limit));
+  return data === undefined ? undefined : (data?.products ?? []);
+}
+
 export function peekStorefrontProducts(storeSlug: string, limit?: number): StorefrontProduct[] | undefined {
   const data = peekPageData<{ products: StorefrontProduct[] }>(productsPath(storeSlug, limit));
   return data === undefined ? undefined : (data?.products ?? []);

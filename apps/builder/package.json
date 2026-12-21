@@ -33,6 +33,7 @@
     "@zetsite/theme-minimal": "workspace:*",
     "@zetsite/theme-organic": "workspace:*",
     "@zetsite/theme-product-launch": "workspace:*",
+    "@zetsite/theme-zet": "workspace:*",
     "axios": "^1.11.0",
     "clsx": "^2.1.1",
     "lucide-react": "^0.454.0",

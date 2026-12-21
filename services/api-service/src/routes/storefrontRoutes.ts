@@ -196,6 +196,13 @@ function productListLimit(req: StoreScopedRequest): number {
   return limit >= 1 ? Math.min(limit, PRODUCT_LIST_LIMIT) : PRODUCT_LIST_LIMIT;
 }
 
+/** `?q=`: products whose title has every word of the search. */
+function productSearch(req: StoreScopedRequest) {
+  if (typeof req.query.q !== 'string') return {};
+  const words = req.query.q.trim().slice(0, 80).split(/\s+/).filter(Boolean).slice(0, 8);
+  return words.length ? { $and: words.map((w) => ({ title: { $regex: w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } })) } : {};
+}
+
 // Sent with sendBeacon as the shopper leaves the homepage, hence POST and no body back.
 router.post('/:slug/speed', speedLimiter, async (req: StoreScopedRequest, res) => {
   const ok = await recordHomepageSpeed(getDb(), new ObjectId(req.store!.id), req.body?.ms);
@@ -986,7 +993,7 @@ router.get('/:slug/products', async (req: StoreScopedRequest, res) => {
   const storeId = new ObjectId(req.store!.id);
   const products = await db
     .collection('products')
-    .find({ storeId }, { projection: PRODUCT_SUMMARY_PROJECTION })
+    .find({ storeId, ...productSearch(req) }, { projection: PRODUCT_SUMMARY_PROJECTION })
     .sort({ createdAt: -1 })
     .limit(productListLimit(req))
     .toArray();

@@ -47,7 +47,7 @@ class NotRenderable extends Error {
 const API = '/api/v1/storefront/';
 // Only these change what a page shows. Ad links carry unique ids (fbclid, ...)
 // that would otherwise make every click a cache miss.
-const RENDER_PARAMS = ['store', 'utm_source', 'buy'];
+const RENDER_PARAMS = ['store', 'utm_source', 'buy', 'q'];
 const MAX_PASSES = 6;
 
 /** Loads everything that is shared between requests. `stylesheet` is the built app CSS. */
@@ -175,7 +175,7 @@ function describe(route: string[], slug: string, data: Record<string, any>): { h
     const collection = data[`${base}collections/${handle}`]?.collection;
     return { head: { title: collection ? `${collection.name} – ${storeName}` : 'Collection not found' }, found: !!collection };
   }
-  const titles: Record<string, string> = { cart: 'Your cart', checkout: 'Checkout', 'order-confirmed': 'Your order' };
+  const titles: Record<string, string> = { search: 'Search', cart: 'Your cart', checkout: 'Checkout', 'order-confirmed': 'Your order' };
   return { head: { title: (kind && titles[kind]) || storeName, noindex: !!kind }, found: true };
 }
 
@@ -293,7 +293,7 @@ async function render(req: PageRequest, template: string, themeChunks: Record<st
   const { head: finalHead, found: finalFound } = route.length ? describe(route, slug, data) : { head, found };
   const themes = themesUsed(slug, data);
   const fixed = fixMarkup(body);
-  const scripts = [...new Set(themes.flatMap((id) => themeChunks[id] ?? []))];
+  const scripts = [...new Set(themes.flatMap((id) => themeChunks[id] ?? (id.startsWith('zet-') ? themeChunks.zet : undefined) ?? []))];
   // `<` escaped so nothing in a store's content can close the script tag.
   const [entryTag, entrySrc] = template.match(/<script type="module" crossorigin src="([^"]+)"><\/script>/) ?? [];
   if (!entryTag || !entrySrc) throw new Error('No app script in index.html');

@@ -4,6 +4,7 @@ import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddle
 import { getDb } from '../utils/db.js';
 import type { ThemeId, ThemeGlobalSettings, LandingPageThemeId } from '@zetsite/shared';
 import { LANDING_PAGE_THEME_IDS } from '@zetsite/shared/landingThemes';
+import { ZET_THEMES } from '@zetsite/shared/zetThemes';
 import { customisedGlobalSettings, sanitizeGlobalSettings } from '../utils/themeSettings.js';
 
 const router: RouterType = Router();
@@ -22,6 +23,7 @@ const AVAILABLE_THEMES: { id: ThemeId; name: string }[] = [
   { id: 'gym', name: 'Gym' },
   { id: 'organic', name: 'Organic' },
   { id: 'gadget', name: 'Gadget' },
+  ...ZET_THEMES,
 ];
 const AVAILABLE_THEME_IDS = new Set(AVAILABLE_THEMES.map((t) => t.id));
 

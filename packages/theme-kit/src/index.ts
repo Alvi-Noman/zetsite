@@ -39,4 +39,5 @@ export * from './shop/shared.js';
 export * from './shop/card.js';
 export * from './shop/productTabs.js';
 export * from './shop/collectionPage.js';
+export * from './shop/searchPage.js';
 export * from './shop/sections.js';

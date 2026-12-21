@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { MoreHorizontal, Sparkles } from 'lucide-react';
 import type { PageSection, ThemeGlobalSettings, ThemeId } from '@zetsite/shared';
 import { mergeGlobalSettings } from '@zetsite/theme-kit';
+import { ZET_LIBRARY } from '@zetsite/theme-zet/builder';
 import { api } from '@/lib/api';
 import { buildStorefrontUrl } from '@/lib/storefrontLink';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Card, Badge } from '@/components/ui';
+import { Button, Card, Badge, Input, Tabs } from '@/components/ui';
 import { STARTER_TEMPLATES, THEMES, templateSections } from '@/lib/themes';
 import ThemePreview from './ThemePreview';
 import ThemePreviewModal from './ThemePreviewModal';
@@ -15,9 +16,13 @@ export interface ThemeLibraryEntry {
   id: ThemeId;
   name: string;
   blurb: string;
+  /** Extra words the search finds it by. */
+  keywords?: string;
 }
 
-const THEME_LIBRARY: ThemeLibraryEntry[] = [
+type ThemeGroup = 'industry' | 'style';
+
+const STYLE_THEMES: ThemeLibraryEntry[] = [
   { id: 'classic', name: 'Classic', blurb: 'General-purpose store: a familiar layout, solid square buttons, clean product grids and room for every kind of catalogue.' },
   { id: 'organic', name: 'Organic', blurb: 'Organic food and groceries: add to cart from the product grid, a month-by-month season calendar and a field-to-door timeline.' },
   { id: 'gadget', name: 'Gadget', blurb: 'Electronics store: a photo mosaic, white product panels with spec labels, numbered hotspots and a side-by-side spec comparison.' },
@@ -51,6 +56,9 @@ const THEME_LIBRARY: ThemeLibraryEntry[] = [
   },
 ];
 
+/** zetsite's industry themes first: they are the quickest start for a new shop. */
+const THEME_LIBRARY: ThemeLibraryEntry[] = [...ZET_LIBRARY, ...STYLE_THEMES];
+
 /** A theme's recommended starter homepage as renderable sections. */
 function defaultSections(themeId: ThemeId, storeName: string): PageSection[] {
   const template = STARTER_TEMPLATES[themeId]?.[0];
@@ -77,6 +85,15 @@ export default function ThemesPage() {
   const [previewId, setPreviewId] = useState<ThemeId | null>(null);
   const [savedDesigns, setSavedDesigns] = useState<Partial<Record<ThemeId, ThemeGlobalSettings | null>>>({});
   const storeName = user?.store?.name?.trim() ?? '';
+  const [group, setGroup] = useState<ThemeGroup>('industry');
+  const [search, setSearch] = useState('');
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // A search looks through every theme, whichever group is open.
+  const shownThemes = words.length
+    ? THEME_LIBRARY.filter((t) => words.every((w) => `${t.name} ${t.blurb} ${t.keywords ?? ''}`.toLowerCase().includes(w)))
+    : group === 'industry'
+      ? ZET_LIBRARY
+      : STYLE_THEMES;
 
   useEffect(() => {
     Promise.all([api.get('/themes/active'), api.get('/pages/home/draft')]).then(([themeRes, pageRes]) => {
@@ -197,8 +214,27 @@ export default function ThemesPage() {
         </Button>
       </Card>
 
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Tabs
+          label="Theme groups"
+          value={group}
+          onChange={(g) => {
+            setGroup(g);
+            setSearch('');
+          }}
+          options={[
+            { value: 'industry', label: 'By industry', count: ZET_LIBRARY.length },
+            { value: 'style', label: 'By style', count: STYLE_THEMES.length },
+          ]}
+        />
+        <div className="w-full sm:w-72">
+          <Input type="search" aria-label="Search themes" placeholder="Search, e.g. shoes or জুতা" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+      </div>
+      {shownThemes.length ? null : <p className="mt-8 text-center text-sm text-ink-secondary">No theme matches “{search.trim()}”. Zet Mart suits shops that sell many kinds of things.</p>}
+
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {THEME_LIBRARY.map((t) => (
+        {shownThemes.map((t) => (
           <Card key={t.id} className="overflow-hidden">
             {/* The live preview contains the theme's own buttons, so the click target is an overlay, not a wrapper. */}
             <div className="group relative aspect-[4/3] w-full border-b border-border">

@@ -43,6 +43,8 @@ export const FONT_LIBRARY: FontDef[] = [
   { name: 'Karla', category: 'sans', weights: range(200, 800) },
   { name: 'Bricolage Grotesque', category: 'sans', weights: range(200, 800) },
   { name: 'Barlow', category: 'sans', weights: range(100, 900) },
+  // One family with both Latin and Bangla letters
+  { name: 'Hind Siliguri', category: 'sans', weights: range(300, 700) },
   // Display
   { name: 'Anton', category: 'display', weights: [400] },
   { name: 'Bebas Neue', category: 'display', weights: [400] },

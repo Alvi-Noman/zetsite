@@ -140,6 +140,11 @@ export interface CollectionTemplateProps {
   handle: string;
 }
 
+export interface SearchTemplateProps {
+  storeSlug: string;
+  query: string;
+}
+
 export interface Theme {
   id: ThemeId;
   name: string;
@@ -153,6 +158,8 @@ export interface Theme {
   templates: {
     Product: ComponentType<ProductTemplateProps>;
     Collection: ComponentType<CollectionTemplateProps>;
+    /** Search results; themes without their own get the shared page. */
+    Search?: ComponentType<SearchTemplateProps>;
   };
 }
 

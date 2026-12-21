@@ -60,7 +60,7 @@ export function sampleItem(s: ShopSample): ShopItem {
 const CARD_SIZES = '(max-width: 767px) 46vw, (max-width: 1023px) 30vw, 310px';
 
 /** Adds straight from the card when there's nothing to choose; otherwise the card links to the product page. */
-function useQuickAdd(storeSlug: string, item: ShopItem) {
+export function useQuickAdd(storeSlug: string, item: ShopItem) {
   const { lines, setQuantity } = useCart(storeSlug);
   const p = item.product;
   const variant = p?.variants[0];

@@ -5,6 +5,8 @@
 // `buildLandingSections` turns a template + product into page sections; the
 // builder uses it both for live previews (with a demo product) and to create
 // the real page.
+import type { ZetThemeId } from '@zetsite/shared';
+import { ZET_THEME_IDS } from '@zetsite/shared/zetThemes';
 import type { ThemeGlobalSettings, ThemeId } from '../types.js';
 import { DEMO_PHOTOS, demoImage, type StarterTemplateSection } from '../defaultHomepage.js';
 import type { LandingStyle } from './styles.js';
@@ -56,6 +58,7 @@ export const STORE_THEME_LANDING_STYLE: Record<ThemeId, LandingStyle> = {
   gadget: 'minimal',
   lookbook: 'editorial',
   'product-launch': 'clinical',
+  ...(Object.fromEntries(ZET_THEME_IDS.map((id) => [id, 'classic'])) as Record<ZetThemeId, LandingStyle>),
 };
 
 // -----------------------------------------------------------------------------
