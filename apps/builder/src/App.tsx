@@ -63,6 +63,11 @@ const ImportCodePage = page(() => import('@/pages/storefront/imported/ImportCode
 const ImportThemePage = page(() => import('@/pages/storefront/imported/ImportThemePage'));
 const ThemeCodeEditorPage = page(() => import('@/pages/storefront/imported/ThemeCodeEditorPage'));
 const AuthorizePage = page(() => import('@/pages/oauth/AuthorizePage'));
+const AnalyticsPage = page(() => import('@/pages/analytics/AnalyticsPage'));
+const LiveViewPage = page(() => import('@/pages/analytics/LiveViewPage'));
+const MarketingPage = page(() => import('@/pages/analytics/MarketingPage'));
+const DiscountsPage = page(() => import('@/pages/discounts/DiscountsPage'));
+const DiscountFormPage = page(() => import('@/pages/discounts/DiscountFormPage'));
 
 function usePreloadPages() {
   useEffect(() => {
@@ -169,9 +174,12 @@ export default function App() {
           <Route path="/files" element={<FilesPage />} />
           <Route path="/recordings" element={<RecordingsPage />} />
           <Route path="/recordings/:id" element={<RecordingPage />} />
-          <Route path="/marketing" element={<PlaceholderPage title="Marketing" />} />
-          <Route path="/discounts" element={<PlaceholderPage title="Discounts" />} />
-          <Route path="/analytics" element={<PlaceholderPage title="Analytics" />} />
+          <Route path="/marketing" element={<MarketingPage />} />
+          <Route path="/discounts" element={<DiscountsPage />} />
+          <Route path="/discounts/new" element={<DiscountFormPage />} />
+          <Route path="/discounts/:id" element={<DiscountFormPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/analytics/live" element={<LiveViewPage />} />
           <Route path="/apps" element={<AppsPage />} />
           <Route path="/apps/facebook-instagram" element={<FacebookInstagramPage />} />
           <Route path="/b2b" element={<PlaceholderPage title="B2B" />} />

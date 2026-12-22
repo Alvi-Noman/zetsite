@@ -34,6 +34,8 @@ export interface OrderRow {
   shippingLabel: string;
   shippingCost: number;
   subtotal: number;
+  /** Taken off by a discount code. */
+  discount?: { code: string; amount: number } | null;
   total: number;
   status: OrderStatus;
   /** Where the order stands in ZetSales, when it's managed there. */

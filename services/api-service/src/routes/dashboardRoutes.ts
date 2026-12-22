@@ -3,34 +3,13 @@ import { ObjectId } from 'mongodb';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { getDb } from '../utils/db.js';
 import { getHomepageSpeed } from '../utils/storefrontSpeed.js';
+import { cleanTimeZone, localDay, msSinceMidnight } from '../utils/timeZone.js';
 
 const router: RouterType = Router();
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Two 30-day periods, so the chart can compare one with the one before. */
 const DAYS = 60;
-
-function cleanTimeZone(tz: unknown): string {
-  if (typeof tz !== 'string' || tz.length > 64) return 'Asia/Dhaka';
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: tz });
-    return tz;
-  } catch {
-    return 'Asia/Dhaka';
-  }
-}
-
-/** YYYY-MM-DD in the merchant's time zone, matching Mongo's $dateToString. */
-function localDay(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
-}
-
-function msSinceMidnight(date: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' })
-    .formatToParts(date)
-    .reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.type]: Number(p.value) }), {});
-  return ((parts.hour * 60 + parts.minute) * 60 + parts.second) * 1000;
-}
 
 // Everything the admin home page shows, in one request. Cancelled orders never
 // count as sales.

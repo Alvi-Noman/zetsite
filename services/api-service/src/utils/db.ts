@@ -4,6 +4,8 @@ import { createUniqueHandle } from './slugify.js';
 import { createSpeedIndexes } from './storefrontSpeed.js';
 import { createMediaIndexes } from './media.js';
 import { createRecordingIndexes } from './recordings.js';
+import { createAnalyticsIndexes } from './analytics.js';
+import { createDiscountIndexes } from './discounts.js';
 import { createIntegrationIndexes } from './integrationWebhooks.js';
 
 export const client = new MongoClient(env.MONGODB_URI);
@@ -92,6 +94,9 @@ export async function connectDb() {
   await db.collection('abandoned_checkouts').createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 });
   await createSpeedIndexes(db);
   await createRecordingIndexes(db);
+  await createAnalyticsIndexes(db);
+  await createDiscountIndexes(db);
+  await db.collection('orders').createIndex({ storeId: 1, 'attribution.channel': 1, createdAt: -1 }, { sparse: true });
   await createMediaIndexes(db);
   await createIntegrationIndexes(db);
   await db.collection('store_pixels').createIndex({ storeId: 1 }, { unique: true });

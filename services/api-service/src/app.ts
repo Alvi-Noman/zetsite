@@ -4,6 +4,8 @@ import cookieParser from 'cookie-parser';
 import compression from 'compression';
 import morgan from 'morgan';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import analyticsRoutes from './routes/analyticsRoutes.js';
+import discountRoutes from './routes/discountRoutes.js';
 import productRoutes from './routes/productRoutes.js';
 import collectionRoutes from './routes/collectionRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
@@ -47,6 +49,8 @@ app.get('/api/v1/health', (_req, res) => {
 });
 
 app.use('/api/v1/dashboard', dashboardRoutes);
+app.use('/api/v1/analytics', analyticsRoutes);
+app.use('/api/v1/discounts', discountRoutes);
 app.use('/api/v1/products', productRoutes);
 app.use('/api/v1/collections', collectionRoutes);
 app.use('/api/v1/uploads', uploadRoutes);

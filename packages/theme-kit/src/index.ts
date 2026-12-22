@@ -5,6 +5,7 @@ export * from './ResponsiveImage.js';
 export * from './CoverImage.js';
 export * from './api.js';
 export { startCheckoutProtection } from './checkoutProtection.js';
+export { trackStorePageView, trackStoreEvent } from './storeAnalytics.js';
 export * from './Editable.js';
 export * from './ScrollReveal.js';
 export * from './layout.js';

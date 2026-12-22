@@ -1,3 +1,4 @@
+import { analyticsOrderFields } from './storeAnalytics.js';
 import { checkoutProtectionFields } from './checkoutProtection.js';
 import { peekPageData } from './pageData.js';
 import type { PageMeta, PageSection } from '@zetsite/shared';
@@ -348,15 +349,19 @@ export interface StorefrontOrderPayload {
   // Hidden honeypot field — must stay empty; only a bot filling every input
   // blindly would populate it.
   website?: string;
+  /** A discount code the shopper applied; the server works out the amount again. */
+  discountCode?: string;
 }
 
 export async function submitStorefrontOrder(
   storeSlug: string,
   payload: StorefrontOrderPayload,
-): Promise<{ ok: boolean; message?: string; orderId?: string }> {
+): Promise<{ ok: boolean; message?: string; orderId?: string; discountError?: boolean }> {
   try {
     // Device id, form timing and the bot check token (see checkoutProtection.ts).
     const protection = await checkoutProtectionFields(storeSlug);
+    // The visit it came from, so the sale is credited to its channel (storeAnalytics.ts).
+    const analytics = analyticsOrderFields();
     const res = await fetch(`/api/v1/storefront/${storeSlug}/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -364,13 +369,76 @@ export async function submitStorefrontOrder(
         ...(currentLandingPageId && !payload.landingPageId ? { landingPageId: currentLandingPageId } : {}),
         ...payload,
         ...protection,
+        ...analytics,
       }),
     });
     const data = await res.json().catch(() => null);
     if (res.ok) return { ok: true, orderId: data?.orderId };
-    return { ok: false, message: data?.message ?? 'Could not place order' };
+    return { ok: false, message: data?.message ?? 'Could not place order', discountError: data?.discountError === true };
   } catch {
     return { ok: false, message: 'Could not place order' };
+  }
+}
+
+export interface AppliedStorefrontDiscount {
+  code: string;
+  type: 'percentage' | 'fixed' | 'free_shipping';
+  /** Taken off the order; for free shipping, the shipping cost. */
+  amount: number;
+  freeShipping: boolean;
+}
+
+/** Checks a discount code against the order, for checkout to show what it takes off. */
+export async function checkStorefrontDiscount(
+  storeSlug: string,
+  input: { code: string; items: StorefrontOrderLine[]; shippingLabel?: string },
+): Promise<{ ok: true; discount: AppliedStorefrontDiscount } | { ok: false; message: string }> {
+  try {
+    const res = await fetch(`/api/v1/storefront/${storeSlug}/discounts/check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    const data = await res.json().catch(() => null);
+    if (data?.ok && data.discount) return { ok: true, discount: data.discount };
+    return { ok: false, message: data?.message ?? 'Couldn’t check this code. Try again.' };
+  } catch {
+    return { ok: false, message: 'Couldn’t check this code. Try again.' };
+  }
+}
+
+const DISCOUNT_KEY = 'zs_discount';
+
+/**
+ * A discount link (`?discount=CODE`, like Shopify's): keeps the code for this
+ * visit so checkout applies it. Call once when the store loads.
+ */
+export function rememberDiscountFromLink(): void {
+  if (typeof window === 'undefined') return;
+  const code = new URLSearchParams(window.location.search).get('discount');
+  if (!code || !/^[A-Za-z0-9_-]{2,40}$/.test(code)) return;
+  try {
+    sessionStorage.setItem(DISCOUNT_KEY, code);
+  } catch {
+    /* private mode */
+  }
+}
+
+/** The code from a discount link, or one the shopper applied earlier in this visit. */
+export function savedDiscountCode(): string | null {
+  try {
+    return typeof window === 'undefined' ? null : sessionStorage.getItem(DISCOUNT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveDiscountCode(code: string | null): void {
+  try {
+    if (code) sessionStorage.setItem(DISCOUNT_KEY, code);
+    else sessionStorage.removeItem(DISCOUNT_KEY);
+  } catch {
+    /* private mode */
   }
 }
 
@@ -390,6 +458,8 @@ export interface StorefrontOrderConfirmation {
   shippingLabel: string;
   shippingCost: number;
   subtotal: number;
+  /** Taken off by a discount code. */
+  discount?: { code: string; amount: number } | null;
   total: number;
   status: 'new' | 'confirmed' | 'shipped' | 'cancelled';
   createdAt: string;

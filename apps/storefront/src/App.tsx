@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
-import { fetchStoreSlugByHost, fetchStorefrontPixelSettings, initMetaPixel, registerSelfHostedFont, releasePageData, startCheckoutProtection, trackPixelPageView } from '@zetsite/theme-kit';
+import { fetchStoreSlugByHost, fetchStorefrontPixelSettings, initMetaPixel, registerSelfHostedFont, releasePageData, rememberDiscountFromLink, startCheckoutProtection, trackPixelPageView, trackStorePageView } from '@zetsite/theme-kit';
 import { resolveStoreSlug } from './lib/resolveSlug';
 import { recordVisit } from './lib/recordVisit';
 import { redirectToPrimaryHost } from './lib/primaryRedirect';
@@ -101,6 +101,13 @@ export default function App({ initialSlug, onLive }: { initialSlug?: string; onL
     if (resolvedSlug) startCheckoutProtection(resolvedSlug);
   }, [resolvedSlug]);
   useStorePixel(resolution.status === 'ready' ? resolution.slug : '');
+  // A discount link (?discount=CODE) keeps its code for checkout.
+  useEffect(() => rememberDiscountFromLink(), []);
+  // The store's own analytics: one page view per page (theme-kit storeAnalytics.ts).
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (resolvedSlug) trackStorePageView(resolvedSlug);
+  }, [resolvedSlug, pathname]);
   // Runs after every page component's first effects: they've picked up the
   // data embedded by the server, and anything later should ask the API.
   useEffect(() => {

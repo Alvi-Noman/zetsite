@@ -63,8 +63,24 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       },
       { label: 'Files', to: '/files', icon: Images },
       { label: 'Recordings', to: '/recordings', icon: Video },
-      { label: 'Marketing', to: '/marketing', icon: Megaphone, children: [{ label: 'Discounts', to: '/discounts' }] },
-      { label: 'Analytics', to: '/analytics', icon: BarChart3 },
+      {
+        label: 'Marketing',
+        to: '/marketing',
+        icon: Megaphone,
+        children: [
+          { label: 'Overview', to: '/marketing' },
+          { label: 'Discounts', to: '/discounts' },
+        ],
+      },
+      {
+        label: 'Analytics',
+        to: '/analytics',
+        icon: BarChart3,
+        children: [
+          { label: 'Overview', to: '/analytics' },
+          { label: 'Live view', to: '/analytics/live' },
+        ],
+      },
     ],
   },
   {

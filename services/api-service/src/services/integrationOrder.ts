@@ -28,6 +28,9 @@ export function serializeIntegrationOrder(o: any) {
     shippingLabel: o.shippingLabel,
     shippingCost: o.shippingCost,
     subtotal: o.subtotal,
+    // Taken off by a discount code; total = subtotal - discountTotal + shippingCost.
+    discountTotal: o.discountTotal ?? 0,
+    discountCode: o.discount?.code ?? null,
     total: o.total,
     status: o.status,
     // Fraud analysis (utils/fraud.ts); null on orders placed before it existed.

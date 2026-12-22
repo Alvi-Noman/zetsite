@@ -166,6 +166,12 @@ export function OrderConfirmationPage({ storeSlug }: { storeSlug: string }) {
             <dt className="text-neutral-500">Subtotal</dt>
             <dd className="font-medium text-neutral-900">{money(currency, order.subtotal)}</dd>
           </div>
+          {order.discount ? (
+            <div className="flex justify-between">
+              <dt className="text-neutral-500">Discount ({order.discount.code})</dt>
+              <dd className="font-medium text-neutral-900">−{money(currency, order.discount.amount)}</dd>
+            </div>
+          ) : null}
           <div className="flex justify-between">
             <dt className="text-neutral-500">Shipping ({order.shippingLabel || 'Standard delivery'})</dt>
             <dd className="font-medium text-neutral-900">{money(currency, order.shippingCost)}</dd>

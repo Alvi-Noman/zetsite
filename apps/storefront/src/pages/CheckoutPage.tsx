@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  checkStorefrontDiscount,
   clearCart,
   createIdempotencyKey,
   currentSearch,
@@ -8,12 +9,15 @@ import {
   fetchStorefrontShippingSettings,
   formatMoney,
   readCart,
+  saveDiscountCode,
+  savedDiscountCode,
   sendStorefrontPixelEvent,
   simpleStock,
   storeHref,
   submitStorefrontOrder,
   trackPixelInitiateCheckout,
   useAbandonedCheckoutDraft,
+  type AppliedStorefrontDiscount,
   type CartLine,
   type CheckoutSettings,
   type ShippingOption,
@@ -105,6 +109,10 @@ export function CheckoutPage({ storeSlug }: { storeSlug: string }) {
   const [status, setStatus] = useState<'idle' | 'submitting' | 'error'>('idle');
   const [error, setError] = useState('');
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [discountInput, setDiscountInput] = useState('');
+  const [discount, setDiscount] = useState<AppliedStorefrontDiscount | null>(null);
+  const [discountError, setDiscountError] = useState('');
+  const [checkingDiscount, setCheckingDiscount] = useState(false);
   const idempotencyKeyRef = useRef(createIdempotencyKey());
 
   useEffect(() => {
@@ -134,8 +142,46 @@ export function CheckoutPage({ storeSlug }: { storeSlug: string }) {
   const orderable = (lines ?? []).filter((l) => !l.problem);
   const itemCount = orderable.reduce((n, l) => n + l.quantity, 0);
   const subtotal = orderable.reduce((n, l) => n + l.unitPrice * l.quantity, 0);
-  const total = subtotal + (shipping?.cost ?? 0);
+  const discountAmount = discount?.amount ?? 0;
+  const total = Math.max(0, subtotal - discountAmount + (shipping?.cost ?? 0));
   const blocked = (lines ?? []).some((l) => l.problem);
+
+  const orderLines = orderable.map((l) => ({ productId: l.productId, variantIndex: l.variantIndex, quantity: l.quantity }));
+  const linesKey = JSON.stringify(orderLines);
+
+  async function applyDiscount(code: string, quiet = false) {
+    const clean = code.trim();
+    if (!clean || !orderLines.length) return;
+    setCheckingDiscount(true);
+    const result = await checkStorefrontDiscount(storeSlug, { code: clean, items: orderLines, shippingLabel: shipping?.label });
+    setCheckingDiscount(false);
+    if (result.ok) {
+      setDiscount(result.discount);
+      setDiscountError('');
+      setDiscountInput('');
+      saveDiscountCode(result.discount.code);
+    } else {
+      setDiscount(null);
+      saveDiscountCode(null);
+      // A code from a link that doesn't fit this order is dropped without a fuss.
+      if (!quiet) setDiscountError(result.message);
+    }
+  }
+
+  function removeDiscount() {
+    setDiscount(null);
+    setDiscountError('');
+    saveDiscountCode(null);
+  }
+
+  // A code from a discount link, or applied earlier, goes on by itself; and an
+  // applied code is checked again when the items or shipping change.
+  const appliedCode = discount?.code ?? null;
+  useEffect(() => {
+    const code = appliedCode ?? savedDiscountCode();
+    if (code && lines) void applyDiscount(code, !appliedCode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linesKey, shipping?.label, lines === null]);
 
   // InitiateCheckout fires on the first keystroke (real intent), matching
   // the single-product order panel — not on page load, not on submit.
@@ -194,14 +240,22 @@ export function CheckoutPage({ storeSlug }: { storeSlug: string }) {
       shippingCost: shipping?.cost ?? 0,
       idempotencyKey: idempotencyKeyRef.current,
       website,
+      ...(discount ? { discountCode: discount.code } : {}),
     });
     if (result.ok && result.orderId) {
       markConverted();
+      saveDiscountCode(null);
       if (!buyNow) clearCart(storeSlug);
       window.location.href = storeHref(`/order-confirmed/${result.orderId}`);
     } else {
       setStatus('error');
       setError(result.message ?? 'Could not place order. Please try again.');
+      // The code stopped working (used up, expired): take it off so the total is right.
+      if (result.discountError) {
+        setDiscount(null);
+        saveDiscountCode(null);
+        setDiscountError(result.message ?? '');
+      }
     }
   }
 
@@ -268,14 +322,67 @@ export function CheckoutPage({ storeSlug }: { storeSlug: string }) {
           </li>
         ))}
       </ul>
-      <dl className="mt-6 space-y-2 border-t border-neutral-200 pt-5 text-sm">
+      <form
+        className="mt-6 border-t border-neutral-200 pt-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void applyDiscount(discountInput);
+        }}
+      >
+        <div className="flex gap-2">
+          <input
+            className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-3.5 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+            value={discountInput}
+            onChange={(e) => {
+              setDiscountInput(e.target.value);
+              setDiscountError('');
+            }}
+            placeholder="Discount code"
+            aria-label="Discount code"
+            autoComplete="off"
+          />
+          <button
+            type="submit"
+            disabled={!discountInput.trim() || checkingDiscount}
+            className="shrink-0 rounded-md border border-neutral-300 bg-neutral-100 px-4 text-sm font-semibold text-neutral-800 hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {checkingDiscount ? 'Checking…' : 'Apply'}
+          </button>
+        </div>
+        {discountError ? <p className="mt-2 text-xs text-red-600">{discountError}</p> : null}
+        {discount ? (
+          <p className="mt-3 inline-flex items-center gap-2 rounded-md bg-neutral-200/70 px-2.5 py-1 text-xs font-semibold text-neutral-800">
+            🏷 {discount.code}
+            <button type="button" onClick={removeDiscount} aria-label={`Remove ${discount.code}`} className="text-neutral-500 hover:text-neutral-900">
+              ✕
+            </button>
+          </p>
+        ) : null}
+      </form>
+      <dl className="mt-5 space-y-2 border-t border-neutral-200 pt-5 text-sm">
         <div className="flex justify-between">
           <dt className="text-neutral-600">Subtotal · {itemCount} item{itemCount === 1 ? '' : 's'}</dt>
           <dd className="text-neutral-900">{formatMoney(subtotal, currency)}</dd>
         </div>
+        {discount && !discount.freeShipping ? (
+          <div className="flex justify-between">
+            <dt className="text-neutral-600">Discount · {discount.code}</dt>
+            <dd className="text-neutral-900">−{formatMoney(discount.amount, currency)}</dd>
+          </div>
+        ) : null}
         <div className="flex justify-between">
           <dt className="text-neutral-600">Delivery{shipping ? ` · ${shipping.label}` : ''}</dt>
-          <dd className="text-neutral-900">{shipping && shipping.cost > 0 ? formatMoney(shipping.cost, currency) : 'Free'}</dd>
+          <dd className="text-neutral-900">
+            {discount?.freeShipping && shipping && shipping.cost > 0 ? (
+              <>
+                <s className="mr-1.5 text-neutral-400">{formatMoney(shipping.cost, currency)}</s>Free
+              </>
+            ) : shipping && shipping.cost > 0 ? (
+              formatMoney(shipping.cost, currency)
+            ) : (
+              'Free'
+            )}
+          </dd>
         </div>
       </dl>
       <div className="mt-5 flex items-baseline justify-between border-t border-neutral-200 pt-5">

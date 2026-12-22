@@ -20,6 +20,8 @@ import { simpleStockOf } from '../services/productService.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 import { recordHomepageSpeed } from '../utils/storefrontSpeed.js';
 import { isRecordingFull, isRecordingOn, saveRecordingChunk } from '../utils/recordings.js';
+import { claimDiscountUse, evaluateDiscount, releaseDiscountUse, type AppliedDiscount, type PricedLine } from '../utils/discounts.js';
+import { attributionFor, recordSessionOrder, recordStoreEvent, validId } from '../utils/analytics.js';
 import { assessOrder, getFraudSettings, invalidDetails, logBlockedAttempt, signalsFor, turnstileSiteKeyFor } from '../utils/fraud.js';
 
 
@@ -163,6 +165,36 @@ router.post(
     res.status(result === 'saved' ? 204 : result === 'stop' ? 410 : 400).end();
   },
 );
+
+// The store's visit tracker (utils/analytics.ts): a few small events per page.
+// Counted apart from storefrontLimiter, so analytics can never use up the
+// requests shoppers need.
+const analyticsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 1500,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+router.post('/:slug/events', analyticsLimiter, resolveStoreBySlug, async (req: StoreScopedRequest, res) => {
+  const { type, sessionId, visitorId } = req.body ?? {};
+  if (!['view', 'cart', 'checkout'].includes(type) || !validId(sessionId) || !validId(visitorId)) {
+    res.status(400).end();
+    return;
+  }
+  try {
+    await recordStoreEvent(getDb(), new ObjectId(req.store!.id), {
+      type,
+      sessionId,
+      visitorId,
+      body: req.body,
+      userAgent: req.get('user-agent') ?? '',
+      host: req.hostname,
+    });
+  } catch (error) {
+    console.error('Store event failed:', error);
+  }
+  res.status(204).end();
+});
 
 router.use('/:slug', storefrontLimiter, resolveStoreBySlug);
 
@@ -392,6 +424,63 @@ router.get('/:slug/checkout-protection', async (req: StoreScopedRequest, res) =>
   res.json({ success: true, turnstileSiteKey: turnstileSiteKeyFor(settings) });
 });
 
+/** The order's lines as the discount rules read them. */
+function pricedLines(lines: ResolvedLine[]): PricedLine[] {
+  return lines.map((l) => ({
+    productId: l.product._id.toString(),
+    collections: (l.product.collections ?? []).map(String),
+    quantity: l.quantity,
+    lineTotal: l.unitPrice * l.quantity,
+  }));
+}
+
+// Few tries per shopper, so codes can't be guessed by trying many.
+const discountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many tries. Wait a few minutes and try again.' },
+});
+
+// Checks a discount code against the cart, so checkout can show what it takes
+// off. The order route works it out again when the order is placed.
+router.post('/:slug/discounts/check', discountLimiter, async (req: StoreScopedRequest, res) => {
+  const parsed = parseLineInputs(req.body);
+  if (typeof parsed === 'string') {
+    res.status(400).json({ success: false, message: parsed });
+    return;
+  }
+  const db = getDb();
+  const storeId = new ObjectId(req.store!.id);
+  const products = await db
+    .collection('products')
+    .find({ _id: { $in: [...new Set(parsed.map((l) => l.productId))].map((id) => new ObjectId(id)) }, storeId })
+    .toArray();
+  const byId = new Map(products.map((p) => [p._id.toString(), p]));
+  const lines: PricedLine[] = [];
+  for (const input of parsed) {
+    const product = byId.get(input.productId);
+    if (!product) continue;
+    const variant = Array.isArray(product.variants) ? product.variants[Number(input.variantIndex)] : null;
+    const unitPrice = typeof variant?.price === 'number' ? variant.price : typeof product.price === 'number' ? product.price : 0;
+    lines.push({ productId: input.productId, collections: (product.collections ?? []).map(String), quantity: input.quantity, lineTotal: unitPrice * input.quantity });
+  }
+  const shippingSettings = await getShippingSettings(storeId);
+  const shipping = matchShippingOption(shippingSettings.options, req.body?.shippingLabel) ?? shippingSettings.options[0];
+  const result = await evaluateDiscount(db, storeId, req.body?.code, {
+    lines,
+    shippingCost: shipping?.cost ?? 0,
+    currency: (await getCheckoutSettings(storeId)).currency,
+  });
+  if (!result.ok) {
+    res.json({ success: true, ok: false, message: result.message });
+    return;
+  }
+  const { code, type, amount, freeShipping } = result.discount;
+  res.json({ success: true, ok: true, discount: { code, type, amount, freeShipping } });
+});
+
 router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) => {
   const {
     landingPageId,
@@ -406,6 +495,9 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     // that blindly fills every input on the page trips it; the request is
     // accepted (so the bot doesn't learn it was rejected) but never persisted.
     website,
+    // The visit this order came from (utils/analytics.ts), for the Marketing page.
+    analyticsSession,
+    discountCode,
   } = req.body ?? {};
 
   const parsed = parseLineInputs(req.body);
@@ -494,7 +586,25 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
   }
 
   const subtotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
-  const total = subtotal + shippingOption.cost;
+  const customerKey = customerKeyFor({ phone: cleanPhone, email: cleanEmail, name: cleanName });
+
+  // A discount code (utils/discounts.ts): worked out again here, whatever the checkout showed.
+  let discount: AppliedDiscount | null = null;
+  if (typeof discountCode === 'string' && discountCode.trim()) {
+    const result = await evaluateDiscount(db, storeId, discountCode, {
+      lines: pricedLines(lines),
+      shippingCost: shippingOption.cost,
+      customerKey,
+      currency: (await getCheckoutSettings(storeId)).currency,
+    });
+    if (!result.ok) {
+      res.status(400).json({ success: false, message: result.message, discountError: true });
+      return;
+    }
+    discount = result.discount;
+  }
+  const discountTotal = discount?.amount ?? 0;
+  const total = Math.max(0, subtotal - discountTotal + shippingOption.cost);
   const itemCount = lines.reduce((sum, l) => sum + l.quantity, 0);
 
   // Fraud protection (utils/fraud.ts): blocklist, bot check, velocity limits
@@ -560,6 +670,13 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     reserved.push(line);
   }
 
+  // One use of the code, unless another order used it up in the meantime.
+  if (discount && !(await claimDiscountUse(db, storeId, discount.id))) {
+    await releaseStock(db, storeId, reserved);
+    res.status(409).json({ success: false, message: 'This discount code has just been used up', discountError: true });
+    return;
+  }
+
   let resolvedLandingPageId: ObjectId | null = null;
   if (typeof landingPageId === 'string' && ObjectId.isValid(landingPageId)) {
     resolvedLandingPageId = new ObjectId(landingPageId);
@@ -580,7 +697,6 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
 
   try {
     const orderCreatedAt = new Date();
-    const customerKey = customerKeyFor({ phone: cleanPhone, email: cleanEmail, name: cleanName });
     const order = {
       storeId,
       landingPageId: resolvedLandingPageId,
@@ -600,12 +716,17 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
       shippingLabel: shippingOption.label,
       shippingCost: shippingOption.cost,
       subtotal,
+      ...(discount
+        ? { discount: { code: discount.code, codeLower: discount.codeLower, type: discount.type, amount: discount.amount }, discountTotal }
+        : {}),
       total,
       status: 'new',
       idempotencyKey: cleanIdempotencyKey,
       // Fraud analysis (utils/fraud.ts): what identified the buyer, and the score.
       signals: assessment.signals,
       risk: assessment.risk,
+      // Where the shopper came from: Facebook, Google, a campaign link...
+      attribution: await attributionFor(db, storeId, analyticsSession).catch(() => null),
       createdAt: orderCreatedAt,
     };
     const result = await db.collection('orders').insertOne(order);
@@ -616,6 +737,7 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
       await clearDraft(db, storeId, cleanIdempotencyKey);
     }
     syncCustomerQuietly(db, storeId, customerKey);
+    if (order.attribution) void recordSessionOrder(db, storeId, order.attribution.sessionId, total).catch(() => {});
     // Server-side leg of Meta's dual Pixel + CAPI tracking. `event_id` is the
     // same order id the storefront's OrderConfirmationPage uses for its
     // client-side fbq('track','Purchase', ..., {eventID}) call, so Meta
@@ -651,6 +773,7 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     // request reserved, then replay the winner's order.
     if (err?.code === 11000 && cleanIdempotencyKey) {
       await releaseStock(db, storeId, reserved);
+      if (discount) await releaseDiscountUse(db, storeId, discount.id);
       const existing = await db.collection('orders').findOne({ storeId, idempotencyKey: cleanIdempotencyKey });
       if (existing) {
         await clearDraft(db, storeId, cleanIdempotencyKey);
@@ -800,6 +923,7 @@ router.get('/:slug/orders/:id', async (req: StoreScopedRequest, res) => {
       shippingLabel: order.shippingLabel,
       shippingCost: order.shippingCost,
       subtotal: order.subtotal,
+      discount: order.discount ? { code: order.discount.code, amount: order.discount.amount } : null,
       total: order.total,
       status: order.status,
       createdAt: order.createdAt,

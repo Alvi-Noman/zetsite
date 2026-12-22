@@ -70,6 +70,20 @@ In short:
   `submitStorefrontOrder` (`packages/theme-kit/src/checkoutProtection.ts`), so
   any new order form must submit through it. Merchants manage it in
   Settings > Fraud protection; defaults apply to every store with no setup.
+- Analytics and Marketing: the store's own visit tracker
+  (`packages/theme-kit/src/storeAnalytics.ts`, no cookies, nothing personal)
+  writes one `analytics_sessions` doc per visit (`services/api-service/src/utils/analytics.ts`):
+  channel (Facebook, Google, Direct...), utm tags, device, and whether it reached
+  cart, checkout and an order. Cart and checkout are counted inside the Meta Pixel
+  functions every theme already calls (`trackPixelAddToCart`,
+  `trackPixelInitiateCheckout`), and `submitStorefrontOrder` sends the visit id,
+  so each order gets an `attribution`. Sales figures always come from orders.
+- Discounts: codes in `discounts` (`services/api-service/src/utils/discounts.ts`).
+  The order route works the amount out again from the code and never trusts
+  the browser; an order stores `discount` and `discountTotal`, and
+  `total = subtotal - discountTotal + shippingCost`. Only the cart checkout
+  (`apps/storefront/src/pages/CheckoutPage.tsx`) has a code field so far;
+  `?discount=CODE` links fill it in.
 - Local dev: `docker compose up -d --build` runs the full stack (mongo,
   auth-service, api-service, builder, caddy). `apps/builder`'s nginx
   proxies `/api/v1/auth/*` to `auth-service` and `/api/*` to

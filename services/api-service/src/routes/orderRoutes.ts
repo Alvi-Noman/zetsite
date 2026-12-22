@@ -69,6 +69,7 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res) => {
       shippingLabel: o.shippingLabel,
       shippingCost: o.shippingCost,
       subtotal: o.subtotal,
+      discount: o.discount ? { code: o.discount.code, amount: o.discount.amount } : null,
       total: o.total,
       status: o.status,
       // Where the order stands in zetsales, when it's managed there.

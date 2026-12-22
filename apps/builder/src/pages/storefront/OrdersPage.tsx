@@ -233,6 +233,12 @@ function OrderDetail({
                 <dt className="text-ink-secondary">Subtotal</dt>
                 <dd className="text-ink">{money(order.subtotal, currency)}</dd>
               </div>
+              {order.discount ? (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-ink-secondary">Discount, {order.discount.code}</dt>
+                  <dd className="text-ink">−{money(order.discount.amount, currency)}</dd>
+                </div>
+              ) : null}
               <div className="flex justify-between gap-4">
                 <dt className="text-ink-secondary">Shipping{order.shippingLabel ? `, ${order.shippingLabel}` : ''}</dt>
                 <dd className="text-ink">{money(order.shippingCost, currency)}</dd>

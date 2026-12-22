@@ -1,4 +1,5 @@
 import { isPrerendering, whenActivated } from './prerender.js';
+import { trackStoreEvent } from './storeAnalytics.js';
 // Client half of Meta's dual Pixel + Conversions API tracking (server half:
 // services/api-service/src/utils/metaCapi.ts). Lives in theme-kit rather
 // than the storefront app because ProductOrderPanel — the one buy-form
@@ -101,6 +102,8 @@ export function trackPixelViewContent(eventId: string, contentId: string, value:
 // scrolls the shopper down to the order form, since that's the first
 // deliberate "I want this" action in the funnel.
 export function trackPixelAddToCart(eventId: string, contentId: string, value: number, currency: string) {
+  // Every theme fires this, so the store's own analytics counts it here too.
+  trackStoreEvent('cart');
   callOrQueue(() =>
     window.fbq!(
       'track',
@@ -118,6 +121,7 @@ export function trackPixelInitiateCheckout(
   currency: string,
   numItems: number,
 ) {
+  trackStoreEvent('checkout');
   callOrQueue(() =>
     window.fbq!(
       'track',
