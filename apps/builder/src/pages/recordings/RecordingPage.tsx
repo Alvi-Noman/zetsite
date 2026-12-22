@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Pause, Play, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, Pause, Play, RotateCcw, Trash2 } from 'lucide-react';
 import type { Replayer } from '@rrweb/replay';
 import '@rrweb/replay/dist/style.css';
 import { api } from '@/lib/api';
 import { Badge, Button, Card, IconButton, PageLoading, Tabs } from '@/components/ui';
 import { clock, DEVICE, RESULT, sourceName, useDeleteRecording, useRecording, visitedPages, type Recording } from './recordingData';
+import { askToFilm, canSaveVideo, fitReplay, VideoFilming, type RecordedEvent } from './videoExport';
 
 type Speed = '1' | '2' | '4' | '8';
 type PlayerState = 'opening' | 'ready' | 'empty' | 'failed';
@@ -14,6 +15,7 @@ type PlayerState = 'opening' | 'ready' | 'empty' | 'failed';
 function usePlayer(id: string) {
   const stage = useRef<HTMLDivElement>(null);
   const player = useRef<Replayer | null>(null);
+  const events = useRef<RecordedEvent[]>([]);
   const [state, setState] = useState<PlayerState>('opening');
   const [playing, setPlaying] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -28,31 +30,17 @@ function usePlayer(id: string) {
     let observer: ResizeObserver | undefined;
     setState('opening');
     Promise.all([import('@rrweb/replay'), api.get(`/recordings/${id}/events`)])
-      .then(([{ Replayer }, { data: events }]) => {
+      .then(([{ Replayer }, { data }]) => {
         const root = stage.current;
         if (cancelled || !root) return;
         // Type 2 is a full picture of a page; without one there's nothing to show.
-        if (events.length < 2 || !events.some((e: { type: number }) => e.type === 2)) return setState('empty');
-        const replay = new Replayer(events, { root, skipInactive: true, mouseTail: false, showWarning: false });
+        if (data.length < 2 || !data.some((e: { type: number }) => e.type === 2)) return setState('empty');
+        events.current = data;
+        const replay = new Replayer(data, { root, skipInactive: true, mouseTail: false, showWarning: false });
         player.current = replay;
 
         // The shopper's screen, shrunk to fit.
-        let screen = { width: 0, height: 0 };
-        const fit = () => {
-          if (!screen.width || !screen.height) return;
-          const scale = Math.min(root.clientWidth / screen.width, root.clientHeight / screen.height, 1);
-          const { style } = replay.wrapper;
-          style.position = 'absolute';
-          style.left = '50%';
-          style.top = '50%';
-          style.width = `${screen.width}px`;
-          style.height = `${screen.height}px`;
-          style.transform = `translate(-50%, -50%) scale(${scale})`;
-        };
-        replay.on('resize', (size) => {
-          screen = size as typeof screen;
-          fit();
-        });
+        const fit = fitReplay(replay, root);
         observer = new ResizeObserver(fit);
         observer.observe(root);
         replay.on('finish', () => {
@@ -97,7 +85,7 @@ function usePlayer(id: string) {
     else seek(player.current?.getCurrentTime() ?? 0, !playing);
   }
 
-  return { stage, state, playing, ended, time: ended ? total : Math.min(Math.max(0, time), total), total, startedAt, speed, setSpeed, skipPauses, setSkipPauses, seek, toggle };
+  return { stage, events, state, playing, ended, time: ended ? total : Math.min(Math.max(0, time), total), total, startedAt, speed, setSpeed, skipPauses, setSkipPauses, seek, toggle };
 }
 
 function Details({ recording }: { recording: Recording }) {
@@ -129,6 +117,15 @@ export default function RecordingPage() {
   const toggle = useRef(p.toggle);
   toggle.current = p.toggle;
   const ready = p.state === 'ready';
+  const [filming, setFilming] = useState<MediaStream | null>(null);
+
+  async function saveVideo() {
+    // Asked first, while the click still counts as the merchant's.
+    const stream = await askToFilm();
+    if (!stream) return;
+    if (p.playing) p.toggle();
+    setFilming(stream);
+  }
 
   useEffect(() => {
     if (!ready) return;
@@ -169,10 +166,16 @@ export default function RecordingPage() {
         <Badge dot tone={RESULT[recording.result].tone}>
           {RESULT[recording.result].label}
         </Badge>
+        {canSaveVideo() ? (
+          <Button size="sm" className="ml-auto" disabled={!ready || !!filming} onClick={() => void saveVideo()} title="Save this recording as a video file">
+            <Download size={14} />
+            Download video
+          </Button>
+        ) : null}
         <Button
           variant="danger"
           size="sm"
-          className="ml-auto"
+          className={canSaveVideo() ? '' : 'ml-auto'}
           onClick={() => {
             void remove(recording);
             navigate('/recordings');
@@ -266,6 +269,16 @@ export default function RecordingPage() {
           </Card>
         </div>
       </div>
+      {filming ? (
+        <VideoFilming
+          events={p.events.current}
+          stream={filming}
+          speed={Number(p.speed)}
+          skipPauses={p.skipPauses}
+          name={`recording-${new Date(recording.startedAt).toISOString().slice(0, 16).replace(/[T:]/g, '-')}`}
+          onDone={() => setFilming(null)}
+        />
+      ) : null}
     </div>
   );
 }
