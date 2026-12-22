@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { getDb } from '../utils/db.js';
 import { createUniqueHandle } from '../utils/slugify.js';
-import { applyStockEdits, buildProductFields, serializeProduct, withSkus, type StockEdit } from '../services/productService.js';
+import { applyStockEdits, buildProductFields, serializeProduct, UNCOUNTED_FROM, withSkus, type StockEdit } from '../services/productService.js';
 import { importProduct, ImportError, MAX_PRODUCTS } from '../services/productImport.js';
 import { importFromLink, LinkError, saveDraftPictures } from '../services/linkImport.js';
 import { scheduleCatalogSync } from '../utils/metaCatalog.js';
@@ -189,6 +189,110 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
   } catch (error) {
     res.status(400).json({ success: false, message: (error as Error).message });
   }
+});
+
+// Copies a product, like Shopify's Duplicate: the merchant picks what comes
+// along. Price, description, options and variants always do.
+router.post('/:id/duplicate', requireAuth, async (req: AuthenticatedRequest, res) => {
+  if (!ObjectId.isValid(req.params.id)) {
+    res.status(404).json({ success: false, message: 'Product not found' });
+    return;
+  }
+  const db = getDb();
+  const storeId = new ObjectId(req.user!.storeId);
+  const source = await db.collection('products').findOne({ _id: new ObjectId(req.params.id), storeId });
+  if (!source) {
+    res.status(404).json({ success: false, message: 'Product not found' });
+    return;
+  }
+  const body = req.body ?? {};
+  const keep = (name: string, fallback: boolean) => (typeof body[name] === 'boolean' ? body[name] : fallback);
+  const media = keep('media', true);
+  const skus = keep('skus', false);
+  const stock = keep('stock', false);
+  const collections = keep('collections', true);
+  // A count left behind starts at 0; a product that isn't counted stays that way.
+  const startStock = (n: unknown) => (typeof n === 'number' && !stock && n < UNCOUNTED_FROM ? 0 : n);
+
+  try {
+    const fields = await withSkus(
+      db,
+      storeId,
+      buildProductFields({
+        title: typeof body.title === 'string' && body.title.trim() ? body.title : `Copy of ${source.title}`,
+        description: source.description,
+        media: media ? source.media : [],
+        category: source.category,
+        price: source.price,
+        compareAtPrice: source.compareAtPrice,
+        sku: skus ? source.sku : '',
+        options: source.options,
+        variants: (source.variants ?? []).map((v: any) => ({
+          ...v,
+          // A price left empty may be stored as null, which would read as 0.
+          price: v.price ?? undefined,
+          sku: skus ? v.sku : undefined,
+          available: startStock(v.available),
+          image: media ? v.image : null,
+        })),
+        collections: collections ? (source.collections ?? []).map(String) : [],
+        available: typeof source.available === 'number' ? startStock(source.available) : null,
+      }),
+    );
+    const handle = await createUniqueHandle(db, 'products', storeId, fields.title);
+    const now = new Date();
+    const { insertedId } = await db.collection('products').insertOne({ storeId, handle, ...fields, createdAt: now, updatedAt: now });
+    const serialized = serializeProduct(await db.collection('products').findOne({ _id: insertedId }));
+    dispatchIntegrationWebhook(storeId, 'products/create', serialized);
+    scheduleCatalogSync(storeId);
+    res.status(201).json({ success: true, product: serialized });
+  } catch (error) {
+    res.status(400).json({ success: false, message: (error as Error).message });
+  }
+});
+
+const MAX_BULK = 500;
+
+// Several products at once from the products list: delete them, or add them
+// to a collection or take them out of one.
+router.post('/bulk', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const { action, ids, collectionId } = req.body ?? {};
+  const productIds = Array.isArray(ids) ? [...new Set(ids.filter((id: unknown) => typeof id === 'string' && ObjectId.isValid(id)))] : [];
+  if (!productIds.length || productIds.length > MAX_BULK) {
+    res.status(400).json({ success: false, message: `Pick 1 to ${MAX_BULK} products` });
+    return;
+  }
+  const db = getDb();
+  const storeId = new ObjectId(req.user!.storeId);
+  const filter = { storeId, _id: { $in: productIds.map((id) => new ObjectId(id as string)) } };
+
+  if (action === 'delete') {
+    const result = await db.collection('products').deleteMany(filter);
+    for (const id of productIds) dispatchIntegrationWebhook(storeId, 'products/delete', { id });
+    scheduleCatalogSync(storeId);
+    res.json({ success: true, count: result.deletedCount });
+    return;
+  }
+
+  if (action === 'addToCollection' || action === 'removeFromCollection') {
+    const collection =
+      typeof collectionId === 'string' && ObjectId.isValid(collectionId)
+        ? await db.collection('collections').findOne({ _id: new ObjectId(collectionId), storeId }, { projection: { _id: 1 } })
+        : null;
+    if (!collection) {
+      res.status(404).json({ success: false, message: 'Collection not found' });
+      return;
+    }
+    const change = action === 'addToCollection' ? { $addToSet: { collections: collectionId } } : { $pull: { collections: collectionId } };
+    const result = await db.collection('products').updateMany(filter, { ...change, $set: { updatedAt: new Date() } } as any);
+    const changed = await db.collection('products').find(filter).toArray();
+    for (const product of changed) dispatchIntegrationWebhook(storeId, 'products/update', serializeProduct(product));
+    scheduleCatalogSync(storeId);
+    res.json({ success: true, count: result.modifiedCount });
+    return;
+  }
+
+  res.status(400).json({ success: false, message: 'Unknown action' });
 });
 
 router.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res) => {

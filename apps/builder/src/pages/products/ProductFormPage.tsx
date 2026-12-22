@@ -9,6 +9,8 @@ import MediaDropzone, { type MediaFile } from '@/components/MediaDropzone';
 import CollectionsPicker from '@/components/CollectionsPicker';
 import VariantsEditor, { type VariantOption, type VariantRow } from '@/components/VariantsEditor';
 import { Button, Input, Card, PageLoading } from '@/components/ui';
+import DuplicateProductDialog from '@/components/DuplicateProductDialog';
+import { Copy } from 'lucide-react';
 
 interface InitialVariant {
   label: string;
@@ -36,9 +38,16 @@ interface ImportDraft {
   variants: { optionValues: string[]; image: string | null; price?: number | null; sku?: string }[];
 }
 
-export default function ProductFormPage() {
+/** A new form for each product, so opening a copy doesn't keep the original's state. */
+export default function ProductFormRoute() {
+  const { id } = useParams();
+  return <ProductFormPage key={id ?? 'new'} />;
+}
+
+function ProductFormPage() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [duplicating, setDuplicating] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const importDraftId = searchParams.get('importDraftId');
   const linkDraft = (useLocation().state as { importDraft?: ImportDraft } | null)?.importDraft;
@@ -210,9 +219,18 @@ export default function ProductFormPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h2 className="mb-6 text-2xl font-semibold tracking-tight text-ink">
-        {isEditing ? 'Edit product' : 'Add product'}
-      </h2>
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <h2 className="text-2xl font-semibold tracking-tight text-ink">{isEditing ? 'Edit product' : 'Add product'}</h2>
+        {isEditing && (
+          <Button type="button" onClick={() => setDuplicating(true)}>
+            <Copy size={15} aria-hidden />
+            Duplicate
+          </Button>
+        )}
+      </div>
+      {duplicating && id && (
+        <DuplicateProductDialog products={[{ id, title }]} onClose={() => setDuplicating(false)} />
+      )}
 
       {error && (
         <div className="mb-4 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger">
