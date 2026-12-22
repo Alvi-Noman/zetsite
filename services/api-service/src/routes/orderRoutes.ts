@@ -31,6 +31,16 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res) => {
     : [];
   const productById = new Map(products.map((p) => [p._id.toString(), p]));
 
+  // Which of these orders' buyers are on the blocklist, by phone.
+  const phones = [...new Set(orders.map((o) => o.signals?.phone).filter(Boolean))];
+  const blockedPhones = phones.length
+    ? new Set(
+        (await db.collection('fraud_blocklist').find({ storeId, type: 'phone', value: { $in: phones } }).project({ value: 1 }).toArray()).map(
+          (b) => b.value,
+        ),
+      )
+    : new Set();
+
   res.json({
     success: true,
     orders: orders.map((o) => ({
@@ -63,6 +73,10 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res) => {
       status: o.status,
       // Where the order stands in zetsales, when it's managed there.
       fulfillment: o.fulfillment ?? null,
+      // Fraud analysis (utils/fraud.ts); null on orders placed before it existed.
+      risk: o.risk ? { score: o.risk.score, level: o.risk.level, reasons: o.risk.reasons, botCheck: o.risk.botCheck } : null,
+      ip: o.signals?.ip ?? null,
+      blocked: Boolean(o.signals?.phone && blockedPhones.has(o.signals.phone)),
       createdAt: o.createdAt,
     })),
   });

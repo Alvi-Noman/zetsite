@@ -47,6 +47,7 @@ const ShippingSettingsPage = page(() => import('@/pages/settings/ShippingSetting
 const FacebookPixelSettingsPage = page(() => import('@/pages/settings/FacebookPixelSettingsPage'));
 const DomainsPage = page(() => import('@/pages/settings/DomainsPage'));
 const ConnectedAppsPage = page(() => import('@/pages/settings/ConnectedAppsPage'));
+const FraudSettingsPage = page(() => import('@/pages/settings/FraudSettingsPage'));
 const OrdersPage = page(() => import('@/pages/storefront/OrdersPage'));
 const CustomersPage = page(() => import('@/pages/customers/CustomersPage'));
 const CustomerDetailPage = page(() => import('@/pages/customers/CustomerDetailPage'));
@@ -178,6 +179,7 @@ export default function App() {
           <Route path="/settings" element={<PlaceholderPage title="Settings" />} />
           <Route path="/settings/checkout" element={<CheckoutSettingsPage />} />
           <Route path="/settings/shipping" element={<ShippingSettingsPage />} />
+          <Route path="/settings/fraud" element={<FraudSettingsPage />} />
           <Route path="/settings/facebook-pixel" element={<FacebookPixelSettingsPage />} />
           <Route path="/settings/domains" element={<DomainsPage />} />
           <Route path="/settings/connected-apps" element={<ConnectedAppsPage />} />

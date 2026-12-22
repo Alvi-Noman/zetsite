@@ -25,6 +25,7 @@ import abandonedCheckoutRoutes from './routes/abandonedCheckoutRoutes.js';
 import recordingRoutes from './routes/recordingRoutes.js';
 import pixelSettingsRoutes from './routes/pixelSettingsRoutes.js';
 import integrationRoutes from './routes/integrationRoutes.js';
+import fraudRoutes from './routes/fraudRoutes.js';
 
 const app: Express = express();
 
@@ -66,6 +67,7 @@ app.use('/api/v1/abandoned-checkouts', abandonedCheckoutRoutes);
 app.use('/api/v1/recordings', recordingRoutes);
 app.use('/api/v1/pixel-settings', pixelSettingsRoutes);
 app.use('/api/v1/integrations', integrationRoutes);
+app.use('/api/v1/fraud', fraudRoutes);
 app.use(
   '/api/uploads',
   express.static(UPLOAD_DIR, {

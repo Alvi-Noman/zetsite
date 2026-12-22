@@ -30,6 +30,8 @@ export function serializeIntegrationOrder(o: any) {
     subtotal: o.subtotal,
     total: o.total,
     status: o.status,
+    // Fraud analysis (utils/fraud.ts); null on orders placed before it existed.
+    risk: o.risk ? { score: o.risk.score, level: o.risk.level, reasons: o.risk.reasons.map((r: any) => r.label) } : null,
     createdAt: o.createdAt,
   };
 }

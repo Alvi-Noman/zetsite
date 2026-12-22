@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Package, Search, X } from 'lucide-react';
+import { Ban, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Package, Search, ShieldAlert, X } from 'lucide-react';
 import OrderStatusBadge, { ORDER_STATUSES, ORDER_STATUS_LABEL } from '@/components/OrderStatusBadge';
-import { Button, Card, IconButton, Input, PageLoading, Select, StatTiles, Tabs } from '@/components/ui';
+import RiskBadge from '@/components/RiskBadge';
+import { Badge, Button, Card, IconButton, Input, PageLoading, Select, StatTiles, Tabs } from '@/components/ui';
 import { money, orderNumber, relativeTime } from '@/lib/format';
-import { useCurrency, useDashboard, useOrderManager, useOrders, useSetOrderStatus, type OrderItem, type OrderRow, type OrderStatus } from '@/lib/queries';
+import { useBlockBuyer, useCurrency, useDashboard, useOrderManager, useOrders, useSetOrderStatus, type OrderItem, type OrderRow, type OrderStatus } from '@/lib/queries';
 
 const PAGE_SIZE = 25;
 /** The server sends at most this many, newest first. */
@@ -42,18 +43,90 @@ function CopyButton({ value }: { value: string }) {
   );
 }
 
+const BOT_CHECK_LABEL: Record<NonNullable<OrderRow['risk']>['botCheck'], string> = {
+  passed: 'Passed',
+  missing: 'Did not run',
+  expired: 'Expired',
+  failed: 'Failed',
+  unavailable: 'Could not run',
+  off: 'Off',
+};
+
+/** Shopify-style fraud analysis: the level, why, and blocking the buyer. */
+function FraudAnalysis({ order, onBlock }: { order: OrderRow; onBlock: (blocked: boolean) => void }) {
+  const risk = order.risk;
+  return (
+    <section className="border-t border-border pt-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold text-ink">Fraud analysis</h4>
+        {risk ? <RiskBadge level={risk.level} /> : null}
+      </div>
+      {!risk ? (
+        <p className="text-sm text-ink-secondary">This order was placed before fraud analysis was added.</p>
+      ) : (
+        <>
+          <p className="text-xs text-ink-tertiary">Risk score {risk.score} of 100</p>
+          {risk.reasons.length ? (
+            <ul className="mt-2 space-y-1.5 text-sm">
+              {risk.reasons.map((r) => (
+                <li key={r.code} className="flex items-start justify-between gap-3">
+                  <span className="text-ink-secondary">{r.label}</span>
+                  <span className="shrink-0 tabular-nums text-ink-tertiary">+{r.points}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-ink-secondary">Nothing unusual about this order.</p>
+          )}
+          <dl className="mt-3 space-y-1 text-xs">
+            <div className="flex justify-between gap-4">
+              <dt className="text-ink-tertiary">Bot check</dt>
+              <dd className="text-ink-secondary">{BOT_CHECK_LABEL[risk.botCheck]}</dd>
+            </div>
+            {order.ip ? (
+              <div className="flex justify-between gap-4">
+                <dt className="text-ink-tertiary">IP address</dt>
+                <dd className="tabular-nums text-ink-secondary">{order.ip}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {order.blocked ? (
+          <>
+            <Badge tone="danger">Blocked</Badge>
+            <Button size="sm" variant="ghost" onClick={() => onBlock(false)}>
+              Unblock buyer
+            </Button>
+          </>
+        ) : (
+          <Button size="sm" variant="danger" onClick={() => onBlock(true)}>
+            <Ban size={14} /> Block this buyer
+          </Button>
+        )}
+      </div>
+      {!order.blocked ? (
+        <p className="mt-1.5 text-xs text-ink-tertiary">Stops their phone, email and device from placing more orders. This order stays as it is.</p>
+      ) : null}
+    </section>
+  );
+}
+
 function OrderDetail({
   order,
   currency,
   managed,
   onClose,
   onStatusChange,
+  onBlock,
 }: {
   order: OrderRow;
   currency: string;
   managed: boolean;
   onClose: () => void;
   onStatusChange: (status: OrderStatus) => void;
+  onBlock: (blocked: boolean) => void;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -120,6 +193,13 @@ function OrderDetail({
             </label>
           )}
 
+          {order.risk && order.risk.level !== 'low' ? (
+            <p className="flex items-start gap-2 rounded-md bg-warning-subtle p-3 text-sm text-ink">
+              <ShieldAlert size={16} className="mt-0.5 shrink-0 text-warning" />
+              Check this order before you send it. The reasons are under Fraud analysis.
+            </p>
+          ) : null}
+
           <section className="border-t border-border pt-4">
             <h4 className="mb-2 text-sm font-semibold text-ink">Items</h4>
             <div className="space-y-3">
@@ -178,6 +258,8 @@ function OrderDetail({
               <CopyButton value={order.customer.address} />
             </div>
           </section>
+
+          <FraudAnalysis order={order} onBlock={onBlock} />
         </div>
       </div>
     </div>
@@ -195,6 +277,7 @@ export default function OrdersPage() {
   const currency = useCurrency();
   const setStatus = useSetOrderStatus();
   const manager = useOrderManager();
+  const blockBuyer = useBlockBuyer();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
@@ -202,6 +285,8 @@ export default function OrdersPage() {
 
   const statusParam = params.get('status') as OrderStatus | null;
   const statusFilter = statusParam && ORDER_STATUSES.includes(statusParam) ? statusParam : 'all';
+  const riskyOnly = params.get('risk') === '1';
+  const riskyCount = useMemo(() => (orders ?? []).filter((o) => o.risk && o.risk.level !== 'low').length, [orders]);
   const openOrder = orders?.find((o) => o.id === params.get('open'));
 
   function setParam(key: string, value: string | null) {
@@ -220,7 +305,7 @@ export default function OrdersPage() {
   useEffect(() => {
     setPage(0);
     setSelected(new Set());
-  }, [statusFilter, query]);
+  }, [statusFilter, query, riskyOnly]);
 
   const counts = useMemo(() => {
     const c: Record<OrderStatus | 'all', number> = { all: orders?.length ?? 0, new: 0, confirmed: 0, shipped: 0, cancelled: 0 };
@@ -234,6 +319,7 @@ export default function OrdersPage() {
     const q = query.trim().toLowerCase();
     return (orders ?? []).filter((o) => {
       if (statusFilter !== 'all' && o.status !== statusFilter) return false;
+      if (riskyOnly && !(o.risk && o.risk.level !== 'low')) return false;
       if (!q) return true;
       return (
         o.customer.name.toLowerCase().includes(q) ||
@@ -242,7 +328,7 @@ export default function OrdersPage() {
         orderItems(o).some((i) => i.title.toLowerCase().includes(q))
       );
     });
-  }, [orders, query, statusFilter]);
+  }, [orders, query, statusFilter, riskyOnly]);
 
   const lastPage = Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1);
   const current = Math.min(page, lastPage);
@@ -339,6 +425,16 @@ export default function OrdersPage() {
                   className="h-[42px] pl-9"
                 />
               </div>
+              {riskyCount > 0 || riskyOnly ? (
+                <Button
+                  variant={riskyOnly ? 'primary' : 'secondary'}
+                  aria-pressed={riskyOnly}
+                  onClick={() => setParam('risk', riskyOnly ? null : '1')}
+                  className="h-[42px]"
+                >
+                  <ShieldAlert size={15} /> Risky ({riskyCount})
+                </Button>
+              ) : null}
             </div>
 
             {!manager && chosen.length > 0 && (
@@ -419,7 +515,14 @@ export default function OrdersPage() {
                           {items.length > 1 ? ` + ${items.length - 1} more` : ''}
                         </td>
                         <td className="px-2 py-2.5 sm:px-3">
-                          <OrderStatusBadge status={order.status} stage={manager ? order.fulfillment?.stage : null} />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <OrderStatusBadge status={order.status} stage={manager ? order.fulfillment?.stage : null} />
+                            {order.blocked ? (
+                              <Badge tone="danger">Blocked</Badge>
+                            ) : order.risk && order.risk.level !== 'low' ? (
+                              <RiskBadge level={order.risk.level} />
+                            ) : null}
+                          </div>
                         </td>
                         <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right font-medium tabular-nums text-ink sm:px-3">{money(order.total, currency)}</td>
                         <td className="hidden py-2.5 pl-3 pr-5 text-right sm:table-cell" onClick={(e) => e.stopPropagation()}>
@@ -461,6 +564,7 @@ export default function OrdersPage() {
           managed={Boolean(manager)}
           onClose={() => setParam('open', null)}
           onStatusChange={(status) => change([openOrder], status)}
+          onBlock={(blocked) => blockBuyer(openOrder, blocked)}
         />
       )}
     </div>

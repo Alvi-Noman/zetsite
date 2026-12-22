@@ -63,6 +63,16 @@ export async function connectDb() {
   // Customers (see utils/customers.ts): one per store per phone/email key,
   // plus the sorts the admin list offers.
   await db.collection('orders').createIndex({ storeId: 1, customerKey: 1, createdAt: -1 });
+  // Fraud protection (utils/fraud.ts): velocity counts per phone, device and IP,
+  // the blocklist (also counted across stores), and 30 days of blocked attempts.
+  await db.collection('orders').createIndex({ storeId: 1, 'signals.phone': 1, createdAt: -1 });
+  await db.collection('orders').createIndex({ storeId: 1, 'signals.deviceId': 1, createdAt: -1 }, { sparse: true });
+  await db.collection('orders').createIndex({ storeId: 1, 'signals.ip': 1, createdAt: -1 }, { sparse: true });
+  await db.collection('store_fraud').createIndex({ storeId: 1 }, { unique: true });
+  await db.collection('fraud_blocklist').createIndex({ storeId: 1, type: 1, value: 1 }, { unique: true });
+  await db.collection('fraud_blocklist').createIndex({ type: 1, value: 1 });
+  await db.collection('fraud_events').createIndex({ storeId: 1, createdAt: -1 });
+  await db.collection('fraud_events').createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 });
   await db.collection('customers').createIndex({ storeId: 1, key: 1 }, { unique: true });
   await db.collection('customers').createIndex({ storeId: 1, lastOrderAt: -1 });
   await db.collection('customers').createIndex({ storeId: 1, amountSpent: -1 });

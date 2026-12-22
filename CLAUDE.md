@@ -62,6 +62,14 @@ In short:
   box, cart and checkout in (`apps/storefront/src/components/CodedStorePage.tsx`).
   The tag list is the contract with the AI prompt (`themePrompt.ts`): change
   both together.
+- Checkout fraud protection: every order goes through `assessOrder`
+  (`services/api-service/src/utils/fraud.ts`) before stock is reserved:
+  blocklist, Cloudflare Turnstile bot check, per-phone/device velocity limits,
+  then a 0–100 risk score with reasons, saved on the order as `risk`/`signals`.
+  The browser half (device id, form timing, Turnstile token) is added in
+  `submitStorefrontOrder` (`packages/theme-kit/src/checkoutProtection.ts`), so
+  any new order form must submit through it. Merchants manage it in
+  Settings > Fraud protection; defaults apply to every store with no setup.
 - Local dev: `docker compose up -d --build` runs the full stack (mongo,
   auth-service, api-service, builder, caddy). `apps/builder`'s nginx
   proxies `/api/v1/auth/*` to `auth-service` and `/api/*` to

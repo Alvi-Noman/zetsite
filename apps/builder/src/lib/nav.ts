@@ -80,6 +80,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
         children: [
           { label: 'Checkout', to: '/settings/checkout' },
           { label: 'Shipping and delivery', to: '/settings/shipping' },
+          { label: 'Fraud protection', to: '/settings/fraud' },
           { label: 'Facebook Pixel', to: '/settings/facebook-pixel' },
           { label: 'Domains', to: '/settings/domains' },
           { label: 'Connected apps', to: '/settings/connected-apps' },

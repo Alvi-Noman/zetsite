@@ -66,6 +66,10 @@ services:
       META_APP_ID: ${META_APP_ID:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
       META_LOGIN_CONFIG_ID: ${META_LOGIN_CONFIG_ID:-}
+      # Optional — Cloudflare Turnstile bot check at checkout (utils/fraud.ts).
+      # Unset: the other fraud checks still run, just without the bot check.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
     working_dir: /app/services/api-service
     ports:
       - "4011:4001"

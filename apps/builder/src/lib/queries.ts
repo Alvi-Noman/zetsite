@@ -38,7 +38,22 @@ export interface OrderRow {
   status: OrderStatus;
   /** Where the order stands in ZetSales, when it's managed there. */
   fulfillment: { stage: string; courier: string | null; trackingId: string | null } | null;
+  /** Fraud analysis; null on orders placed before it existed. */
+  risk: OrderRisk | null;
+  /** The buyer's IP address, when it was recorded. */
+  ip: string | null;
+  /** The buyer's phone is on the store's blocklist. */
+  blocked: boolean;
   createdAt: string;
+}
+
+export type RiskLevel = 'low' | 'medium' | 'high';
+
+export interface OrderRisk {
+  score: number;
+  level: RiskLevel;
+  reasons: { code: string; label: string; points: number }[];
+  botCheck: 'passed' | 'missing' | 'expired' | 'failed' | 'unavailable' | 'off';
 }
 
 export interface ProductRow {
@@ -199,5 +214,42 @@ export function useSetOrderStatus() {
     // Undo waits for the first save, so the two can't reach the server out of order.
     const saved = save(after, before);
     showToast({ message: `${who} ${DONE[status]}`, onUndo: () => void saved.then(() => save(before, after)) });
+  };
+}
+
+/** The same phone however it was typed: its last 10 digits (as the server keys it). */
+const phoneKey = (phone: string) => phone.replace(/\D/g, '').slice(-10);
+
+function applyBlocked(client: QueryClient, phone: string, blocked: boolean) {
+  const key = phoneKey(phone);
+  client.setQueryData<OrderRow[]>(ORDERS.queryKey, (prev) => prev?.map((o) => (phoneKey(o.customer.phone) === key ? { ...o, blocked } : o)));
+}
+
+/**
+ * Blocks an order's buyer (phone, email and device) from ordering again, or
+ * lifts it: on screen first, saved behind, with Undo.
+ */
+export function useBlockBuyer() {
+  const client = useQueryClient();
+
+  async function save(order: OrderRow, blocked: boolean) {
+    await client.cancelQueries({ queryKey: ORDERS.queryKey });
+    applyBlocked(client, order.customer.phone, blocked);
+    try {
+      if (blocked) await api.post(`/fraud/orders/${order.id}/block`);
+      else await api.delete(`/fraud/orders/${order.id}/block`);
+    } catch {
+      applyBlocked(client, order.customer.phone, !blocked);
+      showToast({ message: `Couldn’t ${blocked ? 'block' : 'unblock'} ${order.customer.name}. Try again.`, tone: 'danger' });
+    }
+    void client.invalidateQueries({ queryKey: ['fraud-blocklist'] });
+  }
+
+  return (order: OrderRow, blocked: boolean) => {
+    const saved = save(order, blocked);
+    showToast({
+      message: blocked ? `${order.customer.name} can’t order again` : `${order.customer.name} can order again`,
+      onUndo: () => void saved.then(() => save(order, !blocked)),
+    });
   };
 }

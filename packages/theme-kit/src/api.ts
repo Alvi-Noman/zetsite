@@ -1,3 +1,4 @@
+import { checkoutProtectionFields } from './checkoutProtection.js';
 import { peekPageData } from './pageData.js';
 import type { PageMeta, PageSection } from '@zetsite/shared';
 
@@ -354,10 +355,16 @@ export async function submitStorefrontOrder(
   payload: StorefrontOrderPayload,
 ): Promise<{ ok: boolean; message?: string; orderId?: string }> {
   try {
+    // Device id, form timing and the bot check token (see checkoutProtection.ts).
+    const protection = await checkoutProtectionFields(storeSlug);
     const res = await fetch(`/api/v1/storefront/${storeSlug}/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...(currentLandingPageId && !payload.landingPageId ? { landingPageId: currentLandingPageId } : {}), ...payload }),
+      body: JSON.stringify({
+        ...(currentLandingPageId && !payload.landingPageId ? { landingPageId: currentLandingPageId } : {}),
+        ...payload,
+        ...protection,
+      }),
     });
     const data = await res.json().catch(() => null);
     if (res.ok) return { ok: true, orderId: data?.orderId };

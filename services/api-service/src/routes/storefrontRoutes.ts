@@ -20,6 +20,7 @@ import { simpleStockOf } from '../services/productService.js';
 import { customerKeyFor, syncCustomerQuietly } from '../utils/customers.js';
 import { recordHomepageSpeed } from '../utils/storefrontSpeed.js';
 import { isRecordingFull, isRecordingOn, saveRecordingChunk } from '../utils/recordings.js';
+import { assessOrder, getFraudSettings, invalidDetails, logBlockedAttempt, signalsFor, turnstileSiteKeyFor } from '../utils/fraud.js';
 
 
 /** The store shows its coded theme (see themeRoutes.ts). */
@@ -382,6 +383,15 @@ async function releaseStock(db: ReturnType<typeof getDb>, storeId: ObjectId, res
   }
 }
 
+// What the storefront's checkout needs to protect itself: the Cloudflare
+// Turnstile site key, or null when the store turned the bot check off or this
+// server has no keys. Fetched once, when a shopper first touches a form.
+router.get('/:slug/checkout-protection', async (req: StoreScopedRequest, res) => {
+  const settings = await getFraudSettings(new ObjectId(req.store!.id));
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json({ success: true, turnstileSiteKey: turnstileSiteKeyFor(settings) });
+});
+
 router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) => {
   const {
     landingPageId,
@@ -413,6 +423,11 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
     res.status(400).json({ success: false, message: 'name, phone and address are required' });
     return;
   }
+  const invalid = invalidDetails({ name: cleanName, phone: cleanPhone, email: cleanEmail });
+  if (invalid) {
+    res.status(400).json({ success: false, message: invalid });
+    return;
+  }
   const cleanIdempotencyKey =
     typeof idempotencyKey === 'string' && idempotencyKey.trim() ? idempotencyKey.trim().slice(0, MAX_IDEMPOTENCY_KEY_LEN) : null;
 
@@ -421,6 +436,14 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
 
   if (typeof website === 'string' && website.trim()) {
     // Silently "succeed" so the bot has no signal to adapt on.
+    void logBlockedAttempt(db, storeId, {
+      name: cleanName,
+      phone: cleanPhone,
+      total: 0,
+      reason: 'Bot filled the hidden field',
+      signals: signalsFor(req, cleanPhone, cleanEmail, req.body),
+      risk: null,
+    });
     res.status(201).json({ success: true, orderId: new ObjectId().toString() });
     return;
   }
@@ -473,6 +496,33 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
   const subtotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
   const total = subtotal + shippingOption.cost;
   const itemCount = lines.reduce((sum, l) => sum + l.quantity, 0);
+
+  // Fraud protection (utils/fraud.ts): blocklist, bot check, velocity limits
+  // and a risk score, before any stock is reserved.
+  const assessment = await assessOrder({
+    storeId,
+    req,
+    name: cleanName,
+    phone: cleanPhone,
+    email: cleanEmail,
+    address: cleanAddress,
+    note: cleanNote,
+    total,
+    maxLineQuantity: Math.max(...lines.map((l) => l.quantity)),
+    body: req.body,
+  });
+  if (assessment.action === 'reject') {
+    void logBlockedAttempt(db, storeId, {
+      name: cleanName,
+      phone: cleanPhone,
+      total,
+      reason: assessment.reason,
+      signals: assessment.signals,
+      risk: assessment.risk,
+    });
+    res.status(assessment.status).json({ success: false, message: assessment.message });
+    return;
+  }
 
   // Atomically reserve stock line by line: each filter re-checks
   // available >= qty at write time so concurrent orders can't oversell off a
@@ -553,6 +603,9 @@ router.post('/:slug/orders', orderLimiter, async (req: StoreScopedRequest, res) 
       total,
       status: 'new',
       idempotencyKey: cleanIdempotencyKey,
+      // Fraud analysis (utils/fraud.ts): what identified the buyer, and the score.
+      signals: assessment.signals,
+      risk: assessment.risk,
       createdAt: orderCreatedAt,
     };
     const result = await db.collection('orders').insertOne(order);
