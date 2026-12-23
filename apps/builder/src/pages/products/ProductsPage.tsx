@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Copy, Download, LayoutGrid, List, Package, Plus, Search, Upload } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, LayoutGrid, Link2, List, Package, Plus, Search, Upload } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Button, Card, IconButton, Input, PageLoading, ResponsiveImage, Select, Tabs } from '@/components/ui';
@@ -8,6 +8,7 @@ import Modal from '@/components/Modal';
 import DuplicateProductDialog from '@/components/DuplicateProductDialog';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { copyStoreLink } from '@/lib/copyStoreLink';
 import { money } from '@/lib/format';
 import { showToast } from '@/lib/toast';
 import { useCurrency, useProducts, type ProductRow } from '@/lib/queries';
@@ -314,21 +315,30 @@ export default function ProductsPage() {
           ) : layout === 'grid' ? (
             <div className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] sm:gap-3.5 sm:p-4">
               {pageItems.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => navigate(`/products/${p.id}/edit`)}
-                  className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface-secondary text-left hover:border-border-strong"
-                >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-surface-selected">
-                    <Thumb product={p} sizes="(max-width: 640px) 50vw, 260px" />
-                  </div>
-                  <div className="w-full px-3.5 pb-3.5 pt-3">
-                    <p className="truncate text-sm font-medium text-ink">{p.title}</p>
-                    <p className="mb-2.5 text-sm font-semibold text-ink">{price(p)}</p>
-                    <Stock product={p} bar="w-full" />
-                  </div>
-                </button>
+                <div key={p.id} className="relative flex min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/products/${p.id}/edit`)}
+                    className="flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface-secondary text-left hover:border-border-strong"
+                  >
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-surface-selected">
+                      <Thumb product={p} sizes="(max-width: 640px) 50vw, 260px" />
+                    </div>
+                    <div className="w-full px-3.5 pb-3.5 pt-3">
+                      <p className="truncate text-sm font-medium text-ink">{p.title}</p>
+                      <p className="mb-2.5 text-sm font-semibold text-ink">{price(p)}</p>
+                      <Stock product={p} bar="w-full" />
+                    </div>
+                  </button>
+                  <IconButton
+                    aria-label={`Copy link to ${p.title}`}
+                    title="Copy link"
+                    onClick={() => void copyStoreLink(user?.store?.slug, 'products', p.handle)}
+                    className="absolute right-2 top-2 border border-border bg-surface"
+                  >
+                    <Link2 size={15} />
+                  </IconButton>
+                </div>
               ))}
             </div>
           ) : (
@@ -353,7 +363,7 @@ export default function ProductsPage() {
                     <th className="hidden px-3 py-3 font-medium lg:table-cell">SKU</th>
                     <th className="hidden px-3 py-3 font-medium md:table-cell">Category</th>
                     <th className="px-3 py-3 text-right font-medium">Price</th>
-                    <th className="w-12 py-3 pl-1 pr-4" />
+                    <th className="w-20 py-3 pl-1 pr-4" />
                   </tr>
                 </thead>
                 <tbody>
@@ -387,7 +397,10 @@ export default function ProductsPage() {
                       <td className="hidden max-w-[160px] truncate px-3 py-2.5 font-mono text-xs text-ink-secondary lg:table-cell">{p.sku || '—'}</td>
                       <td className="hidden px-3 py-2.5 text-ink-secondary md:table-cell">{p.category || '—'}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-ink">{price(p)}</td>
-                      <td className="py-2.5 pl-1 pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                      <td className="whitespace-nowrap py-2.5 pl-1 pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <IconButton aria-label={`Copy link to ${p.title}`} title="Copy link" onClick={() => void copyStoreLink(user?.store?.slug, 'products', p.handle)}>
+                          <Link2 size={15} />
+                        </IconButton>
                         <IconButton aria-label={`Duplicate ${p.title}`} title="Duplicate" onClick={() => setDuplicateFor([p])}>
                           <Copy size={15} />
                         </IconButton>

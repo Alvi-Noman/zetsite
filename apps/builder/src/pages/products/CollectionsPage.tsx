@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Tag, Search, Image as ImageIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Tag, Search, Image as ImageIcon, ChevronLeft, ChevronRight, Link2 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { copyStoreLink } from '@/lib/copyStoreLink';
 import Modal from '@/components/Modal';
 import { Button, Input, Select, IconButton, PageLoading } from '@/components/ui';
 
 interface Collection {
   id: string;
   name: string;
+  /** Its address in the store: /collections/<handle>. */
+  handle: string;
   productsCount: number;
   createdAt: string;
 }
@@ -14,6 +18,7 @@ interface Collection {
 const PAGE_SIZE = 50;
 
 export default function CollectionsPage() {
+  const storeSlug = useAuth().user?.store?.slug;
   const [collections, setCollections] = useState<Collection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -196,6 +201,7 @@ export default function CollectionsPage() {
                 <th className="px-2 py-2.5 font-medium">Title</th>
                 <th className="px-4 py-2.5 text-right font-medium">Products</th>
                 <th className="px-4 py-2.5 font-medium">Conditions</th>
+                <th className="w-12 py-2.5 pl-1 pr-4" />
               </tr>
             </thead>
             <tbody>
@@ -227,6 +233,15 @@ export default function CollectionsPage() {
                     {collection.productsCount}
                   </td>
                   <td className="px-4 py-2.5 text-ink-tertiary">—</td>
+                  <td className="py-2.5 pl-1 pr-4 text-right">
+                    <IconButton
+                      aria-label={`Copy link to ${collection.name}`}
+                      title="Copy link"
+                      onClick={() => void copyStoreLink(storeSlug, 'collections', collection.handle)}
+                    >
+                      <Link2 size={15} />
+                    </IconButton>
+                  </td>
                 </tr>
               ))}
             </tbody>

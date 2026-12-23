@@ -3,6 +3,7 @@ import { productSku, variantSku } from '@zetsite/shared/sku';
 import { useAuth } from '@/context/AuthContext';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@/lib/api';
+import { copyStoreLink } from '@/lib/copyStoreLink';
 import { isUncounted } from '@/lib/stock';
 import RichTextEditor from '@/components/RichTextEditor';
 import MediaDropzone, { type MediaFile } from '@/components/MediaDropzone';
@@ -10,7 +11,7 @@ import CollectionsPicker from '@/components/CollectionsPicker';
 import VariantsEditor, { type VariantOption, type VariantRow } from '@/components/VariantsEditor';
 import { Button, Input, Card, PageLoading } from '@/components/ui';
 import DuplicateProductDialog from '@/components/DuplicateProductDialog';
-import { Copy } from 'lucide-react';
+import { Copy, Link2 } from 'lucide-react';
 
 interface InitialVariant {
   label: string;
@@ -55,6 +56,7 @@ function ProductFormPage() {
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
   const [title, setTitle] = useState('');
+  const [handle, setHandle] = useState('');
   const [description, setDescription] = useState('');
   const [media, setMedia] = useState<MediaFile[]>([]);
   const [category, setCategory] = useState('');
@@ -85,6 +87,7 @@ function ProductFormPage() {
       .then((res) => {
         const p = res.data.product;
         setTitle(p.title);
+        setHandle(p.handle ?? '');
         setDescription(p.description ?? '');
         setMedia(p.media ?? []);
         setCategory(p.category ?? '');
@@ -222,10 +225,16 @@ function ProductFormPage() {
       <div className="mb-6 flex items-center justify-between gap-3">
         <h2 className="text-2xl font-semibold tracking-tight text-ink">{isEditing ? 'Edit product' : 'Add product'}</h2>
         {isEditing && (
-          <Button type="button" onClick={() => setDuplicating(true)}>
-            <Copy size={15} aria-hidden />
-            Duplicate
-          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" disabled={!handle} onClick={() => void copyStoreLink(store?.slug, 'products', handle)}>
+              <Link2 size={15} aria-hidden />
+              Copy link
+            </Button>
+            <Button type="button" onClick={() => setDuplicating(true)}>
+              <Copy size={15} aria-hidden />
+              Duplicate
+            </Button>
+          </div>
         )}
       </div>
       {duplicating && id && (

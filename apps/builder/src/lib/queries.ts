@@ -60,6 +60,8 @@ export interface OrderRisk {
 
 export interface ProductRow {
   id: string;
+  /** Its address in the store: /products/<handle>. */
+  handle: string;
   title: string;
   price?: number | null;
   category: string;
