@@ -406,8 +406,8 @@ export default function FacebookInstagramPage() {
                 <a href="https://business.facebook.com/commerce/" target="_blank" rel="noreferrer" className="text-link hover:underline">Commerce Manager</a>{' '}
                 and create a catalogue (type: E-commerce) with the name you want.
               </li>
-              <li>Go to Catalogue › Data sources › Add items › Data feed.</li>
-              <li>Choose “Scheduled feed”, paste the URL above, and set it to repeat Hourly.</li>
+              <li>Go to Catalogue › Data sources, add products, then choose “Data File” and click Next.</li>
+              <li>Keep “Use a URL or Google Sheets” selected, paste the URL above, and set it to update Hourly.</li>
               <li>Set currency to BDT, then connect your pixel under Catalogue › Events.</li>
             </ol>
           ) : null}
