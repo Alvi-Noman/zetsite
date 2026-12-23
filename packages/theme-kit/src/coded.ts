@@ -14,6 +14,10 @@
 //   data-zs-hide-empty    Removed when the lists inside it have nothing to show.
 //   data-zs-buy           On a product page: where the store puts its buy box.
 //
+// The store adds two things itself, so no theme can leave shoppers stuck:
+// "See all" under a homepage list with more products than it shows, and page
+// numbers under the products of a collection page.
+//
 // The same code runs in the store (also on the server) and in the admin's
 // preview, on any DOM: the browser's, or one the server parses.
 
@@ -34,6 +38,12 @@ export interface CodedData {
   collection?: StorefrontCollection | null;
   /** Where links go; the store passes its own (custom domain or ?store=). */
   href?: (path: string) => string;
+  /** Adds "See all" to a "newest" or "collection:" list when `lists` holds more products than it shows. */
+  seeAll?: boolean;
+  /** Which page of the collection `this-collection` is, for the page numbers under it. */
+  pages?: { page: number; pages: number };
+  /** Bangla words for what the store adds. */
+  bangla?: boolean;
 }
 
 export interface CodedNeeds {
@@ -47,7 +57,7 @@ const MAX_LIMIT = 48;
 const LIST = '[data-zs-products], [data-zs-collections], [data-zs-images]';
 const ATTR_RE = /data-zs-(products|collections|limit)\s*=\s*("([^"]*)"|'([^']*)')|data-zs-collections(?=[\s>/])/g;
 
-const limitOf = (value: string | null | undefined) => {
+export const codedLimit = (value: string | null | undefined) => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.min(MAX_LIMIT, Math.round(n)) : DEFAULT_LIMIT;
 };
@@ -64,7 +74,7 @@ export function codedNeeds(...htmls: string[]): CodedNeeds {
       for (const m of tag.matchAll(ATTR_RE)) {
         const value = (m[3] ?? m[4] ?? '').trim();
         if (m[1] === 'products') key = value || 'newest';
-        else if (m[1] === 'limit') limit = limitOf(value);
+        else if (m[1] === 'limit') limit = codedLimit(value);
         else collections = true;
       }
       if (key) lists.set(key, Math.max(lists.get(key) ?? 0, limit));
@@ -203,7 +213,7 @@ function fillFields(root: Element, item: Item | null, data: CodedData) {
 }
 
 function itemsFor(list: Element, data: CodedData, page: Item | null): Item[] {
-  const limit = limitOf(list.getAttribute('data-zs-limit'));
+  const limit = codedLimit(list.getAttribute('data-zs-limit'));
   if (list.hasAttribute('data-zs-images')) {
     if (page?.kind !== 'product') return [];
     return pictures(page.product).map((m) => ({ kind: 'picture', url: m.url, alt: page.product.title }));
@@ -233,10 +243,60 @@ export function fillCoded(root: Element, data: CodedData) {
   // Outer lists first; a card's own lists are filled with it.
   const lists = [...root.querySelectorAll(LIST)].filter((l) => !l.parentElement?.closest(LIST) || !root.contains(l.parentElement.closest(LIST)));
   for (const list of lists) fillList(list, data, page);
+  if (data.seeAll) lists.forEach((list) => addSeeAll(list, data));
+  addPageNumbers(lists, data);
   for (const part of [...root.querySelectorAll('[data-zs-hide-empty]')]) {
     const inside = [...part.querySelectorAll(LIST)];
     if (inside.length && inside.every((l) => !l.firstElementChild)) part.remove();
   }
+}
+
+/** Look of what the store adds. It takes the theme's own font and text colour. */
+export const codedExtrasCss = (color: string, textColor: string) => `
+.zs-more,.zs-pages{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;width:100%;flex:0 0 100%;grid-column:1/-1;margin:28px 0 8px;font-size:15px;line-height:1}
+.zs-more a,.zs-pages a,.zs-pages span{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:44px;height:44px;padding:0 12px;border-radius:8px;color:inherit;text-decoration:none;font-weight:600}
+.zs-more a,.zs-pages a{border:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+.zs-more a{padding:0 28px}
+.zs-more a:hover,.zs-pages a:hover{border-color:currentColor}
+.zs-pages [aria-current]{background:${color};color:${textColor}}
+.zs-pages .zs-gap{min-width:16px;padding:0}
+.zs-nums{display:contents}
+@media(max-width:640px){.zs-nums{display:flex;justify-content:center;gap:8px;flex:0 0 100%}.zs-pages .zs-step{order:1;flex:1 1 0}}`;
+
+const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+function addSeeAll(list: Element, data: CodedData) {
+  if (!list.hasAttribute('data-zs-products') || list.closest('nav, [data-zs-part="header"], [data-zs-part="footer"]')) return;
+  const key = (list.getAttribute('data-zs-products') ?? '').trim() || 'newest';
+  const handle = key === 'newest' ? 'all' : key.startsWith('collection:') ? key.slice('collection:'.length).trim() : '';
+  if (!handle || (data.lists[key]?.length ?? 0) <= codedLimit(list.getAttribute('data-zs-limit'))) return;
+  // The theme may already have its own link to a collection here.
+  const around = list.closest('section') ?? list.parentElement;
+  if (around && [...around.querySelectorAll('a[href*="/collections/"]')].some((a) => !a.closest(LIST))) return;
+  const href = (data.href ?? ((path: string) => path))(`/collections/${encodeURIComponent(handle)}`);
+  list.insertAdjacentHTML('afterend', `<div class="zs-more"><a href="${attr(href)}">${data.bangla ? 'সব দেখুন' : 'See all'}</a></div>`);
+}
+
+function addPageNumbers(lists: Element[], data: CodedData) {
+  const { page = 1, pages = 1 } = data.pages ?? {};
+  if (pages < 2 || !data.collection) return;
+  const limit = (l: Element) => codedLimit(l.getAttribute('data-zs-limit'));
+  // The list that shows the whole page of products, if the theme has several.
+  const list = lists.filter((l) => l.getAttribute('data-zs-products')?.trim() === 'this-collection').sort((a, b) => limit(b) - limit(a))[0];
+  if (!list) return;
+  const base = `/collections/${encodeURIComponent(data.collection.handle)}`;
+  const link = (n: number, text: string, more = '') =>
+    `<a href="${attr((data.href ?? ((path: string) => path))(n > 1 ? `${base}?page=${n}` : base))}"${more}>${text}</a>`;
+  const shown = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages);
+  const numbers = shown.map((n, i) => {
+    const gap = i > 0 && n - shown[i - 1] > 1 ? '<span class="zs-gap">…</span>' : '';
+    return gap + (n === page ? `<span aria-current="page">${n}</span>` : link(n, String(n)));
+  });
+  const [previous, next, label] = data.bangla ? ['আগের', 'পরের', 'পৃষ্ঠা'] : ['Previous', 'Next', 'Pages'];
+  list.insertAdjacentHTML(
+    'afterend',
+    `<nav class="zs-pages" aria-label="${label}">${page > 1 ? link(page - 1, previous, ' rel="prev" class="zs-step"') : ''}<div class="zs-nums">${numbers.join('')}</div>${page < pages ? link(page + 1, next, ' rel="next" class="zs-step"') : ''}</nav>`,
+  );
 }
 
 function fillList(list: Element, data: CodedData, page: Item | null) {

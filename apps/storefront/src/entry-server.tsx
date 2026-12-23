@@ -58,7 +58,7 @@ class NotRenderable extends Error {
 const API = '/api/v1/storefront/';
 // Only these change what a page shows. Ad links carry unique ids (fbclid, ...)
 // that would otherwise make every click a cache miss.
-const RENDER_PARAMS = ['store', 'utm_source', 'buy'];
+const RENDER_PARAMS = ['store', 'utm_source', 'buy', 'page'];
 const MAX_PASSES = 6;
 
 /** Loads everything that is shared between requests. `stylesheet` is the built app CSS. */
@@ -263,7 +263,7 @@ async function render(req: PageRequest, template: string, themeChunks: Record<st
   }
   let unavailable = false;
 
-  const routeKey = `${slug} ${req.path}`;
+  const routeKey = `${slug} ${req.path} ${params.get('page') ?? ''}`;
   const checkPrimary = !isLocalHost(req.hostname) && !incoming.has('store');
   const [storeRes] = await Promise.all([
     checkPrimary ? req.api(`${base}store`) : null,

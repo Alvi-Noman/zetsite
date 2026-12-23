@@ -237,6 +237,9 @@ function productListLimit(req: StoreScopedRequest): number {
   return limit >= 1 ? Math.min(limit, PRODUCT_LIST_LIMIT) : PRODUCT_LIST_LIMIT;
 }
 
+/** Newest first. Imported products share a createdAt, so _id keeps the order the same from page to page. */
+const NEWEST_FIRST = { createdAt: -1, _id: -1 } as const;
+
 // Sent with sendBeacon as the shopper leaves the homepage, hence POST and no body back.
 router.post('/:slug/speed', speedLimiter, async (req: StoreScopedRequest, res) => {
   const ok = await recordHomepageSpeed(getDb(), new ObjectId(req.store!.id), req.body?.ms);
@@ -1200,7 +1203,7 @@ router.get('/:slug/products', async (req: StoreScopedRequest, res) => {
   const products = await db
     .collection('products')
     .find({ storeId }, { projection: PRODUCT_SUMMARY_PROJECTION })
-    .sort({ createdAt: -1 })
+    .sort(NEWEST_FIRST)
     .limit(productListLimit(req))
     .toArray();
 
@@ -1259,31 +1262,42 @@ router.get('/:slug/collections', async (req: StoreScopedRequest, res) => {
   });
 });
 
+// `?limit=N&page=P` gives one page of the products. The handle "all" is every
+// product in the store, unless the merchant has a collection with that handle.
 router.get('/:slug/collections/:handle', async (req: StoreScopedRequest, res) => {
   const db = getDb();
   const storeId = new ObjectId(req.store!.id);
   const collection = await db.collection('collections').findOne({ storeId, handle: req.params.handle });
 
-  if (!collection) {
+  if (!collection && req.params.handle !== 'all') {
     res.status(404).json({ success: false, message: 'Collection not found' });
     return;
   }
 
+  const filter = collection ? { storeId, collections: collection._id.toString() } : { storeId };
+  const limit = productListLimit(req);
+  const total = await db.collection('products').countDocuments(filter);
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(req.query.page)) || 1));
   const products = await db
     .collection('products')
-    .find({ storeId, collections: collection._id.toString() }, { projection: PRODUCT_SUMMARY_PROJECTION })
-    .sort({ createdAt: -1 })
-    .limit(productListLimit(req))
+    .find(filter, { projection: PRODUCT_SUMMARY_PROJECTION })
+    .sort(NEWEST_FIRST)
+    .skip((page - 1) * limit)
+    .limit(limit)
     .toArray();
 
   setPublicCache(res);
   res.json({
     success: true,
     collection: {
-      id: collection._id.toString(),
-      name: collection.name,
-      handle: collection.handle ?? '',
+      id: collection?._id.toString() ?? 'all',
+      name: collection?.name ?? 'All products',
+      handle: collection ? (collection.handle ?? '') : 'all',
+      productCount: total,
     },
+    page,
+    pages,
     products: products.map(serializeProductSummary),
   });
 });

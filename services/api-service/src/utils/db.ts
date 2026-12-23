@@ -35,6 +35,8 @@ export async function connectDb() {
   await backfillHandles(db, 'collections', 'name');
 
   await db.collection('products').createIndex({ storeId: 1, createdAt: -1 });
+  // The storefront's lists: newest first, in the same order on every page.
+  await db.collection('products').createIndex({ storeId: 1, createdAt: -1, _id: -1 });
   await db
     .collection('products')
     .createIndex({ storeId: 1, handle: 1 }, { unique: true, partialFilterExpression: { handle: { $type: 'string' } } });

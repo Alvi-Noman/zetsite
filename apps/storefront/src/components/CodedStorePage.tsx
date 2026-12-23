@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   addToCart,
+  codedExtrasCss,
   codedNeeds,
+  currentSearch,
   fetchStorefrontCollection,
   fetchStorefrontCollections,
   fetchStorefrontProduct,
@@ -18,6 +20,7 @@ import {
   useCart,
   type CodedData,
   type StorefrontCollection,
+  type StorefrontCollectionPage,
   type StorefrontProduct,
 } from '@zetsite/theme-kit';
 import type { CodedPagePayload } from '@zetsite/shared';
@@ -36,6 +39,7 @@ export type CodedPageKind = 'home' | 'product' | 'collection' | 'cart';
 
 /** Products the "sale" list picks from. */
 const SALE_POOL = 48;
+/** Products a collection page loads when its template has no "this-collection" list. */
 const PAGE_COLLECTION_LIMIT = 48;
 const COLOR = /^#[0-9a-f]{3,8}$/i;
 
@@ -45,17 +49,20 @@ interface Source {
   fetch: () => Promise<unknown>;
 }
 
-function sourcesFor(storeSlug: string, payload: CodedPagePayload, page: CodedPageKind, handle: string): Source[] {
+function sourcesFor(storeSlug: string, payload: CodedPagePayload, page: CodedPageKind, handle: string, pageNumber: number): Source[] {
   const needs = codedNeeds(payload.header, payload.html, payload.footer);
   const sources: Source[] = [];
   const newest = (limit: number) => ({ key: `newest:${limit}`, peek: () => peekStorefrontProducts(storeSlug, limit), fetch: () => fetchStorefrontProducts(storeSlug, limit) });
   if (page === 'product') sources.push({ key: 'product', peek: () => peekStorefrontProduct(storeSlug, handle), fetch: () => fetchStorefrontProduct(storeSlug, handle) });
   if (page === 'collection') {
-    sources.push({ key: 'collection', peek: () => peekStorefrontCollection(storeSlug, handle, PAGE_COLLECTION_LIMIT), fetch: () => fetchStorefrontCollection(storeSlug, handle, PAGE_COLLECTION_LIMIT) });
+    // One page holds what the theme's list shows, so no product falls between two pages.
+    const size = needs.lists.find((l) => l.key === 'this-collection')?.limit ?? PAGE_COLLECTION_LIMIT;
+    sources.push({ key: 'collection', peek: () => peekStorefrontCollection(storeSlug, handle, size, pageNumber), fetch: () => fetchStorefrontCollection(storeSlug, handle, size, pageNumber) });
   }
   if (needs.collections) sources.push({ key: 'collections', peek: () => peekStorefrontCollections(storeSlug), fetch: () => fetchStorefrontCollections(storeSlug) });
   for (const { key, limit } of needs.lists) {
-    if (key === 'newest') sources.push({ ...newest(limit), key: `list:${key}` });
+    // One more than is shown tells whether "See all" is needed.
+    if (key === 'newest') sources.push({ ...newest(limit + 1), key: `list:${key}` });
     else if (key === 'sale') sources.push({ ...newest(SALE_POOL), key: `list:${key}` });
     else if (key === 'related') sources.push({ ...newest(limit + 1), key: `list:${key}` });
     else if (key.startsWith('collection:')) {
@@ -63,10 +70,10 @@ function sourcesFor(storeSlug: string, payload: CodedPagePayload, page: CodedPag
       sources.push({
         key: `list:${key}`,
         peek: () => {
-          const found = peekStorefrontCollection(storeSlug, h, limit);
+          const found = peekStorefrontCollection(storeSlug, h, limit + 1);
           return found === undefined ? undefined : (found?.products ?? []);
         },
-        fetch: () => fetchStorefrontCollection(storeSlug, h, limit).then((r) => r?.products ?? []),
+        fetch: () => fetchStorefrontCollection(storeSlug, h, limit + 1).then((r) => r?.products ?? []),
       });
     }
   }
@@ -95,7 +102,8 @@ const NOT_FOUND = {
 export function CodedStorePage({ storeSlug, page, handle = '', children }: { storeSlug: string; page: CodedPageKind; handle?: string; children?: ReactNode }) {
   const payload = useCodedPayload(storeSlug, page);
   const shell = useStoreShell();
-  const sources = useMemo(() => (payload ? sourcesFor(storeSlug, payload, page, handle) : []), [storeSlug, payload, page, handle]);
+  const pageNumber = Math.max(1, Math.floor(Number(new URLSearchParams(currentSearch()).get('page'))) || 1);
+  const sources = useMemo(() => (payload ? sourcesFor(storeSlug, payload, page, handle, pageNumber) : []), [storeSlug, payload, page, handle, pageNumber]);
   // The server's data is only there until the browser takes over, so what is read from it is kept.
   const [fetched, setFetched] = useState<Record<string, unknown>>({});
   const peeked = useRef<Record<string, unknown>>({});
@@ -123,7 +131,7 @@ export function CodedStorePage({ storeSlug, page, handle = '', children }: { sto
   }, [sources]);
 
   const product = (values.product as StorefrontProduct | null | undefined) ?? null;
-  const pageCollection = values.collection as { collection: StorefrontCollection; products: StorefrontProduct[] } | null | undefined;
+  const pageCollection = values.collection as StorefrontCollectionPage | null | undefined;
   const bangla = /^bn/i.test(payload?.htmlAttrs.lang ?? '');
 
   const html = useMemo(() => {
@@ -132,13 +140,17 @@ export function CodedStorePage({ storeSlug, page, handle = '', children }: { sto
     for (const [key, value] of Object.entries(values)) if (key.startsWith('list:')) lists[key.slice(5)] = (value as StorefrontProduct[] | null) ?? [];
     if (lists.sale) lists.sale = onSale(lists.sale);
     if (pageCollection) lists['this-collection'] = pageCollection.products;
+    const collection = pageCollection?.collection ?? null;
     const data: CodedData = {
       storeName: shell?.storeName ?? '',
       lists,
       collections: (values.collections as StorefrontCollection[] | null) ?? [],
       product: page === 'product' ? product : null,
-      collection: page === 'collection' ? (pageCollection?.collection ?? null) : null,
+      collection: page !== 'collection' ? null : bangla && collection?.id === 'all' ? { ...collection, name: 'সব পণ্য' } : collection,
       href: storeHref,
+      seeAll: page === 'home',
+      pages: page === 'collection' ? { page: pageCollection?.page ?? 1, pages: pageCollection?.pages ?? 1 } : undefined,
+      bangla,
     };
     const fill = (part: string) => fillCodedHtml(part, data);
     let main: string;
@@ -229,7 +241,7 @@ export function CodedStorePage({ storeSlug, page, handle = '', children }: { sto
       {payload.stylesheets.map((href) => (
         <link key={href} rel="stylesheet" href={href} />
       ))}
-      <style dangerouslySetInnerHTML={{ __html: `[data-zs-buy]{display:block;min-height:200px}${payload.css.replace(/<\/style/gi, '')}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `[data-zs-buy]{display:block;min-height:200px}${codedExtrasCss(background, color)}${payload.css.replace(/<\/style/gi, '')}` }} />
       <div ref={ref} data-zs-page="" style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: html }} />
       {slots.buy && product ? (
         <InShadow host={slots.buy} css={`.zs-in{--a:${background};--af:${color}}${BUY_BOX_CSS}`}>

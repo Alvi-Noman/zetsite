@@ -72,8 +72,16 @@ export async function fetchStoreSlugByHost(host: string): Promise<string | null>
 const limitQuery = (limit?: number) => (limit ? `?limit=${limit}` : '');
 const productsPath = (storeSlug: string, limit?: number) => `/api/v1/storefront/${storeSlug}/products${limitQuery(limit)}`;
 const productPath = (storeSlug: string, handle: string) => `/api/v1/storefront/${storeSlug}/products/${handle}`;
-const collectionPath = (storeSlug: string, handle: string, limit?: number) =>
-  `/api/v1/storefront/${storeSlug}/collections/${handle}${limitQuery(limit)}`;
+const collectionPath = (storeSlug: string, handle: string, limit?: number, page?: number) =>
+  `/api/v1/storefront/${storeSlug}/collections/${handle}${limitQuery(limit)}${limit && page && page > 1 ? `&page=${page}` : ''}`;
+
+export interface StorefrontCollectionPage {
+  collection: StorefrontCollection;
+  products: StorefrontProduct[];
+  /** Which page of the products this is, and how many there are at this `limit`. */
+  page?: number;
+  pages?: number;
+}
 
 /** Newest products first; pass `limit` when only a few are shown. */
 export async function fetchStorefrontProducts(storeSlug: string, limit?: number): Promise<StorefrontProduct[]> {
@@ -86,28 +94,27 @@ export function peekStorefrontProducts(storeSlug: string, limit?: number): Store
   return data === undefined ? undefined : (data?.products ?? []);
 }
 
+/** A collection and its products, newest first. The handle "all" is every product in the store. */
 export async function fetchStorefrontCollection(
   storeSlug: string,
   handle: string,
   limit?: number,
-): Promise<{ collection: StorefrontCollection; products: StorefrontProduct[] } | null> {
+  page?: number,
+): Promise<StorefrontCollectionPage | null> {
   if (!handle) return null;
-  const data = await get<{
-    success: boolean;
-    collection: StorefrontCollection;
-    products: StorefrontProduct[];
-  }>(collectionPath(storeSlug, handle, limit));
+  const data = await get<StorefrontCollectionPage>(collectionPath(storeSlug, handle, limit, page));
   if (!data) return null;
-  return { collection: data.collection, products: data.products };
+  return { collection: data.collection, products: data.products, page: data.page, pages: data.pages };
 }
 
 export function peekStorefrontCollection(
   storeSlug: string,
   handle: string,
   limit?: number,
-): { collection: StorefrontCollection; products: StorefrontProduct[] } | null | undefined {
+  page?: number,
+): StorefrontCollectionPage | null | undefined {
   if (!handle) return null;
-  return peekPageData<{ collection: StorefrontCollection; products: StorefrontProduct[] }>(collectionPath(storeSlug, handle, limit));
+  return peekPageData<StorefrontCollectionPage>(collectionPath(storeSlug, handle, limit, page));
 }
 
 /** First-render state for a product grid showing a collection, or the whole store when no collection is set. */

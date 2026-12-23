@@ -60,6 +60,8 @@ In short:
   fills its `data-zs` tags with live products (`packages/theme-kit/src/coded.ts`,
   run on the server with linkedom in `entry-server.tsx`) and puts its own buy
   box, cart and checkout in (`apps/storefront/src/components/CodedStorePage.tsx`).
+  The store itself adds "See all" under homepage lists and page numbers
+  (`?page=N`) on collection pages; `/collections/all` is every product.
   The tag list is the contract with the AI prompt (`themePrompt.ts`): change
   both together.
 - Checkout fraud protection: every order goes through `assessOrder`
