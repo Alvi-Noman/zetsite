@@ -22,7 +22,7 @@ services:
       FRONTEND_URL: ${PUBLIC_APP_URL:-http://localhost:3100}
       SITE_ROOT_DOMAIN: ${SITE_ROOT_DOMAIN:-}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3100,http://127.0.0.1:3100}
-      # Signup codes and password reset emails — see .env.example.
+      # Password reset emails — see .env.example.
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       # ZetSales integration (Settings > Connected apps) — see .env.example for what each does.

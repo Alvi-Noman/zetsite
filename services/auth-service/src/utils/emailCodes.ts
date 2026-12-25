@@ -2,13 +2,13 @@ import crypto from 'crypto';
 import { env } from '@zetsite/config/validateEnv';
 import { getDb } from './db.js';
 
-// 6-digit codes emailed to prove an address is someone's: at signup, and to
-// reset a forgotten password. A code works for CODE_MINUTES, once, with
+// 6-digit codes emailed to prove an address is someone's, to reset a
+// forgotten password. A code works for CODE_MINUTES, once, with
 // MAX_TRIES guesses; a new one can be sent every WAIT_BETWEEN_S, at most
 // MAX_PER_DAY a day, so the million possible codes can't be guessed through.
 // Only a keyed hash is stored, so a copy of the database can't be used either.
 
-export type CodePurpose = 'signup' | 'reset';
+export type CodePurpose = 'reset';
 
 export const CODE_MINUTES = 10;
 export const WAIT_BETWEEN_S = 60;
@@ -35,7 +35,7 @@ const hashOf = (purpose: CodePurpose, email: string, code: string) =>
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function ensureCodeIndexes() {
-  for (const purpose of ['signup', 'reset'] as const) {
+  for (const purpose of ['reset'] as const) {
     await codes(purpose).createIndex({ email: 1 }, { unique: true });
     // Kept for a day after the first code, to count how many were sent.
     const old = await codes(purpose).indexes().catch(() => []);

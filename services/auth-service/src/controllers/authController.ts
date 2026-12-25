@@ -4,7 +4,7 @@ import { ObjectId } from 'mongodb';
 import jwt from 'jsonwebtoken';
 import { env } from '@zetsite/config/validateEnv';
 import { getDb } from '../utils/db.js';
-import { claimCode, EMAIL_PATTERN } from '../utils/emailCodes.js';
+import { EMAIL_PATTERN } from '../utils/emailCodes.js';
 import type { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { isDomainConnected } from './domainController.js';
 import { findStoreBySubdomain, isSubdomainTaken, serializeStore, slugify, subdomainProblem, uniqueSubdomain } from '../utils/storeHosts.js';
@@ -164,7 +164,7 @@ function clearAuthCookie(res: Response) {
 
 export async function signup(req: Request, res: Response) {
   try {
-    const { email, password, storeName, subdomain, code } = req.body;
+    const { email, password, storeName, subdomain } = req.body;
 
     if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim()) || !password || !storeName) {
       res
@@ -207,13 +207,6 @@ export async function signup(req: Request, res: Response) {
       slug = await uniqueSubdomain(db, slugify(storeName));
     }
 
-    // Last, so a code is only used up when the store will really be made.
-    const wrongCode = await claimCode('signup', normalizedEmail, code);
-    if (wrongCode) {
-      res.status(wrongCode.status).json({ success: false, expired: wrongCode.expired, message: wrongCode.message });
-      return;
-    }
-
     const storeResult = await db.collection('stores').insertOne({
       name: storeName.trim(),
       slug,
@@ -227,7 +220,6 @@ export async function signup(req: Request, res: Response) {
       email: normalizedEmail,
       password: hashedPassword,
       storeId: storeResult.insertedId,
-      emailVerifiedAt: new Date(),
       createdAt: new Date(),
     });
 

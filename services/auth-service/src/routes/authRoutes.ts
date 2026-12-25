@@ -12,7 +12,6 @@ import {
   changeSubdomain,
 } from '../controllers/authController.js';
 import { forgotPassword, resetPassword } from '../controllers/passwordController.js';
-import { sendSignupCode } from '../controllers/signupCodeController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 
 const router: RouterType = Router();
@@ -20,7 +19,6 @@ const router: RouterType = Router();
 const tooMany = { success: false, message: 'Too many tries. Wait 15 minutes, then try again.' };
 const limit = (max: number) => rateLimit({ windowMs: 15 * 60 * 1000, limit: max, standardHeaders: true, legacyHeaders: false, message: tooMany });
 
-router.post('/signup/code', limit(10), sendSignupCode);
 router.post('/signup', limit(30), signup);
 router.post('/login', login);
 router.post('/logout', logout);
